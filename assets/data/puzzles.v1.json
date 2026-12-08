@@ -1,0 +1,2846 @@
+{
+  "schema_version": 1,
+  "source_project": "FF7QueensBloodClassic",
+  "source_version": "1.8.0",
+  "rules_version": "qb-classic-turn-draw-v1",
+  "puzzle_count": 22,
+  "category_labels": {
+    "easy": {
+      "en": "Basic",
+      "zh-CN": "基础",
+      "zh-TW": "基礎",
+      "ja": "基本"
+    },
+    "advanced": {
+      "en": "Advanced",
+      "zh-CN": "进阶",
+      "zh-TW": "進階",
+      "ja": "応用"
+    },
+    "collection": {
+      "en": "Collector's",
+      "zh-CN": "角色典藏",
+      "zh-TW": "角色典藏",
+      "ja": "コレクション"
+    },
+    "skill-drill": {
+      "en": "Skill Drills",
+      "zh-CN": "技巧训练",
+      "zh-TW": "技巧訓練",
+      "ja": "スキル訓練"
+    }
+  },
+  "puzzles": [
+    {
+      "id": "cc-three-card-stud",
+      "revision": 1,
+      "english_title": "Three-Card Stud",
+      "title_en": "Three-Card Stud",
+      "title_zh": "三张牌梭哈",
+      "title_zh_tw": "三張牌梭哈",
+      "title_ja": "スリーカードスタッド",
+      "hint_en": "Claim tiles and raise their ranks to play higher-rank cards.",
+      "hint_zh": "扩张阵地并提升等级，让高等级牌进入棋盘。",
+      "hint_zh_tw": "擴張陣地並提升等級，讓高等級牌進入棋盤。",
+      "hint_ja": "陣地を広げてランクを上げ、高ランクのカードを配置しよう。",
+      "chapter": 6,
+      "category": "easy",
+      "original_reward_card_id": 23,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            15,
+            23,
+            14
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 16
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "cc-go-for-choco-broke",
+      "revision": 1,
+      "english_title": "Go for Choco-Broke",
+      "title_en": "Go for Choco-Broke",
+      "title_zh": "陆行鸟全力冲刺",
+      "title_zh_tw": "陸行鳥全力衝刺",
+      "title_ja": "チョコボ全力疾走",
+      "hint_en": "Use enhancements and lane bonuses to close the score gap.",
+      "hint_zh": "利用强化和赢行奖励扭转分差。",
+      "hint_zh_tw": "利用強化和贏行獎勵扭轉分差。",
+      "hint_ja": "強化とレーン勝利ボーナスで点差を逆転しよう。",
+      "chapter": 6,
+      "category": "easy",
+      "original_reward_card_id": 109,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            107,
+            108,
+            109
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 3
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "card_id": 111
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 16
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 16
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          9
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          0,
+          9
+        ]
+      ]
+    },
+    {
+      "id": "cc-mischief-making-moogles",
+      "revision": 1,
+      "english_title": "Mischief-Making Moogles",
+      "title_en": "Mischief-Making Moogles",
+      "title_zh": "捣蛋莫古力团",
+      "title_zh_tw": "搗蛋莫古利團",
+      "title_ja": "いたずらモーグリーズ",
+      "hint_en": "Use generated Moogle cards to strengthen allies and weaken opponents.",
+      "hint_zh": "用生成的莫古力牌强化友方、削弱对手。",
+      "hint_zh_tw": "用生成的莫古力牌強化友方、削弱對手。",
+      "hint_ja": "生成したモーグリのカードで味方を強化し、相手を弱体化しよう。",
+      "chapter": 6,
+      "category": "easy",
+      "original_reward_card_id": 110,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            110,
+            8,
+            23
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 4
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 12
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 13
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 14
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 4
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 8
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "cc-spears-and-needles",
+      "revision": 1,
+      "english_title": "Spears and Needles",
+      "title_en": "Spears and Needles",
+      "title_zh": "针枪齐鸣",
+      "title_zh_tw": "針槍齊鳴",
+      "title_ja": "槍と針の協奏",
+      "hint_en": "Stack Cactuar and Spearhawk auras while capturing an enemy rank-2 tile on the bottom lane.",
+      "hint_zh": "叠加仙人掌怪与枪鹰的持续强化，夺取敌方二级阵地并逆转下行。",
+      "hint_zh_tw": "疊加仙人掌怪與槍鷹的持續強化，奪取敵方二級陣地並逆轉下行。",
+      "hint_ja": "サボテンダーとスピアホークの強化を重ね、敵陣を奪って下段を逆転しよう。",
+      "chapter": 6,
+      "category": "advanced",
+      "original_reward_card_id": 31,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            12,
+            31,
+            31,
+            14
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "pawns": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 4
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "cc-sea-devil-by-night",
+      "revision": 1,
+      "english_title": "Sea Devil by Night",
+      "title_en": "Sea Devil by Night",
+      "title_zh": "夜海魔鱼",
+      "title_zh_tw": "夜海魔魚",
+      "title_ja": "夜のシーデビル",
+      "hint_en": "Deploy both Sea Devils first, then sacrifice Mandragoras into Mindflayer and reclaim the tile to grow them.",
+      "hint_zh": "先放下海魔，再借夺心魔的弱化光环反复牺牲曼德拉草并重夺格位喂大力量。",
+      "hint_zh_tw": "先放下海魔，再借奪心魔的弱化光環反覆犧牲曼德拉草並重奪格位養大力量。",
+      "hint_ja": "シーデビルを先に並べ、マインドフレアの弱体化を利用してマンドラゴラを連続展開しよう。",
+      "chapter": 6,
+      "category": "advanced",
+      "original_reward_card_id": 32,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            1,
+            10,
+            10,
+            32,
+            32
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 3
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 3
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 27
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          8
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "cc-a-kingly-clash",
+      "revision": 1,
+      "english_title": "A Kingly Clash",
+      "title_en": "A Kingly Clash",
+      "title_zh": "王者之争",
+      "title_zh_tw": "王者之爭",
+      "title_ja": "王者たちの激突",
+      "hint_en": "Place Mindflayer to open the left corners and trigger a Flametrooper-Deathwheel chain for Tonberry King.",
+      "hint_zh": "先用夺心魔开辟边格并触发死轮与火焰兵连锁自毁，喂满冬贝利王。",
+      "hint_zh_tw": "先用奪心魔開闢邊格並觸發死輪與火焰兵連鎖自毀，餵滿冬貝利王。",
+      "hint_ja": "マインドフレアで左端を開き、デスホイールと火炎放射兵の連鎖自壊でトンベリキングを育てよう。",
+      "chapter": 6,
+      "category": "advanced",
+      "original_reward_card_id": 35,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            15,
+            15,
+            35,
+            27,
+            22,
+            22
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 0,
+            "card_id": 30
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 14
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 0,
+            "card_id": 30
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 14
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          3,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "cc-power-down-practice",
+      "revision": 1,
+      "english_title": "Power-Down Practice",
+      "title_en": "Power-Down Practice",
+      "title_zh": "弱化削力演练",
+      "title_zh_tw": "弱化削力演練",
+      "title_ja": "パワーダウン演習",
+      "hint_en": "Use both Archdragons in sequence to clear the Crystalline Crabs and open a path forward.",
+      "hint_zh": "用双始祖龙依次击破结晶蟹，破除光环并腾出进攻阵地。",
+      "hint_zh_tw": "用雙始祖龍依序擊破結晶蟹，破除光環並騰出進攻陣地。",
+      "hint_ja": "アークドラゴン2体でクリスタルクラブを順に倒し、強化を断って進路を開こう。",
+      "chapter": 6,
+      "category": "skill-drill",
+      "original_reward_card_id": null,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            20,
+            20,
+            14
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 13
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 13
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "cc-one-shot-one-kill",
+      "revision": 1,
+      "english_title": "One Shot, One Kill",
+      "title_en": "One Shot, One Kill",
+      "title_zh": "一击必杀",
+      "title_zh_tw": "一擊必殺",
+      "title_ja": "一撃必殺",
+      "hint_en": "Stage your Bombs and Bloatfloat first, then fire Dyne last to detonate the entire enemy board.",
+      "hint_zh": "先布设炸弹与毒气漂浮体，最后用戴因一击引爆全场连锁清空敌阵。",
+      "hint_zh_tw": "先佈設炸彈與毒氣漂浮體，最後用戴因一擊引爆全場連鎖清空敵陣。",
+      "hint_ja": "ボムとブロートフロートを仕込んでから、最後にダインの一撃で敵陣を一掃しよう。",
+      "chapter": 12,
+      "category": "advanced",
+      "original_reward_card_id": 119,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            119,
+            28,
+            37,
+            41,
+            41
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 3
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 41
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 62
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 111
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          14
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          0,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "cc-curse-of-the-gi",
+      "revision": 1,
+      "english_title": "Curse of the Gi",
+      "title_en": "Curse of the Gi",
+      "title_zh": "义族的诅咒",
+      "title_zh_tw": "義族的詛咒",
+      "title_ja": "ギ族の呪い",
+      "hint_en": "Stack buffs onto Jabberwock, then replace it with Gi Nattak to transfer its huge power to both neighbors.",
+      "hint_zh": "叠满贾巴沃克的力量，再用基·纳塔克替换并将巨额力量分给上下友方。",
+      "hint_zh_tw": "疊滿賈巴沃克的力量，再用基·納塔克替換並將巨額力量分給上下友方。",
+      "hint_ja": "ジャバウォックのパワーを極限まで高め、ギ・ナタタクの置換で上下に受け継ごう。",
+      "chapter": 12,
+      "category": "advanced",
+      "original_reward_card_id": 123,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            2,
+            13,
+            63,
+            36,
+            59,
+            62,
+            123
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          3,
+          19
+        ],
+        [
+          0,
+          19
+        ],
+        [
+          0,
+          19
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-cloud",
+      "revision": 1,
+      "english_title": "Collector's Card: Cloud",
+      "title_en": "Collector's Card: Cloud",
+      "title_zh": "角色典藏：克劳德",
+      "title_zh_tw": "角色典藏：克勞德",
+      "title_ja": "コレクション：クラウド",
+      "hint_en": "Position Cloud, then let Sephiroth trigger a destruction chain that enfeebles Desert Sahagin and unlocks Cloud at 7.",
+      "hint_zh": "安排克劳德站位，再用萨菲罗斯击破敌方触发沙漠鱼人，突破力量阈值 7。",
+      "hint_zh_tw": "安排克勞德站位，再用薩菲羅斯擊破敵方觸發沙漠魚人，突破力量閾值 7。",
+      "hint_ja": "クラウドを配置した後、セフィロスで破壊連鎖を起こしデザートサハギン経由でパワー7に到達しよう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 86,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            1,
+            86,
+            143
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "card_id": 10
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "card_id": 63
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 0,
+            "card_id": 10
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 0,
+            "pawns": 3
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 37
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 1,
+            "card_id": 144
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 4
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 1
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          7,
+          4
+        ],
+        [
+          0,
+          12
+        ],
+        [
+          2,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-barret",
+      "revision": 1,
+      "english_title": "Collector's Card: Barret",
+      "title_en": "Collector's Card: Barret",
+      "title_zh": "角色典藏：巴雷特",
+      "title_zh_tw": "角色典藏：巴雷特",
+      "title_ja": "コレクション：バレット",
+      "hint_en": "Clear the center with Toxirat, detonate Bomb via replacement to hit rank 3, then fire Barret at Mythril Golem.",
+      "hint_zh": "借毒鼠清格并用嵌合虫引爆炸弹升级阵地，最后让巴雷特轰碎秘银魔像。",
+      "hint_zh_tw": "借毒鼠清格並用嵌合蟲引爆炸彈升級陣地，最後讓巴雷特轟碎秘銀魔像。",
+      "hint_ja": "トキシラットとボム置換でランク3を作り、バレットでミスリルゴーレムを撃破しよう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 87,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            6,
+            36,
+            41,
+            51,
+            87
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 1
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          7
+        ],
+        [
+          0,
+          13
+        ],
+        [
+          0,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-tifa",
+      "revision": 1,
+      "english_title": "Collector's Card: Tifa",
+      "title_en": "Collector's Card: Tifa",
+      "title_zh": "角色典藏：蒂法",
+      "title_zh_tw": "角色典藏：蒂法",
+      "title_ja": "コレクション：ティファ",
+      "hint_en": "Buff Deathwheel before replacing it with Griffon to supercharge Tifa and deny both enemy +10 lanes.",
+      "hint_zh": "叠强死轮后用狮鹫替换把力量转给蒂法，夺下双行阻断对手 +10 奖分。",
+      "hint_zh_tw": "疊強死輪後用獅鷲替換把力量轉給蒂法，奪下雙行阻斷對手 +10 獎分。",
+      "hint_ja": "デスホイールを強化してグリフォンで置換し、ティファを強化して+10レーンを奪おう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 88,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            12,
+            22,
+            31,
+            88,
+            59
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 89
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 53
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 53
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          23
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-aerith",
+      "revision": 1,
+      "english_title": "Collector's Card: Aerith",
+      "title_en": "Collector's Card: Aerith",
+      "title_zh": "角色典藏：爱丽丝",
+      "title_zh_tw": "角色典藏：艾莉絲",
+      "title_ja": "コレクション：エアリス",
+      "hint_en": "Pair Aerith with Leviathan to clear and enfeeble foes, then scale Adjudicator across every altered card.",
+      "hint_zh": "让爱丽丝强化利维坦清场减益，再以裁判官吃满全场状态加成反超。",
+      "hint_zh_tw": "讓愛麗絲強化利維坦清場減益，再以裁判官吃滿全場狀態加成反超。",
+      "hint_ja": "エアリスとリヴァイアサンで盤面を動かし、アジュディケイターで状態変化を力に変えよう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 89,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            10,
+            75,
+            89,
+            102
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 0,
+            "pawns": 2
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 1,
+            "card_id": 89
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 1
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 89
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          12
+        ],
+        [
+          0,
+          20
+        ],
+        [
+          0,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-red-xiii",
+      "revision": 1,
+      "english_title": "Collector's Card: Red XIII",
+      "title_en": "Collector's Card: Red XIII",
+      "title_zh": "角色典藏：赤红XIII",
+      "title_zh_tw": "角色典藏：赤紅XIII",
+      "title_ja": "コレクション：レッドXIII",
+      "hint_en": "Replace Sandhog Pie with Gi Specter to trigger both Stone Golems and Red XIII, flipping Two Face.",
+      "hint_zh": "用基幽灵替换沙猪派同时触发双石像鬼与赤红十三，翻转双面魔导光环。",
+      "hint_zh_tw": "用基幽靈替換沙豬派同時觸發雙石像鬼與赤紅十三，翻轉雙面魔導光環。",
+      "hint_ja": "ギ・スペクターでサンドホッグパイを置換し、ストーンゴーレムとレッドXIIIを一斉発動しよう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 90,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            36,
+            65,
+            65,
+            90,
+            67
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 53
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 66
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 135
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 13
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          18
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-yuffie",
+      "revision": 1,
+      "english_title": "Collector's Card: Yuffie",
+      "title_en": "Collector's Card: Yuffie",
+      "title_zh": "角色典藏：尤菲",
+      "title_zh_tw": "角色典藏：尤菲",
+      "title_ja": "コレクション：ユフィ",
+      "hint_en": "Buff Bomb in the center and replace it with Yuffie for a combined -10 blast while scaling both Skeeskees.",
+      "hint_zh": "强化中路炸弹并用尤菲替换引爆双倍范围冲击，同时喂大双斯基斯基。",
+      "hint_zh_tw": "強化中路炸彈並用尤菲替換引爆雙倍範圍衝擊，同時養大雙斯基斯基。",
+      "hint_ja": "中央のボムを強化してユフィで置換し、合計-10の衝撃とスキースキー強化を狙おう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 91,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            58,
+            58,
+            13,
+            31,
+            41,
+            91
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          17
+        ],
+        [
+          0,
+          19
+        ],
+        [
+          0,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-cait-sith",
+      "revision": 1,
+      "english_title": "Collector's Card: Cait Sith",
+      "title_en": "Collector's Card: Cait Sith",
+      "title_zh": "角色典藏：凯特西",
+      "title_zh_tw": "角色典藏：凱特西",
+      "title_ja": "コレクション：ケット・シー",
+      "hint_en": "Use Cait Sith, Moogle, and Loveless to enhance the board and maximize Chocobo Jockey and Dio.",
+      "hint_zh": "借凯特西、莫古力与无爱之诗全面强化，放大陆行鸟骑师与迪欧的得分。",
+      "hint_zh_tw": "借凱特西、莫古力與無愛之詩全面強化，放大陸行鳥騎師與迪歐的得分。",
+      "hint_ja": "ケット・シー、モーグリ、ラブレスで全体を強化し、チョコボジョッキーとディオで稼ごう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 92,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            92,
+            135,
+            136,
+            141,
+            139
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 114
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 13
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 53
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          26
+        ],
+        [
+          0,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-cid",
+      "revision": 1,
+      "english_title": "Collector's Card: Cid",
+      "title_en": "Collector's Card: Cid",
+      "title_zh": "角色典藏：希德",
+      "title_zh_tw": "角色典藏：希德",
+      "title_ja": "コレクション：シド",
+      "hint_en": "Climb ranks with Cid and The Tiny Bronco to land Skywheel, then detonate a Bomb in the enemy backline.",
+      "hint_zh": "用希德与小野马连升阵地召唤摩天轮占领敌格，再引爆炸弹清扫双侧。",
+      "hint_zh_tw": "用希德與小野馬連升陣地召喚摩天輪佔領敵格，再引爆炸彈清掃雙側。",
+      "hint_ja": "シドとタイニーブロンコで陣地を上げ、観覧車からボムを送り込んで敵陣を爆破しよう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 93,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            93,
+            41,
+            138,
+            51
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "pawns": 3
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 35
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 1,
+            "card_id": 15
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "pawns": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 62
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "pawns": 3
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 35
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          0,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "cc-collectors-vincent",
+      "revision": 1,
+      "english_title": "Collector's Card: Vincent",
+      "title_en": "Collector's Card: Vincent",
+      "title_zh": "角色典藏：文森特",
+      "title_zh_tw": "角色典藏：文森特",
+      "title_ja": "コレクション：ヴィンセント",
+      "hint_en": "Use Black Bats under the enemy aura to transform Vincent and clear rank 2 for Galian Beast and Rictus.",
+      "hint_zh": "借双黑蝠与减益光环触发文森特变身，让加里安野兽与里克图斯收割全场。",
+      "hint_zh_tw": "借雙黑蝠與減益光環觸發文森特變身，讓加里安野獸與里克圖斯收割全場。",
+      "hint_ja": "ブラックバットでヴィンセントを変身させ、ガリアンビーストとリクタスで盤面を制圧しよう。",
+      "chapter": 12,
+      "category": "collection",
+      "original_reward_card_id": 94,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            74,
+            72,
+            72,
+            94
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 115
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 41
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          0,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "cc-chain-reactions",
+      "revision": 1,
+      "english_title": "Chain Reactions",
+      "title_en": "Chain Reactions",
+      "title_zh": "连锁反应",
+      "title_zh_tw": "連鎖反應",
+      "title_ja": "連鎖反応",
+      "hint_en": "Trigger Amphidex via Cactuar to ignite Gagighandi and Grasptropod in one enhancement chain.",
+      "hint_zh": "用仙人掌怪触发两栖兽，再连锁激活加吉甘迪与巨钳兽的首次强化效果。",
+      "hint_zh_tw": "用仙人掌怪觸發兩棲獸，再連鎖啟動加吉甘迪與巨鉗獸的首次強化效果。",
+      "hint_ja": "サボテンダーからアンフィデックスを起動し、ガギガンディとグラスプトロポッドを連鎖させよう。",
+      "chapter": 12,
+      "category": "skill-drill",
+      "original_reward_card_id": null,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            12,
+            50,
+            48
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "card_id": 1
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "card_id": 116
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "card_id": 1
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 89
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 126
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 13
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          8
+        ],
+        [
+          6,
+          17
+        ],
+        [
+          1,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "cc-major-power-outage",
+      "revision": 1,
+      "english_title": "Major Power Outage",
+      "title_en": "Major Power Outage",
+      "title_zh": "全面停电",
+      "title_zh_tw": "全面停電",
+      "title_ja": "大停電",
+      "hint_en": "Enfeeble Desert Sahagin and Reapertail together with Jabberwock, then drop Rictus to profit from every debuff.",
+      "hint_zh": "用贾巴沃克同时弱化沙漠鱼人与死神尾蝎触发连锁，再让里克图斯吃满弱化数。",
+      "hint_zh_tw": "用賈巴沃克同時弱化沙漠魚人與死神尾蠍觸發連鎖，再讓里克圖斯吃滿弱化數。",
+      "hint_ja": "ジャバウォックで味方の弱体化効果を同時発動させ、リクタスで弱体化数をスコアに変えよう。",
+      "chapter": 12,
+      "category": "skill-drill",
+      "original_reward_card_id": null,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            63,
+            61,
+            62,
+            74
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "card_id": 8
+          },
+          {
+            "row": 2,
+            "col": 0,
+            "owner": 0,
+            "card_id": 8
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          10
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          2,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "cc-back-to-replace-ics",
+      "revision": 1,
+      "english_title": "Back to Replace-ics",
+      "title_en": "Back to Replace-ics",
+      "title_zh": "回归替换基础",
+      "title_zh_tw": "回歸替換基礎",
+      "title_ja": "上書きの基礎",
+      "hint_en": "Use replacement cards to build rank 2 and pop Sandhog Pie while feeding Midgardsormr.",
+      "hint_zh": "善用替换牌升格并摧毁沙猪派，同时喂大中路米德加尔特大蛇。",
+      "hint_zh_tw": "善用替換牌升格並摧毀沙豬派，同時養大中路米德加爾特大蛇。",
+      "hint_ja": "置換カードでランクを上げつつサンドホッグパイを破壊し、ミドガルズオルムも強化しよう。",
+      "chapter": 12,
+      "category": "skill-drill",
+      "original_reward_card_id": null,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            14,
+            54,
+            52
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 1,
+            "owner": 0,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "owner": 0,
+            "card_id": 113
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "card_id": 36
+          },
+          {
+            "row": 2,
+            "col": 2,
+            "owner": 0,
+            "card_id": 1
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 1,
+            "card_id": 21
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          2,
+          10
+        ],
+        [
+          6,
+          13
+        ],
+        [
+          2,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "cc-replacement-test",
+      "revision": 1,
+      "english_title": "Replacement Test",
+      "title_en": "Replacement Test",
+      "title_zh": "替换进阶测验",
+      "title_zh_tw": "替換進階測驗",
+      "title_ja": "上書き応用テスト",
+      "hint_en": "Stack auras onto Bloatfloat before replacing it with Griffon to pass massive power up-right.",
+      "hint_zh": "叠加光环把毒气漂浮体养大，再用狮鹫替换将高力量传给右上方友方。",
+      "hint_zh_tw": "疊加光環把毒氣漂浮體養大，再用獅鷲替換將高力量傳給右上方友方。",
+      "hint_ja": "強化を重ねたブロートフロートをグリフォンで置換し、右上の味方にパワーを移そう。",
+      "chapter": 12,
+      "category": "skill-drill",
+      "original_reward_card_id": null,
+      "rules_version": "qb-classic-turn-draw-v1",
+      "action_mode": "fixed-hand-solo",
+      "win_condition": "score-win",
+      "initial": {
+        "seed": 1,
+        "phase": "playing",
+        "turn": 0,
+        "passes": 0,
+        "hands": [
+          [
+            12,
+            31,
+            59
+          ],
+          []
+        ],
+        "decks": [
+          [],
+          []
+        ],
+        "discard": [
+          [],
+          []
+        ],
+        "board": [
+          {
+            "row": 0,
+            "col": 0,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "owner": 0,
+            "pawns": 1
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "owner": 0,
+            "card_id": 10
+          },
+          {
+            "row": 2,
+            "col": 1,
+            "owner": 0,
+            "card_id": 37
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 3,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 0,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 1,
+            "col": 3,
+            "owner": 1,
+            "card_id": 2
+          },
+          {
+            "row": 1,
+            "col": 4,
+            "owner": 1,
+            "card_id": 7
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "owner": 1,
+            "card_id": 11
+          },
+          {
+            "row": 2,
+            "col": 4,
+            "owner": 1,
+            "card_id": 2
+          }
+        ]
+      },
+      "initial_rows": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          7
+        ]
+      ]
+    }
+  ]
+}

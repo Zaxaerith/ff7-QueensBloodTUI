@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 112
+slug: materia_guardian
+style: FF6 Monster
+---24x24---
+........................
+KK....................KK
+KJK..................KJK
+KJJK....KKKKKKKK....KJJK
+.KJJK..KNnnnnnnNK..KJJK.
+..KJJKKNnnnnnnnnNKKJJK..
+...KJJKnnKYKKYKnnKJJK...
+...KKKNnnnnnnnnnnNKKK...
+...KNnnnKKKKKKKKnnnNK...
+..KNnnKWKWKWWKWKWKnnNK..
+..KNnnnKKKKKKKKKKnnnNK..
+.KNNnnnKKGGGGGGKKnnnNNK.
+KNnnnnKgGGEEEEGGgKnnnnNK
+KNnKnnKgGGGEEGGGgKnnKnNK
+KnKKnnKggGGGGGGggKnnKKnK
+KWK.KnnKKggggggKKnnK.KWK
+.K..KNnnnKKKKKKnnnNK..K.
+....KNNnnnnnnnnnnNNK....
+...KNNnKKKKKKKKKKnNNK...
+...KNnK..........KnNK...
+..KNnnK..........KnnNK..
+..KWWWK..........KWWWK..
+..KKKKK..........KKKKK..
+........................
+---12x12---
+K..........K
+KJK......KJK
+.KJKKKKKKJK.
+..KNYnnYNK..
+.KNnKWWKnNK.
+KNnKgGGgKnNK
+KnnKgEEgKnnK
+KWKKggggKKWK
+..KNnKKnNK..
+..KNK..KNK..
+.KWWK..KWWK.
+.KKKK..KKKK.

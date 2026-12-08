@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gates:
+    name: Pre-release Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Public source & GPLv3 compliance check
+        run: python tools/public_source_check.py
+      - name: Pixel sprite QA (166 cards)
+        run: python tools/sprite_qa.py --check
+
+  build-release:
+    name: Package (${{ matrix.target_name }})
+    needs: gates
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target_name: windows-x86_64
+            bin_name: qbt.exe
+            archive_ext: zip
+          - os: ubuntu-latest
+            target_name: linux-x86_64
+            bin_name: qbt
+            archive_ext: tar.gz
+          - os: macos-latest
+            target_name: macos-aarch64
+            bin_name: qbt
+            archive_ext: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux gamepad system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libudev-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run full workspace tests
+        run: cargo test --workspace
+      - name: Build standalone release binary
+        run: cargo build --release -p qbt-tui
+      - name: Package archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $stage = "dist/qbt-${{ matrix.target_name }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/release/${{ matrix.bin_name }}" "$stage/"
+          Copy-Item "LICENSE" "$stage/"
+          Copy-Item "README.md" "$stage/"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/qbt-${{ matrix.target_name }}.zip" -Force
+      - name: Package archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          stage="dist/qbt-${{ matrix.target_name }}"
+          mkdir -p "$stage"
+          cp "target/release/${{ matrix.bin_name }}" "$stage/"
+          cp LICENSE README.md "$stage/"
+          tar -czf "dist/qbt-${{ matrix.target_name }}.tar.gz" -C dist "qbt-${{ matrix.target_name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qbt-${{ matrix.target_name }}
+          path: dist/qbt-${{ matrix.target_name }}.${{ matrix.archive_ext }}
+
+  publish:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 120
+slug: anuran_suppressor
+style: FF6 Monster
+---24x24---
+........................
+......KKK......KKK......
+.....KRRRK....KRRRK.....
+.....KRWrK....KRWrK.....
+....KKKrKKKKKKKKrKKK....
+...KgGGKKGGGGGGKKGGgK...
+..KgGGGGGGGGGGGGGGGGgK..
+..KgGGSSSSSSSSSSSSGGgK..
+.KegGKDDDDDDDDDDDDKGgeK.
+.KegGGKKKKKKKKKKKKGGgeK.
+.KeggGGGGGGGGGGGGGGggeK.
+KDKeggMMSSSSSSSSMMggeKDK
+KSDKeeMSWSyyyySWSMeeKDSK
+KSSDKKMSSSyyyySSSMKKDSSK
+.KSSDKMMMSSSSSSMMMKDSSK.
+..KKKKKMMMMMMMMMMKKKKK..
+...KgeKKKKKKKKKKKKegK...
+..KggeK..........KeggK..
+.KgGgeK..........KegGgK.
+.KMSSDK..........KDSSMK.
+KMSSSDK..........KDSSSMK
+KDDDDDKK........KKDDDDDK
+KKKKKKK..........KKKKKKK
+........................
+---12x12---
+..KK....KK..
+.KRWK..KRWK.
+.KKrKKKKrKK.
+KgGGGGGGGGgK
+KgSSSSSSSSgK
+KeKDDDDDDKeK
+KegGGGGGGgeK
+KDKMSyySMKDK
+KSDKMMMMKDSK
+.KKKKKKKKKK.
+.KgeK..KegK.
+KDDDK..KDDDK

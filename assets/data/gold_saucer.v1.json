@@ -1,0 +1,1030 @@
+{
+  "schema_version": 1,
+  "source_project": "FF7QueensBloodClassic",
+  "source_version": "1.8.0",
+  "rules_version": "qb-classic-turn-draw-v1",
+  "challenge_count": 6,
+  "survival_count": 3,
+  "challenges": [
+    {
+      "id": "gs-high-ground",
+      "name_en": "High Ground",
+      "name_zh": "高地争夺",
+      "name_zh_tw": "高地爭奪",
+      "name_ja": "ハイグラウンド",
+      "summary_en": "Center column tiles grant +2 power to any card placed on them.",
+      "summary_zh": "中列三格为 +2 高地，站立其上的任意卡牌力量额外 +2。",
+      "summary_zh_tw": "中列三格為 +2 高地，站立其上的任意卡牌威力額外 +2。",
+      "summary_ja": "中央列の3マスは高台(+2)。置かれた両陣営のカードにパワー+2。",
+      "gimmick": "terrain",
+      "reward_card_id": 121,
+      "opponent_name_en": "Gold Saucer Challenger · High Ground",
+      "opponent_name_zh": "金碟挑战者 · 高地争夺",
+      "opponent_name_zh_tw": "金碟挑戰者 · 高地爭奪",
+      "opponent_name_ja": "ゴールドソーサー挑戦者 · ハイグラウンド",
+      "opponent_strategy": "darren-moore",
+      "default_difficulty": "normal",
+      "opponent_deck": [
+        1,
+        1,
+        2,
+        2,
+        7,
+        7,
+        8,
+        8,
+        11,
+        11,
+        20,
+        20,
+        21,
+        21,
+        121
+      ],
+      "opening_board": [
+        {
+          "row": 0,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 2,
+          "owner": null,
+          "tile_bonus": 2
+        },
+        {
+          "row": 1,
+          "col": 2,
+          "owner": null,
+          "tile_bonus": 2
+        },
+        {
+          "row": 2,
+          "col": 2,
+          "owner": null,
+          "tile_bonus": 2
+        },
+        {
+          "row": 0,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        }
+      ],
+      "bonus_player_hand": [],
+      "no_turn_draw": false
+    },
+    {
+      "id": "gs-outflanked",
+      "name_en": "Outflanked",
+      "name_zh": "两翼受敌",
+      "name_zh_tw": "兩翼受敵",
+      "name_ja": "挟撃突破",
+      "summary_en": "Begin wedged into the center lane while the opponent flanks both wings.",
+      "summary_zh": "开局己方楔入中路纵深，对手已从上下两翼形成包抄阵地。",
+      "summary_zh_tw": "開局己方楔入中路縱深，對手已從上下兩翼形成包抄陣地。",
+      "summary_ja": "中央へ食い込んだ陣地から開始し、上下両翼の包囲を突破する。",
+      "gimmick": "formation",
+      "reward_card_id": 122,
+      "opponent_name_en": "Gold Saucer Challenger · Outflanked",
+      "opponent_name_zh": "金碟挑战者 · 两翼受敌",
+      "opponent_name_zh_tw": "金碟挑戰者 · 兩翼受敵",
+      "opponent_name_ja": "ゴールドソーサー挑戦者 · 挟撃突破",
+      "opponent_strategy": "devin-moore",
+      "default_difficulty": "normal",
+      "opponent_deck": [
+        1,
+        1,
+        4,
+        4,
+        7,
+        7,
+        8,
+        8,
+        14,
+        14,
+        19,
+        19,
+        21,
+        21,
+        122
+      ],
+      "opening_board": [
+        {
+          "row": 0,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 1,
+          "owner": 0,
+          "pawns": 2
+        },
+        {
+          "row": 1,
+          "col": 2,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 3,
+          "owner": 1,
+          "pawns": 2
+        },
+        {
+          "row": 0,
+          "col": 4,
+          "owner": 1,
+          "card_id": 7
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 3,
+          "owner": 1,
+          "pawns": 2
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "owner": 1,
+          "card_id": 8
+        }
+      ],
+      "bonus_player_hand": [],
+      "no_turn_draw": false
+    },
+    {
+      "id": "gs-mais-here",
+      "name_en": "Don’t Fear, MAI’s Here",
+      "name_zh": "梅伊的声援",
+      "name_zh_tw": "梅伊的聲援",
+      "name_ja": "MAIの応援",
+      "summary_en": "Start with two extra support cards against a destruction-synergy opponent.",
+      "summary_zh": "开局额外获得 2 张支援衍生卡，迎战摧毁成长型对手。",
+      "summary_zh_tw": "開局額外獲得 2 張支援衍生卡，迎戰消滅成長型對手。",
+      "summary_ja": "開始時に支援カード2枚を追加所持し、破壊シナジー型の相手と戦う。",
+      "gimmick": "support-hand",
+      "reward_card_id": 120,
+      "opponent_name_en": "Gold Saucer Challenger · MAI Support",
+      "opponent_name_zh": "金碟挑战者 · 梅伊的声援",
+      "opponent_name_zh_tw": "金碟挑戰者 · 梅伊的聲援",
+      "opponent_name_ja": "ゴールドソーサー挑戦者 · MAIの応援",
+      "opponent_strategy": "cameron",
+      "default_difficulty": "hard",
+      "opponent_deck": [
+        1,
+        1,
+        7,
+        8,
+        20,
+        20,
+        22,
+        22,
+        26,
+        26,
+        35,
+        35,
+        43,
+        43,
+        120
+      ],
+      "opening_board": [
+        {
+          "row": 0,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        }
+      ],
+      "bonus_player_hand": [
+        1010,
+        1092
+      ],
+      "no_turn_draw": false
+    },
+    {
+      "id": "gs-luxury-real-estate",
+      "name_en": "Luxury Real Estate",
+      "name_zh": "黄金地段",
+      "name_zh_tw": "黃金地段",
+      "name_ja": "一等地争奪",
+      "summary_en": "Contested rank 2–3 pawn tiles along the center invite immediate heavyweights.",
+      "summary_zh": "中轴预置 2–3 级高阶棋子格，开局即可围绕高费强卡展开激烈争夺。",
+      "summary_zh_tw": "中軸預置 2–3 級高階棋子格，開局即可圍繞高費強卡展開激烈爭奪。",
+      "summary_ja": "高価値な特殊地形マスを奪い合い、圧倒的なパワー差を築く。",
+      "gimmick": "formation",
+      "reward_card_id": 114,
+      "opponent_name_en": "Gold Saucer Challenger · Luxury Real Estate",
+      "opponent_name_zh": "金碟挑战者 · 黄金地段",
+      "opponent_name_zh_tw": "金碟挑戰者 · 黃金地段",
+      "opponent_name_ja": "ゴールドソーサー挑戦者 · 一等地争奪",
+      "opponent_strategy": "zahira",
+      "default_difficulty": "normal",
+      "opponent_deck": [
+        1,
+        1,
+        2,
+        2,
+        4,
+        4,
+        11,
+        11,
+        14,
+        14,
+        17,
+        17,
+        21,
+        21,
+        114
+      ],
+      "opening_board": [
+        {
+          "row": 0,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 1,
+          "owner": 0,
+          "pawns": 2
+        },
+        {
+          "row": 1,
+          "col": 0,
+          "owner": 0,
+          "pawns": 2
+        },
+        {
+          "row": 1,
+          "col": 1,
+          "owner": 0,
+          "pawns": 3
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 3,
+          "owner": 1,
+          "pawns": 3
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "owner": 1,
+          "pawns": 2
+        },
+        {
+          "row": 2,
+          "col": 3,
+          "owner": 1,
+          "pawns": 2
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        }
+      ],
+      "bonus_player_hand": [],
+      "no_turn_draw": false
+    },
+    {
+      "id": "gs-behind-enemy-lines",
+      "name_en": "Behind Enemy Lines",
+      "name_zh": "深入敌后",
+      "name_zh_tw": "深入敵後",
+      "name_ja": "敵陣突破",
+      "summary_en": "Interlaced footholds behind enemy lines create two-way pincer pressure.",
+      "summary_zh": "双方阵地交错嵌入彼此腹地，形成双向夹击与大范围削弱博弈。",
+      "summary_zh_tw": "雙方陣地交錯嵌入彼此腹地，形成雙向夾擊與大範圍削弱博弈。",
+      "summary_ja": "敵陣の奥深くに配置された状態から、包囲網を打ち破る。",
+      "gimmick": "formation",
+      "reward_card_id": 117,
+      "opponent_name_en": "Gold Saucer Challenger · Behind Enemy Lines",
+      "opponent_name_zh": "金碟挑战者 · 深入敌后",
+      "opponent_name_zh_tw": "金碟挑戰者 · 深入敵後",
+      "opponent_name_ja": "ゴールドソーサー挑戦者 · 敵陣突破",
+      "opponent_strategy": "michaela",
+      "default_difficulty": "hard",
+      "opponent_deck": [
+        1,
+        1,
+        7,
+        7,
+        8,
+        8,
+        19,
+        19,
+        20,
+        20,
+        22,
+        22,
+        26,
+        26,
+        117
+      ],
+      "opening_board": [
+        {
+          "row": 0,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 3,
+          "owner": 0,
+          "pawns": 2
+        },
+        {
+          "row": 0,
+          "col": 1,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 1,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        }
+      ],
+      "bonus_player_hand": [],
+      "no_turn_draw": false
+    },
+    {
+      "id": "gs-chadley-callous",
+      "name_en": "Chadley the Callous",
+      "name_zh": "冷酷的查德利",
+      "name_zh_tw": "冷酷的查德利",
+      "name_ja": "冷徹なるチャドリー",
+      "summary_en": "Start with replacement and destruction support cards against a destroy-synergy deck.",
+      "summary_zh": "开局获赠替换与摧毁支援卡，对抗高爆发摧毁联动卡组。",
+      "summary_zh_tw": "開局獲贈替換與消滅支援卡，對抗高爆發消滅聯動卡組。",
+      "summary_ja": "過酷な特殊盤面と高圧デッキに挑む上級チャレンジ。",
+      "gimmick": "support-hand",
+      "reward_card_id": 118,
+      "opponent_name_en": "Gold Saucer Challenger · Chadley the Callous",
+      "opponent_name_zh": "金碟挑战者 · 冷酷的查德利",
+      "opponent_name_zh_tw": "金碟挑戰者 · 冷酷的查德利",
+      "opponent_name_ja": "ゴールドソーサー挑戦者 · 冷徹なるチャドリー",
+      "opponent_strategy": "cameron",
+      "default_difficulty": "hard",
+      "opponent_deck": [
+        1,
+        1,
+        7,
+        8,
+        20,
+        20,
+        22,
+        22,
+        35,
+        35,
+        39,
+        39,
+        43,
+        43,
+        118
+      ],
+      "opening_board": [
+        {
+          "row": 0,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "owner": 0,
+          "pawns": 1
+        },
+        {
+          "row": 0,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "owner": 1,
+          "pawns": 1
+        }
+      ],
+      "bonus_player_hand": [
+        51,
+        2125
+      ],
+      "no_turn_draw": false
+    }
+  ],
+  "survival": [
+    {
+      "id": "survival-boot-camp",
+      "name_en": "Boot Camp",
+      "name_zh": "生存特训营",
+      "name_zh_tw": "生存特訓營",
+      "name_ja": "サバイバル入門",
+      "summary_en": "3-round survival gauntlet sharing one 15-card deck with carried-over hands.",
+      "summary_zh": "3 轮连续生存赛：共享 1 套 15 张牌组，未打出手牌带入下一轮。",
+      "summary_zh_tw": "3 輪連續生存賽：共享 1 套 15 張牌組，未打出手牌帶入下一輪。",
+      "summary_ja": "15枚デッキ1つを共有して戦う3連戦サバイバル。残った手札は次戦へ持ち越し。",
+      "reward_card_id": 143,
+      "targets": {
+        "bronze": 30,
+        "silver": 45,
+        "gold": 60
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "opponent_name_en": "Round 1 · Ned",
+          "opponent_name_zh": "第 1 轮 · Ned",
+          "opponent_name_zh_tw": "第 1 輪 · Ned",
+          "opponent_name_ja": "第 1 戦 · Ned",
+          "opponent_strategy": "ned",
+          "difficulty": "easy",
+          "opponent_deck": [
+            1,
+            1,
+            4,
+            4,
+            5,
+            7,
+            7,
+            8,
+            8,
+            9,
+            9,
+            11,
+            11,
+            13,
+            13
+          ],
+          "draw_at_start": 5,
+          "no_turn_draw": false,
+          "bonus_draw_row": 1,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 2,
+          "opponent_name_en": "Round 2 · Devin Moore",
+          "opponent_name_zh": "第 2 轮 · Devin Moore",
+          "opponent_name_zh_tw": "第 2 輪 · Devin Moore",
+          "opponent_name_ja": "第 2 戦 · Devin Moore",
+          "opponent_strategy": "devin-moore",
+          "difficulty": "normal",
+          "opponent_deck": [
+            1,
+            1,
+            4,
+            4,
+            7,
+            7,
+            8,
+            8,
+            11,
+            11,
+            14,
+            14,
+            19,
+            21,
+            21
+          ],
+          "draw_at_start": 2,
+          "no_turn_draw": false,
+          "bonus_draw_row": 0,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 3,
+          "opponent_name_en": "Round 3 · Neil",
+          "opponent_name_zh": "第 3 轮 · 尼尔",
+          "opponent_name_zh_tw": "第 3 輪 · 尼爾",
+          "opponent_name_ja": "第 3 戦 · ニール",
+          "opponent_strategy": "neil",
+          "difficulty": "hard",
+          "opponent_deck": [
+            1,
+            1,
+            7,
+            8,
+            10,
+            11,
+            12,
+            13,
+            13,
+            24,
+            25,
+            25,
+            30,
+            30,
+            107
+          ],
+          "draw_at_start": 2,
+          "no_turn_draw": false,
+          "bonus_draw_row": null,
+          "boss_id": null,
+          "opening_board": null
+        }
+      ]
+    },
+    {
+      "id": "survival-extreme",
+      "name_en": "Extreme Survival",
+      "name_zh": "极限生存战",
+      "name_zh_tw": "極限生存戰",
+      "name_ja": "エクストリーム・サバイバル",
+      "summary_en": "4-round survival gauntlet sharing one 15-card deck and carried hands, with bonus-draw lanes.",
+      "summary_zh": "4 轮进阶生存赛：共享 1 套 15 张牌组与留存手牌，赢下奖励行可额外补牌。",
+      "summary_zh_tw": "4 輪進階生存賽：共享 1 套 15 張牌組與留存手牌，贏下獎勵列可額外補牌。",
+      "summary_ja": "4連戦サバイバル。15枚デッキを共有し、ボーナスレーン制覇で次戦の追加ドローを獲得。",
+      "reward_card_id": 102,
+      "targets": {
+        "bronze": 40,
+        "silver": 60,
+        "gold": 80
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "opponent_name_en": "Round 1 · Ned",
+          "opponent_name_zh": "第 1 轮 · Ned",
+          "opponent_name_zh_tw": "第 1 輪 · Ned",
+          "opponent_name_ja": "第 1 戦 · Ned",
+          "opponent_strategy": "ned",
+          "difficulty": "normal",
+          "opponent_deck": [
+            1,
+            1,
+            4,
+            4,
+            5,
+            7,
+            7,
+            8,
+            8,
+            9,
+            9,
+            11,
+            11,
+            13,
+            13
+          ],
+          "draw_at_start": 5,
+          "no_turn_draw": false,
+          "bonus_draw_row": 1,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 2,
+          "opponent_name_en": "Round 2 · Zahira",
+          "opponent_name_zh": "第 2 轮 · Zahira",
+          "opponent_name_zh_tw": "第 2 輪 · Zahira",
+          "opponent_name_ja": "第 2 戦 · Zahira",
+          "opponent_strategy": "zahira",
+          "difficulty": "normal",
+          "opponent_deck": [
+            1,
+            1,
+            4,
+            4,
+            5,
+            7,
+            7,
+            8,
+            8,
+            9,
+            10,
+            11,
+            11,
+            15,
+            17
+          ],
+          "draw_at_start": 2,
+          "no_turn_draw": false,
+          "bonus_draw_row": 0,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 3,
+          "opponent_name_en": "Round 3 · Michaela",
+          "opponent_name_zh": "第 3 轮 · 米瑟莉",
+          "opponent_name_zh_tw": "第 3 輪 · 米瑟莉",
+          "opponent_name_ja": "第 3 戦 · ミザリー",
+          "opponent_strategy": "michaela",
+          "difficulty": "hard",
+          "opponent_deck": [
+            1,
+            1,
+            7,
+            8,
+            10,
+            10,
+            13,
+            19,
+            20,
+            22,
+            22,
+            26,
+            27,
+            27,
+            30
+          ],
+          "draw_at_start": 2,
+          "no_turn_draw": false,
+          "bonus_draw_row": 2,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 4,
+          "opponent_name_en": "Round 4 · Cameron",
+          "opponent_name_zh": "第 4 轮 · 卡玛洛",
+          "opponent_name_zh_tw": "第 4 輪 · 卡瑪洛",
+          "opponent_name_ja": "第 4 戦 · カマロ",
+          "opponent_strategy": "cameron",
+          "difficulty": "hard",
+          "opponent_deck": [
+            1,
+            1,
+            2,
+            2,
+            15,
+            15,
+            17,
+            17,
+            20,
+            20,
+            22,
+            22,
+            26,
+            26,
+            113
+          ],
+          "draw_at_start": 0,
+          "no_turn_draw": true,
+          "bonus_draw_row": null,
+          "boss_id": null,
+          "opening_board": null
+        }
+      ]
+    },
+    {
+      "id": "survival-nightmare",
+      "name_en": "Nightmare Survival",
+      "name_zh": "梦魇生存战",
+      "name_zh_tw": "夢魘生存戰",
+      "name_ja": "ナイトメア・サバイバル",
+      "summary_en": "5-round gauntlet: rounds 4–5 disable all deck draws; survive on conserved hands.",
+      "summary_zh": "5 轮高难生存赛：第 4–5 轮完全禁用抽牌，仅凭留存手牌决胜。",
+      "summary_zh_tw": "5 輪高難生存賽：第 4–5 輪完全禁用抽牌，僅憑留存手牌決勝。",
+      "summary_ja": "5連戦サバイバル。第4〜5戦はドロー完全禁止、温存した手札で勝ち抜け。",
+      "reward_card_id": 104,
+      "targets": {
+        "bronze": 50,
+        "silver": 75,
+        "gold": 100
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "opponent_name_en": "Round 1 · Zahira",
+          "opponent_name_zh": "第 1 轮 · Zahira",
+          "opponent_name_zh_tw": "第 1 輪 · Zahira",
+          "opponent_name_ja": "第 1 戦 · Zahira",
+          "opponent_strategy": "zahira",
+          "difficulty": "normal",
+          "opponent_deck": [
+            1,
+            1,
+            4,
+            4,
+            5,
+            7,
+            7,
+            8,
+            8,
+            9,
+            10,
+            11,
+            11,
+            15,
+            17
+          ],
+          "draw_at_start": 5,
+          "no_turn_draw": false,
+          "bonus_draw_row": 1,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 2,
+          "opponent_name_en": "Round 2 · Darren Moore",
+          "opponent_name_zh": "第 2 轮 · Darren Moore",
+          "opponent_name_zh_tw": "第 2 輪 · Darren Moore",
+          "opponent_name_ja": "第 2 戦 · Darren Moore",
+          "opponent_strategy": "darren-moore",
+          "difficulty": "normal",
+          "opponent_deck": [
+            1,
+            1,
+            2,
+            2,
+            7,
+            7,
+            8,
+            8,
+            19,
+            19,
+            20,
+            20,
+            21,
+            21,
+            26
+          ],
+          "draw_at_start": 2,
+          "no_turn_draw": false,
+          "bonus_draw_row": 0,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 3,
+          "opponent_name_en": "Round 3 · Michaela",
+          "opponent_name_zh": "第 3 轮 · 米瑟莉",
+          "opponent_name_zh_tw": "第 3 輪 · 米瑟莉",
+          "opponent_name_ja": "第 3 戦 · ミザリー",
+          "opponent_strategy": "michaela",
+          "difficulty": "hard",
+          "opponent_deck": [
+            1,
+            1,
+            7,
+            8,
+            10,
+            10,
+            13,
+            19,
+            20,
+            22,
+            22,
+            26,
+            27,
+            27,
+            30
+          ],
+          "draw_at_start": 2,
+          "no_turn_draw": false,
+          "bonus_draw_row": 2,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 4,
+          "opponent_name_en": "Round 4 · Cameron",
+          "opponent_name_zh": "第 4 轮 · 卡玛洛",
+          "opponent_name_zh_tw": "第 4 輪 · 卡瑪洛",
+          "opponent_name_ja": "第 4 戦 · カマロ",
+          "opponent_strategy": "cameron",
+          "difficulty": "hard",
+          "opponent_deck": [
+            1,
+            1,
+            2,
+            2,
+            15,
+            15,
+            17,
+            17,
+            20,
+            20,
+            22,
+            22,
+            26,
+            26,
+            113
+          ],
+          "draw_at_start": 0,
+          "no_turn_draw": true,
+          "bonus_draw_row": null,
+          "boss_id": null,
+          "opening_board": null
+        },
+        {
+          "round": 5,
+          "opponent_name_en": "Round 5 · Shadowblood Queen",
+          "opponent_name_zh": "第 5 轮 · 黑红女王",
+          "opponent_name_zh_tw": "第 5 輪 · 黑紅女王",
+          "opponent_name_ja": "第 5 戦 · 黒紅の女王",
+          "opponent_strategy": "queen",
+          "difficulty": "hard",
+          "opponent_deck": [
+            72,
+            72,
+            83,
+            83,
+            26,
+            26,
+            74,
+            74,
+            27,
+            27,
+            46,
+            62,
+            67,
+            80,
+            115
+          ],
+          "draw_at_start": 0,
+          "no_turn_draw": true,
+          "bonus_draw_row": null,
+          "boss_id": "shadowblood-queen",
+          "opening_board": [
+            {
+              "row": 0,
+              "col": 0,
+              "owner": 0,
+              "pawns": 1
+            },
+            {
+              "row": 1,
+              "col": 0,
+              "owner": 0,
+              "pawns": 1
+            },
+            {
+              "row": 2,
+              "col": 0,
+              "owner": 0,
+              "pawns": 1
+            },
+            {
+              "row": 1,
+              "col": 4,
+              "owner": 1,
+              "card_id": 145
+            },
+            {
+              "row": 0,
+              "col": 4,
+              "owner": 1,
+              "pawns": 2
+            },
+            {
+              "row": 2,
+              "col": 4,
+              "owner": 1,
+              "pawns": 2
+            },
+            {
+              "row": 0,
+              "col": 3,
+              "owner": 1,
+              "pawns": 1
+            },
+            {
+              "row": 2,
+              "col": 3,
+              "owner": 1,
+              "pawns": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

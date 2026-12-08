@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 2053
+slug: elemental_rank_3
+style: FF6 Spirit
+---24x24---
+..Y........KK........Y..
+..........KYYK..........
+....R....KYXXYK....R....
+...KRK..KYXOXXYK..KRK...
+..KROOKKYXWWWWXYKKOORK..
+.KROYYOKYPWWWWPYKOYYORK.
+.KRYYKKKPPWCCWPPKKKYYRK.
+KRYK..KPPWCWWCWPPK..KYRK
+KYK..KPPWCKWWKCWPPK..KYK
+KK...KPPWCKWWKCWPPK...KK
+.C..KPPWWCWCCWCWWPPK..C.
+.W..KPPWWCWWWWCWWPPK..W.
+.C..KppWWCCCCCCWWppK..C.
+KK...KppWWCCCCWWppK...KK
+KYK..KppVWWWWWWVppK..KYK
+KRYK..KppVVPPVVppK..KYRK
+.KRYYKKKppVVVVppKKKYYRK.
+.KROYYOKppVVVVppKOYYORK.
+..KROOKK.KVVVVKK.KOORK..
+...KRK....KVVKK...KRK...
+....R.....KORK.....R....
+...........KK...........
+..C........YY........C..
+........................
+---12x12---
+Y....KK....Y
+.R..KYYK..R.
+KROKYWWYKORK
+KRYKPWWPKYRK
+KYKPKWWKPKYK
+C.KPWWWWPK.C
+W.KpWCCWpK.W
+KYKpVWWVpKYK
+KRYKpVVpKYRK
+KROKKVVKKORK
+.R...KK...R.
+C....YY....C

@@ -1,0 +1,6 @@
+/target
+/target-qbt-*
+/target-worker-*
+*.pdb
+.DS_Store
+Thumbs.db

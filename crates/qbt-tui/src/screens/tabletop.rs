@@ -1,0 +1,1141 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Draft A responsive tabletop screen: top scoreboard (with AI difficulty), strictly uniform 3x5 board,
+//! lifted hand dock, right-side inspector, opening Mulligan overlay, and Finished scoreboard overlay
+//! with `[V]` entry into the step-by-step Replay Timeline.
+
+use crate::app::{App, MatchKind, PlayInputState, difficulty_label};
+use crate::presenter::BannerSpec;
+use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::ui::render_status_bar;
+use crate::widgets::{
+    board::render_board, cost_short, draw_centered_text, hand::render_hand,
+    inspector::render_inspector, tr, tr4, truncate_ellipsis, truncate_width,
+};
+use qbt_core::{
+    GoldSaucerCatalog, Locale, Phase, Player, Rarity, ScorePolicy, SurvivalMedal,
+    TournamentCatalog, score_breakdown_with_catalog,
+};
+use ratatui::{
+    Frame,
+    layout::{Alignment, Constraint, Direction, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, BorderType, Borders, Clear, Paragraph},
+};
+
+pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
+    let compact_vertical = area.height < 28;
+    let compact_inspector = area.width < 116 || area.height < 34;
+
+    let top_h: u16 = if compact_vertical { 1 } else { 3 };
+    let hand_h: u16 = if area.height < 26 {
+        4
+    } else if area.height < 35 {
+        6
+    } else if area.height < 46 {
+        7
+    } else {
+        8
+    };
+
+    let root = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(top_h),
+            Constraint::Min(14),
+            Constraint::Length(1),
+        ])
+        .split(area);
+
+    render_top_bar(frame, app, root[0], compact_vertical);
+
+    let right_w: u16 = if area.width >= 156 {
+        54
+    } else if area.width >= 134 {
+        42
+    } else if area.width >= 118 {
+        40
+    } else if area.width >= 96 {
+        30
+    } else {
+        24
+    };
+
+    let body = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Min(50), Constraint::Length(right_w)])
+        .split(root[1]);
+
+    let left = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Min(11), Constraint::Length(hand_h)])
+        .split(body[0]);
+
+    let preview = app.current_move_preview();
+    render_board(frame, app, left[0], preview.as_ref());
+    render_hand(frame, app, left[1], compact_vertical);
+    render_inspector(frame, app, body[1], preview.as_ref(), compact_inspector);
+
+    app.hit_map.mulligan_cards.clear();
+    app.hit_map.mulligan_btn_confirm = None;
+    app.hit_map.finished_btn_rematch = None;
+    app.hit_map.finished_btn_menu = None;
+    app.hit_map.finished_btn_replay = None;
+
+    if app.game.phase == Phase::Mulligan {
+        render_mulligan_overlay(frame, app, body[0], compact_vertical);
+    } else if let Some(banner) = app
+        .presenter
+        .banner(app.locale, &app.active_opponent_display_name())
+    {
+        render_presentation_banner(frame, left[0], &banner);
+    } else if app.game.phase == Phase::Finished && app.show_finished_overlay {
+        render_finished_overlay(frame, app, body[0], compact_vertical);
+    }
+
+    render_status_bar(frame, app, root[2]);
+}
+
+fn render_presentation_banner(frame: &mut Frame, board_area: Rect, banner: &BannerSpec) {
+    if board_area.width < 26 || board_area.height < 6 {
+        return;
+    }
+    let w = board_area.width.saturating_sub(6).clamp(26, 56);
+    let h: u16 = 4.min(board_area.height.saturating_sub(2));
+    if h < 3 {
+        return;
+    }
+    let x = board_area.x + board_area.width.saturating_sub(w) / 2;
+    let y = board_area.y + board_area.height.saturating_sub(h) / 2;
+    let rect = Rect::new(x, y, w, h);
+
+    frame.render_widget(Clear, rect);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .border_style(Style::default().fg(banner.accent));
+    let inner = block.inner(rect);
+    frame.render_widget(block, rect);
+    if inner.height == 0 || inner.width == 0 {
+        return;
+    }
+
+    let lines = vec![
+        Line::from(Span::styled(
+            truncate_ellipsis(&banner.title, inner.width as usize),
+            Style::default()
+                .fg(banner.accent)
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(Span::styled(
+            truncate_ellipsis(&banner.subtitle, inner.width as usize),
+            Style::default().fg(Color::White),
+        )),
+    ];
+    frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), inner);
+}
+
+fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bool) {
+    let score = score_breakdown_with_catalog(&app.game, app.catalog);
+    let displayed_scores = app
+        .presenter
+        .lane_scoring_view()
+        .map(|v| v.revealed_totals)
+        .unwrap_or(score.scores);
+    let diff = difficulty_label(app.ai_difficulty, app.locale);
+
+    let turn_tag = match app.game.phase {
+        Phase::Mulligan => Span::styled(
+            if compact_vertical {
+                tr(app.locale, "[换牌]", "[Mulligan]")
+            } else {
+                tr(app.locale, " [开局换牌 Mulligan] ", " [Opening Mulligan] ")
+            },
+            Style::default()
+                .fg(Color::LightYellow)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Phase::Finished => {
+            if app.presenter.is_blocking() {
+                Span::styled(
+                    tr(
+                        app.locale,
+                        " [★ 终局逐行计分中...] ",
+                        " [★ Scoring Lanes...] ",
+                    ),
+                    Style::default()
+                        .fg(Color::LightYellow)
+                        .add_modifier(Modifier::BOLD),
+                )
+            } else {
+                match score.winner {
+                    Some(Player::P1) => Span::styled(
+                        tr(app.locale, " [VICTORY · P1 胜] ", " [VICTORY · P1] "),
+                        Style::default()
+                            .fg(Color::LightGreen)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Some(Player::P2) => Span::styled(
+                        tr(app.locale, " [✕ DEFEAT · AI 胜] ", " [✕ DEFEAT · AI] "),
+                        Style::default()
+                            .fg(Color::LightRed)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    None => Span::styled(
+                        tr(app.locale, " [= DRAW · 平局] ", " [= DRAW] "),
+                        Style::default()
+                            .fg(Color::Yellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                }
+            }
+        }
+        Phase::Playing => {
+            if app.presenter.is_blocking() {
+                Span::styled(
+                    tr(
+                        app.locale,
+                        " [演出中 · Space跳过] ",
+                        " [Animating · Space] ",
+                    ),
+                    Style::default()
+                        .fg(Color::LightYellow)
+                        .add_modifier(Modifier::BOLD),
+                )
+            } else if app.game.turn == Player::P1 {
+                match app.play_state {
+                    PlayInputState::SelectCard => Span::styled(
+                        if compact_vertical {
+                            tr(app.locale, "[选牌态]", "[Select]")
+                        } else {
+                            tr(app.locale, " [P1 选牌态] ", " [P1 SelectCard] ")
+                        },
+                        Style::default()
+                            .fg(Color::LightCyan)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    PlayInputState::PlaceCard => Span::styled(
+                        if compact_vertical {
+                            tr(app.locale, "[落子态]", "[Place]")
+                        } else {
+                            tr(
+                                app.locale,
+                                " [P1 落子态 · Esc退回] ",
+                                " [P1 PlaceCard · Esc] ",
+                            )
+                        },
+                        Style::default()
+                            .fg(Color::LightYellow)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    PlayInputState::InspectBoard => Span::styled(
+                        if compact_vertical {
+                            tr(app.locale, "[检视·Esc返]", "[Inspect]")
+                        } else {
+                            tr(
+                                app.locale,
+                                " [检视棋盘 · 按 Esc/Tab 返回选牌] ",
+                                " [InspectBoard · Esc/Tab Return] ",
+                            )
+                        },
+                        Style::default()
+                            .fg(Color::LightGreen)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                }
+            } else {
+                Span::styled(
+                    if compact_vertical {
+                        tr(app.locale, "[AI 回合]", "[AI Turn]")
+                    } else {
+                        tr(app.locale, " [AI 思考中] ", " [AI Thinking] ")
+                    },
+                    Style::default()
+                        .fg(Color::LightRed)
+                        .add_modifier(Modifier::BOLD),
+                )
+            }
+        }
+    };
+
+    if compact_vertical {
+        let meta = format!(
+            " │ {}/{}-{}/{} │ {diff}",
+            app.game.decks[0].len(),
+            app.game.decks[1].len(),
+            app.game.hands[0].len(),
+            app.game.hands[1].len(),
+        );
+        let line = Line::from(vec![
+            Span::styled(
+                " QBT ",
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("│ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(
+                format!("P1 {:>2}", displayed_scores[0]),
+                Style::default()
+                    .fg(Color::LightCyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw(" vs "),
+            Span::styled(
+                format!("{:<2} P2", displayed_scores[1]),
+                Style::default()
+                    .fg(Color::LightRed)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            turn_tag,
+            Span::styled(
+                truncate_width(&meta, area.width.saturating_sub(34) as usize),
+                Style::default().fg(Color::Gray),
+            ),
+        ]);
+        frame.render_widget(Paragraph::new(line), area);
+        return;
+    }
+
+    let mut spans = vec![
+        Span::styled(
+            " P1 YOU ",
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!("{:>2}", displayed_scores[0]),
+            Style::default()
+                .fg(Color::White)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("  vs  ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            format!("{:<2}", displayed_scores[1]),
+            Style::default()
+                .fg(Color::White)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!(" AI({diff}) "),
+            Style::default()
+                .fg(Color::LightRed)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        turn_tag,
+        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            match app.locale {
+                Locale::ZhCn => format!(
+                    "牌库 {}/{}  手牌 {}/{}",
+                    app.game.decks[0].len(),
+                    app.game.decks[1].len(),
+                    app.game.hands[0].len(),
+                    app.game.hands[1].len(),
+                ),
+                Locale::ZhTw => format!(
+                    "牌庫 {}/{}  手牌 {}/{}",
+                    app.game.decks[0].len(),
+                    app.game.decks[1].len(),
+                    app.game.hands[0].len(),
+                    app.game.hands[1].len(),
+                ),
+                Locale::En => format!(
+                    "Deck {}/{}  Hand {}/{}",
+                    app.game.decks[0].len(),
+                    app.game.decks[1].len(),
+                    app.game.hands[0].len(),
+                    app.game.hands[1].len(),
+                ),
+                Locale::Ja => format!(
+                    "山札 {}/{}  手札 {}/{}",
+                    app.game.decks[0].len(),
+                    app.game.decks[1].len(),
+                    app.game.hands[0].len(),
+                    app.game.hands[1].len(),
+                ),
+            },
+            Style::default().fg(Color::Gray),
+        ),
+    ];
+
+    if app.game.no_turn_draw {
+        spans.push(Span::styled(" │ ", Style::default().fg(Color::DarkGray)));
+        spans.push(Span::styled(
+            tr4(
+                app.locale,
+                "[无抽牌]",
+                "[無抽牌]",
+                "[No Draw]",
+                "[ドロー無]",
+            ),
+            Style::default()
+                .fg(Color::LightMagenta)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+
+    if area.width >= 104 {
+        spans.push(Span::styled(" │ ", Style::default().fg(Color::DarkGray)));
+        spans.push(Span::styled(
+            app.locale.code(),
+            Style::default().fg(Color::DarkGray),
+        ));
+    }
+
+    let mode_title = match &app.match_kind {
+        MatchKind::DemoShowcase => tr(
+            app.locale,
+            " QUEEN'S BLOOD TUI · 8卡样张展示残局 ",
+            " QUEEN'S BLOOD TUI · Demo Showcase ",
+        )
+        .to_string(),
+        MatchKind::CustomDeck | MatchKind::FullPreset => format!(
+            " QUEEN'S BLOOD TUI · {} vs {} ",
+            app.active_deck_label(),
+            app.current_p2_preset_name()
+        ),
+        MatchKind::WorldTour { is_boss, .. } => {
+            let opp = app.active_opponent_display_name();
+            if *is_boss {
+                format!(" ★ BOSS BATTLE · {} vs {} ", app.active_deck_label(), opp)
+            } else {
+                format!(" WORLD TOUR · {} vs {} ", app.active_deck_label(), opp)
+            }
+        }
+        MatchKind::Tournament {
+            round,
+            is_exhibition,
+            ..
+        } => {
+            let opp = app.active_opponent_display_name();
+            let stage = TournamentCatalog::embedded()
+                .round(*round)
+                .map(|r| r.stage_name(app.locale))
+                .unwrap_or("Round");
+            if *is_exhibition {
+                format!(" ★ SHINRA-8 EX · {stage} vs {opp} ")
+            } else {
+                format!(" SHINRA-8 TOURNAMENT · R{round} {stage} vs {opp} ")
+            }
+        }
+        MatchKind::GoldSaucerChallenge { challenge_id } => {
+            let name = GoldSaucerCatalog::embedded()
+                .challenge(challenge_id)
+                .map(|c| c.name(app.locale))
+                .unwrap_or(challenge_id.as_str());
+            format!(
+                " GOLD SAUCER · {name} vs {} ",
+                app.active_opponent_display_name()
+            )
+        }
+        MatchKind::GoldSaucerSurvival {
+            challenge_id,
+            round,
+        } => {
+            let name = GoldSaucerCatalog::embedded()
+                .survival(challenge_id)
+                .map(|s| s.name(app.locale))
+                .unwrap_or(challenge_id.as_str());
+            let total_r = GoldSaucerCatalog::embedded()
+                .survival(challenge_id)
+                .map(|s| s.rounds.len())
+                .unwrap_or(3);
+            let cum = app
+                .survival_session
+                .as_ref()
+                .map(|s| s.snapshot().cumulative_player_score)
+                .unwrap_or(0);
+            format!(
+                " SURVIVAL · {name} R{round}/{total_r} ({} {cum}) ",
+                tr(app.locale, "累计", "Total")
+            )
+        }
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(Color::DarkGray))
+        .title(mode_title);
+    frame.render_widget(Paragraph::new(Line::from(spans)).block(block), area);
+}
+
+fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) {
+    let modal_w = area.width.saturating_sub(2).min(96);
+    let modal_h = if compact {
+        area.height.saturating_sub(2).min(14)
+    } else if area.height >= 24 {
+        18
+    } else {
+        area.height.saturating_sub(2).min(15)
+    };
+    if modal_w < 46 || modal_h < 10 {
+        return;
+    }
+
+    let mx = area.x + area.width.saturating_sub(modal_w) / 2;
+    let my = area.y + area.height.saturating_sub(modal_h) / 2;
+    let modal = Rect::new(mx, my, modal_w, modal_h);
+
+    frame.render_widget(Clear, modal);
+    let first_tag = if app.game.turn == Player::P1 {
+        tr(app.locale, "P1 先手", "P1 First")
+    } else {
+        tr(app.locale, "AI 先手", "AI First")
+    };
+    let swapped = app.mulligan_marks.iter().filter(|&&m| m).count();
+    let title = match app.locale {
+        Locale::ZhCn => format!(" 开局换牌 (Mulligan) · {first_tag} · 已选换 {swapped}/5 "),
+        Locale::ZhTw => format!(" 開局換牌 (Mulligan) · {first_tag} · 已選換 {swapped}/5 "),
+        Locale::En => format!(" Opening Mulligan · {first_tag} · Swap {swapped}/5 "),
+        Locale::Ja => format!(" マリガン · {first_tag} · 交換 {swapped}/5 "),
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .border_style(Style::default().fg(Color::LightYellow))
+        .title(title);
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+
+    if inner.width == 0 || inner.height < 6 {
+        return;
+    }
+
+    let intro_banter = app.active_opponent_banter_intro();
+    let header_h: u16 = if intro_banter.is_some() && inner.height >= 10 {
+        2
+    } else {
+        1
+    };
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(header_h),
+            Constraint::Min(5),
+            Constraint::Length(3),
+        ])
+        .split(inner);
+
+    if let Some(quote) = intro_banter
+        && header_h >= 2
+    {
+        let speaker = app.active_opponent_display_name();
+        let line = format!("{speaker}: 「{quote}」");
+        draw_centered_text(
+            frame.buffer_mut(),
+            chunks[0],
+            chunks[0].y,
+            &truncate_ellipsis(&line, chunks[0].width as usize),
+            Style::default().fg(Color::LightCyan),
+        );
+    }
+
+    let hint_text = if chunks[0].width >= 66 {
+        tr(
+            app.locale,
+            "[←/→]查看详情  [Space/1-5]勾选换牌  [A]全换/清空  [Enter]确认开局",
+            "[Lt/Rt]Inspect  [Space/1-5]Toggle Swap  [A]All/None  [Enter]Confirm",
+        )
+    } else {
+        tr(
+            app.locale,
+            "[Space/1-5]勾选  [A]全选  [Enter]确认开局",
+            "[Space/1-5]Toggle  [A]All  [Enter]Confirm",
+        )
+    };
+    let hint_y = if header_h >= 2 {
+        chunks[0].y + 1
+    } else {
+        chunks[0].y
+    };
+    draw_centered_text(
+        frame.buffer_mut(),
+        chunks[0],
+        hint_y,
+        hint_text,
+        Style::default().fg(Color::Gray),
+    );
+
+    let hand = app.game.hands[0].clone();
+    let n = hand.len().min(5) as u16;
+    if n > 0 {
+        let gap: u16 = if chunks[1].width >= n * 12 + n.saturating_sub(1) {
+            1
+        } else {
+            0
+        };
+        let avail_w = chunks[1].width.saturating_sub(gap * n.saturating_sub(1));
+        let card_w = (avail_w / n).min(17);
+        let total_w = card_w * n + gap * n.saturating_sub(1);
+        let start_x = chunks[1].x + chunks[1].width.saturating_sub(total_w) / 2;
+
+        let can_lift = chunks[1].height >= 7;
+        let lift: u16 = if can_lift { 1 } else { 0 };
+        let card_h = chunks[1].height.saturating_sub(lift).min(10);
+
+        for (i, &card_id) in hand.iter().take(5).enumerate() {
+            let slot_x = start_x + (i as u16) * (card_w + gap);
+            let hit_rect = Rect::new(slot_x, chunks[1].y, card_w, chunks[1].height);
+            app.hit_map.mulligan_cards.push(hit_rect);
+
+            let is_cursor = app.mulligan_cursor == i;
+            let is_marked = app.mulligan_marks[i];
+            let card_y = if can_lift {
+                if is_marked || is_cursor {
+                    chunks[1].y
+                } else {
+                    chunks[1].y + lift
+                }
+            } else {
+                chunks[1].y
+            };
+            let card_rect = Rect::new(slot_x, card_y, card_w, card_h);
+
+            let Some(def) = app.card_def(card_id) else {
+                continue;
+            };
+            let card_name = app.card_name(card_id);
+            let border_color = if is_marked {
+                Color::LightYellow
+            } else if is_cursor {
+                Color::LightCyan
+            } else if def.rarity == Rarity::Legendary {
+                Color::Magenta
+            } else {
+                Color::DarkGray
+            };
+            let border_type = if is_cursor || is_marked {
+                BorderType::Double
+            } else {
+                BorderType::Rounded
+            };
+
+            let status_badge = if is_marked {
+                tr(app.locale, " 换掉 ", " SWAP ")
+            } else {
+                tr(app.locale, " 保留 ", " KEEP ")
+            };
+            let status_color = if is_marked {
+                Color::LightYellow
+            } else {
+                Color::DarkGray
+            };
+
+            let c_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(border_type)
+                .border_style(Style::default().fg(border_color))
+                .title(format!(" [{}] {} ", i + 1, cost_short(def)))
+                .title_bottom(
+                    Line::from(Span::styled(
+                        status_badge,
+                        Style::default()
+                            .fg(status_color)
+                            .add_modifier(if is_marked {
+                                Modifier::BOLD
+                            } else {
+                                Modifier::empty()
+                            }),
+                    ))
+                    .centered(),
+                );
+            let c_inner = c_block.inner(card_rect);
+            frame.render_widget(c_block, card_rect);
+
+            if c_inner.width > 0 && c_inner.height > 0 {
+                if c_inner.width >= 12 && c_inner.height >= 8 {
+                    let spr_area = Rect::new(c_inner.x, c_inner.y, c_inner.width, 6);
+                    let spr = app.sprites.resolve(def);
+                    render_sprite(
+                        frame.buffer_mut(),
+                        spr_area,
+                        &spr,
+                        SpriteSize::Mini12,
+                        app.graphics,
+                        app.backdrop,
+                        &def.short_name,
+                    );
+                    draw_centered_text(
+                        frame.buffer_mut(),
+                        c_inner,
+                        c_inner.y + 6,
+                        &card_name,
+                        Style::default()
+                            .fg(if is_marked {
+                                Color::LightYellow
+                            } else {
+                                Color::White
+                            })
+                            .add_modifier(Modifier::BOLD),
+                    );
+                    draw_centered_text(
+                        frame.buffer_mut(),
+                        c_inner,
+                        c_inner.y + 7,
+                        &format!("PWR {}", def.power),
+                        Style::default().fg(Color::LightCyan),
+                    );
+                } else {
+                    let mut lines = vec![Line::from(Span::styled(
+                        truncate_width(&card_name, c_inner.width as usize),
+                        Style::default()
+                            .fg(if is_marked {
+                                Color::LightYellow
+                            } else {
+                                Color::White
+                            })
+                            .add_modifier(Modifier::BOLD),
+                    ))];
+                    if c_inner.height >= 2 {
+                        lines.push(Line::from(Span::styled(
+                            format!("PWR {}", def.power),
+                            Style::default().fg(Color::LightCyan),
+                        )));
+                    }
+                    if c_inner.height >= 3 {
+                        lines.push(Line::from(Span::styled(
+                            truncate_width(&def.short_name, c_inner.width as usize),
+                            Style::default().fg(Color::DarkGray),
+                        )));
+                    }
+                    let y_pad = c_inner.height.saturating_sub(lines.len() as u16) / 2;
+                    let centered = Rect::new(
+                        c_inner.x,
+                        c_inner.y + y_pad,
+                        c_inner.width,
+                        c_inner.height.saturating_sub(y_pad),
+                    );
+                    frame.render_widget(
+                        Paragraph::new(lines).alignment(Alignment::Center),
+                        centered,
+                    );
+                }
+            }
+
+            if can_lift && (is_marked || is_cursor) {
+                let tag_y = card_rect.y + card_rect.height;
+                if tag_y < chunks[1].y + chunks[1].height {
+                    let (tag, color) = if is_marked {
+                        (tr(app.locale, "▲ 待换", "▲ SWAP"), Color::LightYellow)
+                    } else {
+                        (tr(app.locale, "▲ 检视", "▲ VIEW"), Color::LightCyan)
+                    };
+                    draw_centered_text(
+                        frame.buffer_mut(),
+                        Rect::new(slot_x, tag_y, card_w, 1),
+                        tag_y,
+                        tag,
+                        Style::default().fg(color).add_modifier(Modifier::BOLD),
+                    );
+                }
+            }
+        }
+    }
+
+    let btn_w = chunks[2].width.min(34);
+    let btn_x = chunks[2].x + chunks[2].width.saturating_sub(btn_w) / 2;
+    let btn_rect = Rect::new(btn_x, chunks[2].y, btn_w, 3);
+    app.hit_map.mulligan_btn_confirm = Some(btn_rect);
+
+    let confirm_label = if swapped == 0 {
+        tr(
+            app.locale,
+            "[Enter] 保留全部手牌 · 开局",
+            "[Enter] Keep Hand · Start",
+        )
+    } else {
+        tr(
+            app.locale,
+            "[Enter] 确认换牌 · 进入对局",
+            "[Enter] Commit Mulligan",
+        )
+    };
+    let btn_block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .border_style(Style::default().fg(Color::LightGreen));
+    let btn_inner = btn_block.inner(btn_rect);
+    frame.render_widget(btn_block, btn_rect);
+    draw_centered_text(
+        frame.buffer_mut(),
+        btn_inner,
+        btn_inner.y,
+        confirm_label,
+        Style::default()
+            .fg(Color::LightGreen)
+            .add_modifier(Modifier::BOLD),
+    );
+}
+
+fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) {
+    let rewards = app.last_match_rewards.clone();
+    let extra_rows: u16 = rewards.as_ref().map_or(0, |r| {
+        let mut n = 0u16;
+        if r.banter_line.is_some() {
+            n += 1;
+        }
+        if r.rank_up {
+            n += 1;
+        }
+        if !r.newly_unlocked.is_empty() {
+            n += 1;
+        }
+        if r.survival_cumulative.is_some() {
+            n += 1;
+        }
+        n
+    });
+    let modal_w = area.width.saturating_sub(4).clamp(48, 72);
+    let target_h = (if compact { 15 } else { 17 } + extra_rows).min(23);
+    let modal_h = target_h.min(area.height.saturating_sub(2));
+    if modal_w < 44 || modal_h < 12 {
+        return;
+    }
+
+    let mx = area.x + area.width.saturating_sub(modal_w) / 2;
+    let my = area.y + area.height.saturating_sub(modal_h) / 2;
+    let modal = Rect::new(mx, my, modal_w, modal_h);
+
+    let score = score_breakdown_with_catalog(&app.game, app.catalog);
+    let winner_takes_both = app.game.cards_on_board().iter().any(|&(_, _, c)| {
+        app.card_def(c.id)
+            .is_some_and(|d| d.score_policy == ScorePolicy::WinnerTakesBoth)
+    });
+
+    let (banner_text, banner_color) = match score.winner {
+        Some(Player::P1) => (
+            tr(app.locale, "VICTORY · P1 赢得对局", "VICTORY · P1 WINS"),
+            Color::LightGreen,
+        ),
+        Some(Player::P2) => (
+            tr(app.locale, "✕ DEFEAT · AI 赢得对局", "✕ DEFEAT · AI WINS"),
+            Color::LightRed,
+        ),
+        None => (
+            tr(app.locale, "= DRAW · 双方平局", "= DRAW · TIED MATCH"),
+            Color::Yellow,
+        ),
+    };
+
+    frame.render_widget(Clear, modal);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .border_style(Style::default().fg(banner_color))
+        .title(tr(app.locale, " 终局计分板 ", " FINAL SCOREBOARD "));
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+
+    let sections = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(2),
+            Constraint::Min(6),
+            Constraint::Length(3),
+        ])
+        .split(inner);
+
+    draw_centered_text(
+        frame.buffer_mut(),
+        sections[0],
+        sections[0].y,
+        banner_text,
+        Style::default()
+            .fg(banner_color)
+            .add_modifier(Modifier::BOLD),
+    );
+
+    let mut table_lines = vec![
+        Line::from(Span::styled(
+            tr(
+                app.locale,
+                "行  P1战力 加分 得分 │ 得分 加分 P2战力",
+                "Ln  P1 Pwr  Bon  Pts │ Pts  Bon  P2 Pwr",
+            ),
+            Style::default().fg(Color::DarkGray),
+        )),
+        Line::from(Span::styled(
+            "─────────────────────┼────────────────────",
+            Style::default().fg(Color::DarkGray),
+        )),
+    ];
+
+    for r in 0..3 {
+        let p1_pow = score.rows[r][0];
+        let p2_pow = score.rows[r][1];
+        let p1_bon = score.bonuses[r][0];
+        let p2_bon = score.bonuses[r][1];
+        let p1_aw = score.awards[r][0];
+        let p2_aw = score.awards[r][1];
+
+        let p1_win = p1_pow > p2_pow;
+        let p2_win = p2_pow > p1_pow;
+        let p1_style = if p1_win {
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(Color::DarkGray)
+        };
+        let p2_style = if p2_win {
+            Style::default()
+                .fg(Color::LightRed)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(Color::DarkGray)
+        };
+
+        let p1_b_str = if p1_bon != 0 {
+            format!("{p1_bon:+3}")
+        } else {
+            "  -".into()
+        };
+        let p2_b_str = if p2_bon != 0 {
+            format!("{p2_bon:+3}")
+        } else {
+            "  -".into()
+        };
+        let p1_mark = if p1_win { ">" } else { " " };
+        let p2_mark = if p2_win { "<" } else { " " };
+
+        table_lines.push(Line::from(vec![
+            Span::styled(format!("L{} ", r + 1), Style::default().fg(Color::Gray)),
+            Span::styled(
+                format!("{p1_pow:>4}  {p1_b_str} {p1_aw:>3}{p1_mark}"),
+                p1_style,
+            ),
+            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(
+                format!("{p2_mark}{p2_aw:<3} {p2_b_str}  {p2_pow:<4}"),
+                p2_style,
+            ),
+        ]));
+    }
+
+    table_lines.push(Line::from(Span::styled(
+        "─────────────────────┼────────────────────",
+        Style::default().fg(Color::DarkGray),
+    )));
+
+    let diff = score.scores[0] - score.scores[1];
+    table_lines.push(Line::from(vec![
+        Span::styled(
+            tr(app.locale, "总分  ", "TOTAL "),
+            Style::default().fg(Color::White),
+        ),
+        Span::styled(
+            format!("P1 {:>3}", score.scores[0]),
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("   vs   ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            format!("{:<3} AI", score.scores[1]),
+            Style::default()
+                .fg(Color::LightRed)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(format!(" ({diff:+})"), Style::default().fg(banner_color)),
+    ]));
+
+    if winner_takes_both {
+        table_lines.push(Line::from(Span::styled(
+            tr(
+                app.locale,
+                "[!] 触发「赢家通吃」计分规则",
+                "[!] Winner-Takes-Both scoring active",
+            ),
+            Style::default().fg(Color::Yellow),
+        )));
+    }
+
+    if let Some(ref rw) = rewards {
+        if let Some((cum_p1, cum_p2)) = rw.survival_cumulative {
+            let medal_tag = match rw.survival_medal {
+                Some(SurvivalMedal::Gold) => tr(app.locale, " · ★金奖牌!", " · ★GOLD MEDAL!"),
+                Some(SurvivalMedal::Silver) => tr(app.locale, " · ●银奖牌!", " · ●SILVER MEDAL!"),
+                Some(SurvivalMedal::Bronze) => tr(app.locale, " · ·铜奖牌!", " · ·BRONZE MEDAL!"),
+                None => "",
+            };
+            let bonus_tag = if rw.survival_bonus_earned {
+                tr(app.locale, " · ★下轮+1抽", " · ★+1 Draw Next")
+            } else {
+                ""
+            };
+            table_lines.push(Line::from(Span::styled(
+                format!(
+                    "{}: {cum_p1} vs {cum_p2}{bonus_tag}{medal_tag}",
+                    tr(app.locale, "生存战累计分", "Survival Total")
+                ),
+                Style::default()
+                    .fg(Color::LightYellow)
+                    .add_modifier(Modifier::BOLD),
+            )));
+        }
+        if rw.rank_up
+            && let (Some(old_r), Some(new_r)) = (&rw.old_rank, &rw.new_rank)
+        {
+            table_lines.push(Line::from(Span::styled(
+                match app.locale {
+                    Locale::ZhCn => format!(
+                        "★ 猎血者升段：Lv.{} → Lv.{} {}！",
+                        old_r.rank,
+                        new_r.rank,
+                        new_r.title(app.locale)
+                    ),
+                    Locale::ZhTw => format!(
+                        "★ 獵血者升段：Lv.{} → Lv.{} {}！",
+                        old_r.rank,
+                        new_r.rank,
+                        new_r.title(app.locale)
+                    ),
+                    Locale::En => format!(
+                        "★ BLOOD RANK UP: Lv.{} -> Lv.{} {}!",
+                        old_r.rank,
+                        new_r.rank,
+                        new_r.title(app.locale)
+                    ),
+                    Locale::Ja => format!(
+                        "★ ランクアップ：Lv.{} → Lv.{} {}！",
+                        old_r.rank,
+                        new_r.rank,
+                        new_r.title(app.locale)
+                    ),
+                },
+                Style::default()
+                    .fg(Color::LightYellow)
+                    .add_modifier(Modifier::BOLD),
+            )));
+        }
+        if !rw.newly_unlocked.is_empty() {
+            let preview_cards: Vec<String> = rw
+                .newly_unlocked
+                .iter()
+                .take(3)
+                .map(|d| {
+                    format!(
+                        "#{:03} {} ×{}",
+                        d.card_id,
+                        app.card_name(d.card_id),
+                        d.after_copies
+                    )
+                })
+                .collect();
+            let more = if rw.newly_unlocked.len() > 3 {
+                format!(" +{}", rw.newly_unlocked.len() - 3)
+            } else {
+                String::new()
+            };
+            let txt = format!(
+                "{}{}{more}",
+                tr(app.locale, "★ 获得新卡：", "★ Unlocked: "),
+                preview_cards.join(" · ")
+            );
+            table_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(&txt, sections[1].width as usize),
+                Style::default()
+                    .fg(Color::LightGreen)
+                    .add_modifier(Modifier::BOLD),
+            )));
+        }
+        if let Some(ref quote) = rw.banter_line {
+            let speaker = rw.banter_speaker.as_deref().unwrap_or("");
+            let line_txt = format!("「{quote}」 — {speaker}");
+            table_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(&line_txt, sections[1].width as usize),
+                Style::default().fg(Color::LightCyan),
+            )));
+        }
+    }
+
+    frame.render_widget(
+        Paragraph::new(table_lines).alignment(Alignment::Center),
+        sections[1],
+    );
+
+    let gap: u16 = 1;
+    let btn_w = sections[2].width.saturating_sub(gap * 2) / 3;
+    let total_w = btn_w * 3 + gap * 2;
+    let bx = sections[2].x + sections[2].width.saturating_sub(total_w) / 2;
+
+    let r_rematch = Rect::new(bx, sections[2].y, btn_w, 3);
+    let r_replay = Rect::new(bx + btn_w + gap, sections[2].y, btn_w, 3);
+    let r_menu = Rect::new(bx + (btn_w + gap) * 2, sections[2].y, btn_w, 3);
+    app.hit_map.finished_btn_rematch = Some(r_rematch);
+    app.hit_map.finished_btn_replay = Some(r_replay);
+    app.hit_map.finished_btn_menu = Some(r_menu);
+
+    let primary_lbl = match &app.match_kind {
+        MatchKind::Tournament { .. } => {
+            if rewards.as_ref().is_some_and(|r| r.tournament_can_advance) {
+                tr(app.locale, "[Ent] 晋级下轮", "[Ent] Next Rnd")
+            } else if rewards
+                .as_ref()
+                .is_some_and(|r| r.tournament_can_exhibition)
+            {
+                tr(app.locale, "[Ent] 红十三EX", "[Ent] Red XIII")
+            } else if rewards.as_ref().is_some_and(|r| r.tournament_can_retry) {
+                tr(app.locale, "[Ent] 重赛重试", "[Ent] Retry")
+            } else {
+                tr(app.locale, "[Ent] 新届锦标", "[Ent] New Run")
+            }
+        }
+        MatchKind::GoldSaucerSurvival { .. } => {
+            if rewards.as_ref().is_some_and(|r| r.survival_can_advance) {
+                tr(app.locale, "[Ent] 下轮生存", "[Ent] Next Rnd")
+            } else {
+                tr(app.locale, "[R] 再战生存", "[R] Retry Run")
+            }
+        }
+        _ => tr(app.locale, "[R] 再来一局", "[R] Rematch"),
+    };
+    let back_lbl = match &app.match_kind {
+        MatchKind::Tournament { .. } => tr(app.locale, "[H] 锦标赛树", "[H] Bracket"),
+        MatchKind::GoldSaucerChallenge { .. } | MatchKind::GoldSaucerSurvival { .. } => {
+            tr(app.locale, "[H] 金碟大厅", "[H] Saucer")
+        }
+        _ => tr(app.locale, "[H] 回主菜单", "[H] Menu"),
+    };
+
+    draw_overlay_button(
+        frame,
+        r_rematch,
+        primary_lbl,
+        BorderType::Double,
+        Color::LightYellow,
+    );
+    draw_overlay_button(
+        frame,
+        r_replay,
+        tr(app.locale, "[V] 本局回放", "[V] Replay"),
+        BorderType::Rounded,
+        Color::LightCyan,
+    );
+    draw_overlay_button(frame, r_menu, back_lbl, BorderType::Rounded, Color::Gray);
+}
+
+fn draw_overlay_button(
+    frame: &mut Frame,
+    rect: Rect,
+    label: &str,
+    border_type: BorderType,
+    color: Color,
+) {
+    let b = Block::default()
+        .borders(Borders::ALL)
+        .border_type(border_type)
+        .border_style(Style::default().fg(color));
+    let inner = b.inner(rect);
+    frame.render_widget(b, rect);
+    draw_centered_text(
+        frame.buffer_mut(),
+        inner,
+        inner.y,
+        label,
+        Style::default().fg(color).add_modifier(Modifier::BOLD),
+    );
+}

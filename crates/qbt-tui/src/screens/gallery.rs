@@ -1,0 +1,457 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Pixel art showcase gallery: browse ALL loaded `.px` sprites (embedded + disk hot-loaded),
+//! SingleDetail inspection (24x24 + 12x12 + 5x5 + bilingual AST abilities) and paginated 4x2 GridAll.
+
+use crate::app::{App, GalleryLayout};
+use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::ui::render_status_bar;
+use crate::widgets::{
+    card_ability_lines, cost_label, cost_short, draw_centered_text, pattern5x5::render_pattern_5x5,
+    tr, truncate_width,
+};
+use qbt_core::{CardId, Locale, Player, localized_rarity};
+use ratatui::{
+    Frame,
+    layout::{Constraint, Direction, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, BorderType, Borders, Paragraph, Wrap},
+};
+
+pub fn render_gallery(frame: &mut Frame, app: &mut App, area: Rect) {
+    let top_h: u16 = if area.height < 26 { 1 } else { 3 };
+    let root = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(top_h),
+            Constraint::Min(14),
+            Constraint::Length(1),
+        ])
+        .split(area);
+
+    let card_ids = app.gallery_card_ids();
+    render_gallery_header(frame, app, root[0], top_h == 1, card_ids.len());
+
+    app.hit_map.gallery_items.clear();
+    match app.gallery_layout {
+        GalleryLayout::SingleDetail => render_gallery_single(frame, app, root[1], &card_ids),
+        GalleryLayout::GridAll => render_gallery_grid(frame, app, root[1], &card_ids),
+    }
+
+    render_status_bar(frame, app, root[2]);
+}
+
+fn render_gallery_header(frame: &mut Frame, app: &App, area: Rect, compact: bool, total_px: usize) {
+    let page_info = if app.gallery_layout == GalleryLayout::GridAll && total_px > 8 {
+        let total_pages = total_px.div_ceil(8);
+        let page = app.gallery_index / 8 + 1;
+        match app.locale {
+            Locale::ZhCn => format!(" · 第 {page}/{total_pages} 页"),
+            Locale::ZhTw => format!(" · 第 {page}/{total_pages} 頁"),
+            Locale::En => format!(" · Page {page}/{total_pages}"),
+            Locale::Ja => format!(" · {page}/{total_pages}頁"),
+        }
+    } else {
+        String::new()
+    };
+
+    let heading = match app.locale {
+        Locale::ZhCn => format!(" 像素样张鉴赏台 ({total_px} 张 .px{page_info}) "),
+        Locale::ZhTw => format!(" 像素樣張鑑賞台 ({total_px} 張 .px{page_info}) "),
+        Locale::En => format!(" Pixel Art Gallery ({total_px} .px{page_info}) "),
+        Locale::Ja => format!(" ドット絵ギャラリー ({total_px}枚 .px{page_info}) "),
+    };
+    let line = Line::from(vec![
+        Span::styled(
+            heading,
+            Style::default()
+                .fg(Color::LightYellow)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!(
+                "│ {} │ {} │ [S]4×2 │ [L]{} │ [Ctrl+R]",
+                app.graphics.label(),
+                app.backdrop.label(),
+                app.locale.code()
+            ),
+            Style::default().fg(Color::Gray),
+        ),
+    ]);
+
+    if compact {
+        frame.render_widget(Paragraph::new(line), area);
+    } else {
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(" ART PIPELINE QA · HYBRID .PX LOADER ");
+        frame.render_widget(Paragraph::new(line).block(block), area);
+    }
+}
+
+fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids: &[CardId]) {
+    if card_ids.is_empty() {
+        return;
+    }
+    let selected_idx = app.gallery_index.min(card_ids.len() - 1);
+
+    let list_w: u16 = if area.width >= 104 { 30 } else { 22 };
+    let split = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(list_w), Constraint::Min(44)])
+        .split(area);
+
+    let list_block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(Color::DarkGray))
+        .title(format!(
+            " {} ({}/{}) ",
+            tr(app.locale, "已加载 .px", "Loaded .px"),
+            selected_idx + 1,
+            card_ids.len()
+        ));
+    let list_inner = list_block.inner(split[0]);
+    frame.render_widget(list_block, split[0]);
+
+    let stride: u16 = if list_inner.height >= 18 && card_ids.len() <= 12 {
+        2
+    } else {
+        1
+    };
+    let visible_rows = (list_inner.height / stride).max(1) as usize;
+    let scroll_start = if selected_idx >= visible_rows {
+        selected_idx + 1 - visible_rows
+    } else {
+        0
+    };
+
+    for _ in 0..scroll_start {
+        app.hit_map.gallery_items.push(Rect::default());
+    }
+
+    for (row_offset, (idx, &id)) in card_ids
+        .iter()
+        .enumerate()
+        .skip(scroll_start)
+        .take(visible_rows)
+        .enumerate()
+    {
+        let y = list_inner.y + (row_offset as u16) * stride;
+        if y >= list_inner.y + list_inner.height {
+            break;
+        }
+        let item_rect = Rect {
+            x: list_inner.x,
+            y,
+            width: list_inner.width,
+            height: stride.min(list_inner.y + list_inner.height - y),
+        };
+        app.hit_map.gallery_items.push(item_rect);
+
+        let selected = idx == selected_idx;
+        let Some(def) = app.card_def(id) else {
+            continue;
+        };
+        let spr = app.sprites.resolve(def);
+        let marker = if selected { "> " } else { "  " };
+        let line = format!("{marker}#{:03} {}", id, app.card_name(id));
+        let style = if selected {
+            Style::default()
+                .fg(Color::LightYellow)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(Color::White)
+        };
+        frame.buffer_mut().set_string(
+            item_rect.x,
+            item_rect.y,
+            truncate_width(&line, item_rect.width as usize),
+            style,
+        );
+        if stride >= 2 && y + 1 < list_inner.y + list_inner.height {
+            let sub = format!("  {} · {}", spr.style_tag, spr.origin.badge_zh());
+            frame.buffer_mut().set_string(
+                item_rect.x,
+                y + 1,
+                truncate_width(&sub, item_rect.width as usize),
+                Style::default().fg(Color::DarkGray),
+            );
+        }
+    }
+
+    let card_id = card_ids[selected_idx];
+    let Some(def) = app.card_def(card_id) else {
+        return;
+    };
+    let sprite = app.sprites.resolve(def);
+
+    let right_block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(Color::DarkGray))
+        .title(format!(
+            " #{:03} {} ({}) · {} [{}] ",
+            def.id,
+            def.name_zh,
+            def.name,
+            sprite.style_tag,
+            sprite.origin.badge_zh()
+        ));
+    let r_inner = right_block.inner(split[1]);
+    frame.render_widget(right_block, split[1]);
+
+    if r_inner.width == 0 || r_inner.height == 0 {
+        return;
+    }
+
+    let preview_h: u16 = if r_inner.height >= 20 {
+        14
+    } else if r_inner.height >= 14 {
+        8
+    } else {
+        r_inner.height / 2
+    };
+
+    let v = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Length(preview_h), Constraint::Min(4)])
+        .split(r_inner);
+
+    if r_inner.width >= 58 && preview_h >= 14 {
+        let top = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([
+                Constraint::Length(28),
+                Constraint::Length(16),
+                Constraint::Min(14),
+            ])
+            .split(v[0]);
+
+        let b24 = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(tr(app.locale, " 24×24 详情立绘 ", " 24x24 Detail "));
+        let i24 = b24.inner(top[0]);
+        frame.render_widget(b24, top[0]);
+        render_sprite(
+            frame.buffer_mut(),
+            i24,
+            &sprite,
+            SpriteSize::Detail24,
+            app.graphics,
+            app.backdrop,
+            &def.short_name,
+        );
+
+        let b12 = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(tr(app.locale, " 12×12 棋盘 ", " 12x12 Mini "));
+        let i12 = b12.inner(top[1]);
+        frame.render_widget(b12, top[1]);
+        render_sprite(
+            frame.buffer_mut(),
+            i12,
+            &sprite,
+            SpriteSize::Mini12,
+            app.graphics,
+            app.backdrop,
+            &def.short_name,
+        );
+
+        let bpat = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(tr(app.locale, " 格型 ", " Pattern "));
+        let ipat = bpat.inner(top[2]);
+        frame.render_widget(bpat, top[2]);
+        render_pattern_5x5(frame, ipat, def, Player::P1);
+    } else {
+        let primary_sz = if r_inner.width >= 42 && preview_h >= 14 {
+            SpriteSize::Detail24
+        } else {
+            SpriteSize::Mini12
+        };
+        let primary_w: u16 = match primary_sz {
+            SpriteSize::Detail24 => 28,
+            SpriteSize::Mini12 => 16,
+        };
+        let top = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([Constraint::Length(primary_w), Constraint::Min(12)])
+            .split(v[0]);
+
+        let title = match primary_sz {
+            SpriteSize::Detail24 => " 24×24 ",
+            SpriteSize::Mini12 => " 12×12 ",
+        };
+        let b_art = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(title);
+        let i_art = b_art.inner(top[0]);
+        frame.render_widget(b_art, top[0]);
+        render_sprite(
+            frame.buffer_mut(),
+            i_art,
+            &sprite,
+            primary_sz,
+            app.graphics,
+            app.backdrop,
+            &def.short_name,
+        );
+
+        let bpat = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(tr(app.locale, " 格型 ", " Pattern "));
+        let ipat = bpat.inner(top[1]);
+        frame.render_widget(bpat, top[1]);
+        render_pattern_5x5(frame, ipat, def, Player::P1);
+    }
+
+    let mut info_lines = vec![
+        Line::from(format!(
+            "{}: {}   {}: {}   {}: {}   {}: {} ({})",
+            tr(app.locale, "等级", "Rank"),
+            cost_label(def, app.locale),
+            tr(app.locale, "基础战力", "Power"),
+            def.power,
+            tr(app.locale, "稀有度", "Rarity"),
+            localized_rarity(def.rarity, app.locale),
+            tr(app.locale, "来源", "Source"),
+            sprite.origin.badge_zh(),
+            sprite.style_tag
+        )),
+        Line::from(""),
+    ];
+    for ab in card_ability_lines(def, app.catalog, app.locale) {
+        info_lines.push(Line::from(Span::styled(
+            ab,
+            Style::default().fg(Color::LightCyan),
+        )));
+    }
+    info_lines.push(Line::from(""));
+    info_lines.push(Line::from(Span::styled(
+        tr(
+            app.locale,
+            "提示：[L] 切换中/英能力文本，[Ctrl+R] 实时热重载磁盘 .px，[S] 切换 4×2 网格",
+            "Tip: [L] Toggle ZH/EN, [Ctrl+R] Hot-reload disk .px, [S] 4x2 Grid view",
+        ),
+        Style::default().fg(Color::DarkGray),
+    )));
+
+    frame.render_widget(Paragraph::new(info_lines).wrap(Wrap { trim: true }), v[1]);
+}
+
+/// Strictly uniform 4x2 paginated gallery grid (integer-divided cell sizes + centered, zero Ratio).
+fn render_gallery_grid(frame: &mut Frame, app: &mut App, area: Rect, card_ids: &[CardId]) {
+    let cell_w = area.width / 4;
+    let cell_h = area.height / 2;
+    if cell_w < 6 || cell_h < 4 || card_ids.is_empty() {
+        return;
+    }
+
+    let page_base = (app.gallery_index.min(card_ids.len() - 1) / 8) * 8;
+
+    let grid_w = cell_w * 4;
+    let grid_h = cell_h * 2;
+    let ox = area.x + area.width.saturating_sub(grid_w) / 2;
+    let oy = area.y + area.height.saturating_sub(grid_h) / 2;
+    let grid_rect = Rect::new(ox, oy, grid_w, grid_h);
+
+    let rows = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Length(cell_h), Constraint::Length(cell_h)])
+        .split(grid_rect);
+
+    for (gy, &row_rect) in rows.iter().enumerate() {
+        let cols = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([
+                Constraint::Length(cell_w),
+                Constraint::Length(cell_w),
+                Constraint::Length(cell_w),
+                Constraint::Length(cell_w),
+            ])
+            .split(row_rect);
+
+        for (gx, &rect) in cols.iter().enumerate() {
+            let slot_idx = gy * 4 + gx;
+            let global_idx = page_base + slot_idx;
+            app.hit_map.gallery_items.push(rect);
+
+            let Some(&card_id) = card_ids.get(global_idx) else {
+                let empty_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(Color::DarkGray));
+                frame.render_widget(empty_block, rect);
+                continue;
+            };
+            let Some(def) = app.card_def(card_id) else {
+                continue;
+            };
+            let sprite = app.sprites.resolve(def);
+
+            let selected = global_idx == app.gallery_index;
+            let block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(if selected {
+                    BorderType::Double
+                } else {
+                    BorderType::Rounded
+                })
+                .border_style(Style::default().fg(if selected {
+                    Color::LightYellow
+                } else {
+                    Color::DarkGray
+                }))
+                .title(format!(" #{:03} {} ", def.id, app.card_name(def.id)));
+            let inner = block.inner(rect);
+            frame.render_widget(block, rect);
+
+            if inner.width == 0 || inner.height == 0 {
+                continue;
+            }
+
+            let sz = if inner.width >= 24 && inner.height >= 13 {
+                SpriteSize::Detail24
+            } else {
+                SpriteSize::Mini12
+            };
+            let sprite_h = inner.height.saturating_sub(1);
+            let sprite_area = Rect {
+                x: inner.x,
+                y: inner.y,
+                width: inner.width,
+                height: sprite_h,
+            };
+            render_sprite(
+                frame.buffer_mut(),
+                sprite_area,
+                &sprite,
+                sz,
+                app.graphics,
+                app.backdrop,
+                &def.short_name,
+            );
+
+            if inner.height >= 2 {
+                let foot = format!(
+                    "{} · {} P:{}",
+                    sprite.origin.badge_zh(),
+                    cost_short(def),
+                    def.power
+                );
+                draw_centered_text(
+                    frame.buffer_mut(),
+                    inner,
+                    inner.y + inner.height - 1,
+                    &foot,
+                    Style::default().fg(Color::Gray),
+                );
+            }
+        }
+    }
+}

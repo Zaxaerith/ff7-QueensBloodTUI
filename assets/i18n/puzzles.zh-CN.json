@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "locale": "zh-CN",
+  "ui": {
+    "title": "卡牌嘉年华",
+    "intro": "用指定手牌解开固定棋局。对手没有回合，结算时总分领先即可通关。",
+    "candidate": "Classic 候选开局",
+    "reward": "原作奖励（仅供参考）",
+    "no_reward": "无奖励卡（技巧训练）",
+    "start": "开始解谜",
+    "finish": "结束并计分",
+    "retry": "重试",
+    "list": "返回关卡列表",
+    "cleared": "已通关",
+    "no_moves": "当前没有合法落点。可以结束计分或重试。",
+    "progress": "已解开 {cleared} / {total}",
+    "filter_all": "全部",
+    "chapter_6": "第 6 章",
+    "chapter_12": "第 12 章",
+    "inspect_hint": "选中手牌或点击已占棋盘格可查看技能详情。"
+  },
+  "categories": {
+    "easy": "基础",
+    "advanced": "进阶",
+    "collection": "角色典藏",
+    "skill-drill": "技巧训练"
+  },
+  "puzzles": {
+    "cc-three-card-stud": {
+      "title": "三张牌梭哈",
+      "hint": "扩张阵地并提升等级，让高等级牌进入棋盘。"
+    },
+    "cc-go-for-choco-broke": {
+      "title": "陆行鸟全力冲刺",
+      "hint": "利用强化和赢行奖励扭转分差。"
+    },
+    "cc-mischief-making-moogles": {
+      "title": "捣蛋莫古力团",
+      "hint": "用生成的莫古力牌强化友方、削弱对手。"
+    },
+    "cc-spears-and-needles": {
+      "title": "针枪齐鸣",
+      "hint": "叠加仙人掌怪与枪鹰的持续强化，夺取敌方二级阵地并逆转下行。"
+    },
+    "cc-sea-devil-by-night": {
+      "title": "夜海魔鱼",
+      "hint": "先放下海魔，再借夺心魔的弱化光环反复牺牲曼德拉草并重夺格位喂大力量。"
+    },
+    "cc-a-kingly-clash": {
+      "title": "王者之争",
+      "hint": "先用夺心魔开辟边格并触发死轮与火焰兵连锁自毁，喂满冬贝利王。"
+    },
+    "cc-power-down-practice": {
+      "title": "弱化削力演练",
+      "hint": "用双始祖龙依次击破结晶蟹，破除光环并腾出进攻阵地。"
+    },
+    "cc-one-shot-one-kill": {
+      "title": "一击必杀",
+      "hint": "先布设炸弹与毒气漂浮体，最后用戴因一击引爆全场连锁清空敌阵。"
+    },
+    "cc-curse-of-the-gi": {
+      "title": "义族的诅咒",
+      "hint": "叠满贾巴沃克的力量，再用基·纳塔克替换并将巨额力量分给上下友方。"
+    },
+    "cc-collectors-cloud": {
+      "title": "角色典藏：克劳德",
+      "hint": "安排克劳德站位，再用萨菲罗斯击破敌方触发沙漠鱼人，突破力量阈值 7。"
+    },
+    "cc-collectors-barret": {
+      "title": "角色典藏：巴雷特",
+      "hint": "借毒鼠清格并用嵌合虫引爆炸弹升级阵地，最后让巴雷特轰碎秘银魔像。"
+    },
+    "cc-collectors-tifa": {
+      "title": "角色典藏：蒂法",
+      "hint": "叠强死轮后用狮鹫替换把力量转给蒂法，夺下双行阻断对手 +10 奖分。"
+    },
+    "cc-collectors-aerith": {
+      "title": "角色典藏：爱丽丝",
+      "hint": "让爱丽丝强化利维坦清场减益，再以裁判官吃满全场状态加成反超。"
+    },
+    "cc-collectors-red-xiii": {
+      "title": "角色典藏：赤红XIII",
+      "hint": "用基幽灵替换沙猪派同时触发双石像鬼与赤红十三，翻转双面魔导光环。"
+    },
+    "cc-collectors-yuffie": {
+      "title": "角色典藏：尤菲",
+      "hint": "强化中路炸弹并用尤菲替换引爆双倍范围冲击，同时喂大双斯基斯基。"
+    },
+    "cc-collectors-cait-sith": {
+      "title": "角色典藏：凯特西",
+      "hint": "借凯特西、莫古力与无爱之诗全面强化，放大陆行鸟骑师与迪欧的得分。"
+    },
+    "cc-collectors-cid": {
+      "title": "角色典藏：希德",
+      "hint": "用希德与小野马连升阵地召唤摩天轮占领敌格，再引爆炸弹清扫双侧。"
+    },
+    "cc-collectors-vincent": {
+      "title": "角色典藏：文森特",
+      "hint": "借双黑蝠与减益光环触发文森特变身，让加里安野兽与里克图斯收割全场。"
+    },
+    "cc-chain-reactions": {
+      "title": "连锁反应",
+      "hint": "用仙人掌怪触发两栖兽，再连锁激活加吉甘迪与巨钳兽的首次强化效果。"
+    },
+    "cc-major-power-outage": {
+      "title": "全面停电",
+      "hint": "用贾巴沃克同时弱化沙漠鱼人与死神尾蝎触发连锁，再让里克图斯吃满弱化数。"
+    },
+    "cc-back-to-replace-ics": {
+      "title": "回归替换基础",
+      "hint": "善用替换牌升格并摧毁沙猪派，同时喂大中路米德加尔特大蛇。"
+    },
+    "cc-replacement-test": {
+      "title": "替换进阶测验",
+      "hint": "叠加光环把毒气漂浮体养大，再用狮鹫替换将高力量传给右上方友方。"
+    }
+  }
+}

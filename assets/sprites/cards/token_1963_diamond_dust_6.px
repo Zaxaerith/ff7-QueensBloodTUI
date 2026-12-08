@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 1963
+slug: diamond_dust_6
+style: FF6 Crystal
+---24x24---
+.W.........KK.........W.
+..C.......KWWK.......C..
+...K.....KWCCWK.....K...
+..KWK...KWCCCCWK...KWK..
+..KCCK.KWCCWWCCWK.KCCK..
+...KCCKKWCTWWTCWKKCCK...
+..KKCCWWCCWWWWCCWWCCKK..
+.KWCCcTCCCWPPWCCCTcCCWK.
+KWCCcTTCCWWPPWWCCTTcCCWK
+KWCTccTCWWPWWPWWCTccTCWK
+KWWCCcTCWWWWWWWWCTcCCWWK
+KWWCCcTCWWWWWWWWCTcCCWWK
+KCCccTTCWWPWWPWWCTTccBBK
+KCCcTTCCWWPPWWCCTTccQBBK
+.KCCcTCCCcWPPWcCCTcQBBK.
+..KKCCccCCWWWWCCccBBKK..
+...KCCKKCTcWWcTCKKBBK...
+..KCBK.KCCcTTcCCK.KBBK..
+..KUK...KCCccBBK...KUK..
+...K.....KCCBBK.....K...
+..C.......KBUK.......C..
+.W.........KK.........W.
+.....C............C.....
+........................
+---12x12---
+W....KK....W
+.K..KWWK..K.
+.KCKWCCWKCK.
+KKCTWPPWTCKK
+KWCcWWWWcCWK
+KWWPWWWWPWWK
+KCTcWWWWcTBK
+KKCTWPPWTCKK
+.KCKCccBKCK.
+.K..KBUK..K.
+W....KK....W
+..C......C..

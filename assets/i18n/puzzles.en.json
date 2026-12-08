@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "locale": "en",
+  "ui": {
+    "title": "Card Carnival",
+    "intro": "Solve fixed positions with the cards provided. Play every turn and finish ahead on points.",
+    "candidate": "Classic candidate setup",
+    "reward": "Original reward (for reference)",
+    "no_reward": "No reward card (Skill Drill)",
+    "start": "Play puzzle",
+    "finish": "Finish and score",
+    "retry": "Retry",
+    "list": "Back to puzzles",
+    "cleared": "Cleared",
+    "no_moves": "No legal placements. Finish and score or retry.",
+    "progress": "Cleared {cleared} / {total}",
+    "filter_all": "All",
+    "chapter_6": "Chapter 6",
+    "chapter_12": "Chapter 12",
+    "inspect_hint": "Select a hand card or click an occupied tile to inspect its ability."
+  },
+  "categories": {
+    "easy": "Basic",
+    "advanced": "Advanced",
+    "collection": "Collector's",
+    "skill-drill": "Skill Drills"
+  },
+  "puzzles": {
+    "cc-three-card-stud": {
+      "title": "Three-Card Stud",
+      "hint": "Claim tiles and raise their ranks to play higher-rank cards."
+    },
+    "cc-go-for-choco-broke": {
+      "title": "Go for Choco-Broke",
+      "hint": "Use enhancements and lane bonuses to close the score gap."
+    },
+    "cc-mischief-making-moogles": {
+      "title": "Mischief-Making Moogles",
+      "hint": "Use generated Moogle cards to strengthen allies and weaken opponents."
+    },
+    "cc-spears-and-needles": {
+      "title": "Spears and Needles",
+      "hint": "Stack Cactuar and Spearhawk auras while capturing an enemy rank-2 tile on the bottom lane."
+    },
+    "cc-sea-devil-by-night": {
+      "title": "Sea Devil by Night",
+      "hint": "Deploy both Sea Devils first, then sacrifice Mandragoras into Mindflayer and reclaim the tile to grow them."
+    },
+    "cc-a-kingly-clash": {
+      "title": "A Kingly Clash",
+      "hint": "Place Mindflayer to open the left corners and trigger a Flametrooper-Deathwheel chain for Tonberry King."
+    },
+    "cc-power-down-practice": {
+      "title": "Power-Down Practice",
+      "hint": "Use both Archdragons in sequence to clear the Crystalline Crabs and open a path forward."
+    },
+    "cc-one-shot-one-kill": {
+      "title": "One Shot, One Kill",
+      "hint": "Stage your Bombs and Bloatfloat first, then fire Dyne last to detonate the entire enemy board."
+    },
+    "cc-curse-of-the-gi": {
+      "title": "Curse of the Gi",
+      "hint": "Stack buffs onto Jabberwock, then replace it with Gi Nattak to transfer its huge power to both neighbors."
+    },
+    "cc-collectors-cloud": {
+      "title": "Collector's Card: Cloud",
+      "hint": "Position Cloud, then let Sephiroth trigger a destruction chain that enfeebles Desert Sahagin and unlocks Cloud at 7."
+    },
+    "cc-collectors-barret": {
+      "title": "Collector's Card: Barret",
+      "hint": "Clear the center with Toxirat, detonate Bomb via replacement to hit rank 3, then fire Barret at Mythril Golem."
+    },
+    "cc-collectors-tifa": {
+      "title": "Collector's Card: Tifa",
+      "hint": "Buff Deathwheel before replacing it with Griffon to supercharge Tifa and deny both enemy +10 lanes."
+    },
+    "cc-collectors-aerith": {
+      "title": "Collector's Card: Aerith",
+      "hint": "Pair Aerith with Leviathan to clear and enfeeble foes, then scale Adjudicator across every altered card."
+    },
+    "cc-collectors-red-xiii": {
+      "title": "Collector's Card: Red XIII",
+      "hint": "Replace Sandhog Pie with Gi Specter to trigger both Stone Golems and Red XIII, flipping Two Face."
+    },
+    "cc-collectors-yuffie": {
+      "title": "Collector's Card: Yuffie",
+      "hint": "Buff Bomb in the center and replace it with Yuffie for a combined -10 blast while scaling both Skeeskees."
+    },
+    "cc-collectors-cait-sith": {
+      "title": "Collector's Card: Cait Sith",
+      "hint": "Use Cait Sith, Moogle, and Loveless to enhance the board and maximize Chocobo Jockey and Dio."
+    },
+    "cc-collectors-cid": {
+      "title": "Collector's Card: Cid",
+      "hint": "Climb ranks with Cid and The Tiny Bronco to land Skywheel, then detonate a Bomb in the enemy backline."
+    },
+    "cc-collectors-vincent": {
+      "title": "Collector's Card: Vincent",
+      "hint": "Use Black Bats under the enemy aura to transform Vincent and clear rank 2 for Galian Beast and Rictus."
+    },
+    "cc-chain-reactions": {
+      "title": "Chain Reactions",
+      "hint": "Trigger Amphidex via Cactuar to ignite Gagighandi and Grasptropod in one enhancement chain."
+    },
+    "cc-major-power-outage": {
+      "title": "Major Power Outage",
+      "hint": "Enfeeble Desert Sahagin and Reapertail together with Jabberwock, then drop Rictus to profit from every debuff."
+    },
+    "cc-back-to-replace-ics": {
+      "title": "Back to Replace-ics",
+      "hint": "Use replacement cards to build rank 2 and pop Sandhog Pie while feeding Midgardsormr."
+    },
+    "cc-replacement-test": {
+      "title": "Replacement Test",
+      "hint": "Stack auras onto Bloatfloat before replacing it with Griffon to pass massive power up-right."
+    }
+  }
+}

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 52
+slug: gigantoad
+style: FF6 Monster
+---24x24---
+........................
+........................
+........................
+......KKK......KKK......
+.....KYYOK....KOYYK.....
+.....KYKKK....KKKYK.....
+....KKGGGGGGGGGGGGKK....
+...KGGHHGGGGGGGGHHGGK...
+..KGGHHGGGGggggGGHHGGK..
+..KGGGGGGggggggggGGGGK..
+.KGGgKKKKKKKKKKKKKKgGGK.
+.KGGgKAAaaaaAAAAaaKgGGK.
+.KGGgKAAaaaaAAAAaaKgGGK.
+..KggKKKaaaaAAAAKKKggK..
+..KggGGKKKaaaaKKKGGggK..
+..KHHggggKaaaaKggggHHK..
+.KHHuuGGGKKaaKKGGGuuHHK.
+.KuuGGGGGGKKKKGGGGGGuuK.
+.KuuKKGGGGggggGGGGKKuuK.
+.KuuK.KKuuuuuuuuKK.KuuK.
+.KGGK..KGGK..KGGK..KGGK.
+.KKKK..KKKK..KKKK..KKKK.
+........................
+........................
+---12x12---
+............
+..KK....KK..
+.KYKK..KKYK.
+.KGGGGGGGGK.
+KGHHGggGHHGK
+KGKKKKKKKKGK
+KGKAAaaAAKGK
+.KgKKaaKKgK.
+.KHggaaGgHK.
+KuGGgKKgGGuK
+KuKKuuuuKKuK
+KGK.K..K.KGK

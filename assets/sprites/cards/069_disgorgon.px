@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 69
+slug: disgorgon
+style: FF6 Monster
+---24x24---
+.KK...KK........KK...KK.
+KgGK.KgGK.KKKK.KGgK.KGgK
+KeK.KgeK.KgGGgK.KegK.KeK
+KeK.KeK.KgeKKegK.KeK.KeK
+.KeKKeKKKeK..KeKKKeKKeK.
+..KeeeKeeeKKKKeeeKeeeK..
+...KeHHHHHHHHHHHHHHeK...
+..KeHHKKHHHHHHHHKKHHeK..
+..KHHKYRKHHHHHHKRYKHHK..
+..KHHHKKHHHHHHHHKKHHHK..
+.KuHHHHHHKKKKKKHHHHHHuK.
+.KuHHHKWKWKRRKWKWKHHHuK.
+KuHHHHKRRRRRRRRRRKHHHHuK
+KuHHHHHKKKKKKKKKKHHHHHuK
+KHKuHHHHHHHHHHHHHHHHuKHK
+KHKuuHHHiiiiiiiiHHHuuKHK
+KWKKuuHHiiiiiiiiHHuuKKWK
+.K..KuuHHiiiiiiHHuuK..K.
+....KuuHHHHHHHHHHuuK....
+...KuuKKKKKKKKKKKKuuK...
+..KuuK............KuuK..
+..KWWK............KWWK..
+..KKKK............KKKK..
+........................
+---12x12---
+.K..K..K..K.
+KgKKgKKgKKgK
+.KeKeKKeKeK.
+..KHHHHHHK..
+.KHKYKKYKHK.
+.KHHHHHHHHK.
+KuHKWKKWKHuK
+KuHHKRRKHHuK
+KHuHHHHHHuHK
+KWKuHiiHuKWK
+...KuHHuK...
+..KKKKKKKK..

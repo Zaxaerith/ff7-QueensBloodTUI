@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 77
+slug: diabolic_variant
+style: FF6 Monster
+---24x24---
+.KK..................KK.
+KvVK................KVvK
+KvVVK...KKKKKKKK...KVVvK
+.KvVVK.KrRRRRRRrK.KVVvK.
+..KvVKKrRRRRRRRRrKKVvK..
+...KKrRRKYKRRKYKRRrKK...
+...KrRRRKYKRRKYKRRRrK...
+..KrRRRRRRRRRRRRRRRRrK..
+..KrRKWKWKWKKWKWKWKRrK..
+.KdrRKddddddddddddKRrdK.
+KmdrRRKKKKKKKKKKKKRRrdmK
+KmKdrRRGGRRRRRRGGRRrdKmK
+KmKKdrRREGRRRRGERRrdKKmK
+KaKKddrRRGRRRRGRRrddKKaK
+KWK.KdrrRRRRRRRRrrdK.KWK
+.K..KddrrRRRRRRrrddK..K.
+....KvddrrrRRrrrddvK....
+....KvVddrrrrrrddVvK....
+...KvVKKddKKKKddKKVvK...
+..KvVK.KvdK..KdvK.KVvK..
+..KvVK.KvVK..KVvK.KVvK..
+.KWWWK.KWWK..KWWK.KWWWK.
+.KKKKK.KKKK..KKKK.KKKKK.
+........................
+---12x12---
+K..........K
+KVK.KKKK.KVK
+.KVKrRRrKVK.
+..KrKYYKrK..
+.KrRRRRRRrK.
+KdrKWKKWKrdK
+KmdrKKKKrdmK
+KmKrRGGRrKmK
+KWKdrRRrdKWK
+...KdKKdK...
+..KvK..KvK..
+..KKK..KKK..

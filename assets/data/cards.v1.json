@@ -1,0 +1,7982 @@
+{
+  "schema_version": 1,
+  "source_project": "FF7QueensBloodClassic",
+  "source_version": "1.8.0",
+  "source_sha256": "22bbec67bcb2acf4db61a5cf428b0a0b06c78d0975884371eb9a7520af2e986c",
+  "rules_version": "qb-classic-turn-draw-v1",
+  "cards": [
+    {
+      "id": 1,
+      "name": "Security Officer",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "警備兵",
+      "name_ja": "警備兵"
+    },
+    {
+      "id": 2,
+      "name": "Riot Trooper",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "鎮壓兵",
+      "name_ja": "鎮圧兵"
+    },
+    {
+      "id": 3,
+      "name": "Grenadier",
+      "cost": 2,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    2,
+                    0
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "擲彈兵",
+      "name_ja": "擲弾兵"
+    },
+    {
+      "id": 4,
+      "name": "J-Unit Sweeper",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "珠諾獵敵者",
+      "name_ja": "ジュノンスイーパー"
+    },
+    {
+      "id": 5,
+      "name": "Queen Bee",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "女王蜂",
+      "name_ja": "クイーンビー"
+    },
+    {
+      "id": 6,
+      "name": "Toxirat",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "生化鼠",
+      "name_ja": "バイオラット"
+    },
+    {
+      "id": 7,
+      "name": "Levrikon",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "列伏利恐鳥",
+      "name_ja": "レブリコン"
+    },
+    {
+      "id": 8,
+      "name": "Grasslands Wolf",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "卡姆之牙",
+      "name_ja": "カームファング"
+    },
+    {
+      "id": 9,
+      "name": "Mu",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                -1
+              ]
+            ]
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "掘地鼠",
+      "name_ja": "ムー"
+    },
+    {
+      "id": 10,
+      "name": "Mandragora",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1010
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "曼德拉草",
+      "name_ja": "マンドラゴラ"
+    },
+    {
+      "id": 11,
+      "name": "Elphadunk",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "灌頂象怪",
+      "name_ja": "エレファダンク"
+    },
+    {
+      "id": 12,
+      "name": "Cactuar",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                1,
+                -2
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "仙人掌怪",
+      "name_ja": "サボテンダー"
+    },
+    {
+      "id": 13,
+      "name": "Crystalline Crab",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "響板蟹",
+      "name_ja": "カスタネッツ"
+    },
+    {
+      "id": 14,
+      "name": "Quetzalcoatl",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "魁札爾科亞特爾",
+      "name_ja": "ケツァルコアトル"
+    },
+    {
+      "id": 15,
+      "name": "Zu",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "祖鳥",
+      "name_ja": "ズー"
+    },
+    {
+      "id": 16,
+      "name": "Devil Rider",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          -2,
+          1
+        ],
+        [
+          -2,
+          0
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          -2,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "惡魔乘具",
+      "name_ja": "デビルライド"
+    },
+    {
+      "id": 17,
+      "name": "Screamer",
+      "cost": 3,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "尖叫者",
+      "name_ja": "スクリーマー"
+    },
+    {
+      "id": 18,
+      "name": "Flan",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "布丁",
+      "name_ja": "プリン"
+    },
+    {
+      "id": 19,
+      "name": "Crawler",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "爬蟲",
+      "name_ja": "クロウラー"
+    },
+    {
+      "id": 20,
+      "name": "Archdragon",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              },
+              "amount": -3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "聖櫃龍",
+      "name_ja": "アークドラゴン"
+    },
+    {
+      "id": 21,
+      "name": "Ogre",
+      "cost": 2,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "食人魔",
+      "name_ja": "オーガ"
+    },
+    {
+      "id": 22,
+      "name": "Deathwheel",
+      "cost": 1,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "公牛馬達",
+      "name_ja": "ブルモーター"
+    },
+    {
+      "id": 23,
+      "name": "Fleetwing",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          -2,
+          2
+        ],
+        [
+          -1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          -2,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "戰機鳥",
+      "name_ja": "フォーミュラ"
+    },
+    {
+      "id": 24,
+      "name": "Zemzelett",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "賽姆澤雷特巨梟",
+      "name_ja": "ゼムゼレット"
+    },
+    {
+      "id": 25,
+      "name": "Ignilisk",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                -2
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "尖喙獸",
+      "name_ja": "ネロスフェロス"
+    },
+    {
+      "id": 26,
+      "name": "Capparwire",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "旋索草",
+      "name_ja": "キャッパワイヤ"
+    },
+    {
+      "id": 27,
+      "name": "Mindflayer",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                -1
+              ]
+            ]
+          },
+          "amount": -1
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "精神吸取者",
+      "name_ja": "マインドフレア"
+    },
+    {
+      "id": 28,
+      "name": "Scrutineye",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                1
+              ],
+              [
+                0,
+                -1
+              ]
+            ]
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "探測眼",
+      "name_ja": "サーチアイ"
+    },
+    {
+      "id": 29,
+      "name": "Hell Rider II",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "地獄騎士VR2",
+      "name_ja": "ヘルハーレーVR2"
+    },
+    {
+      "id": 30,
+      "name": "Flametrooper",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "重火力兵",
+      "name_ja": "重火兵"
+    },
+    {
+      "id": 31,
+      "name": "Spearhawk",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                -1
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "針吻鳥",
+      "name_ja": "ニードルキッス"
+    },
+    {
+      "id": 32,
+      "name": "Sea Devil",
+      "cost": 3,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardPlayed",
+          "watch": "ally",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "海魔魚",
+      "name_ja": "シーデビル"
+    },
+    {
+      "id": 33,
+      "name": "Shoalopod",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          "amount": 4
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "海灘插頭怪",
+      "name_ja": "ビーチプラグ"
+    },
+    {
+      "id": 34,
+      "name": "Crown Lance",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "冠帽長矛水母",
+      "name_ja": "クラウンランス"
+    },
+    {
+      "id": 35,
+      "name": "Tonberry King",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "ally",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "提燈怪王",
+      "name_ja": "トンベリキング"
+    },
+    {
+      "id": 36,
+      "name": "Sandhog Pie",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              },
+              "amount": 3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "南瓜幽鬼刺蝟",
+      "name_ja": "パンプキンホッグパイ"
+    },
+    {
+      "id": 37,
+      "name": "Bloatfloat",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    2,
+                    0
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "漂浮豚魚",
+      "name_ja": "スウェルフロート"
+    },
+    {
+      "id": 38,
+      "name": "Bagnadrana",
+      "cost": 3,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardPlayed",
+          "watch": "enemy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "蟲型龜",
+      "name_ja": "バグナドラナ"
+    },
+    {
+      "id": 39,
+      "name": "Cockatrice",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "destroy",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "石化雞蛇",
+      "name_ja": "コカトリス"
+    },
+    {
+      "id": 40,
+      "name": "Heatseeker",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1040
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "冠帽搜索者",
+      "name_ja": "サーチャクラウン"
+    },
+    {
+      "id": 41,
+      "name": "Bomb",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "炸彈",
+      "name_ja": "ボム"
+    },
+    {
+      "id": 42,
+      "name": "Thug",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          1,
+          2
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "貪婪者",
+      "name_ja": "グリード"
+    },
+    {
+      "id": 43,
+      "name": "Death Claw",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "enemy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "死亡厲爪",
+      "name_ja": "デスクロー"
+    },
+    {
+      "id": 44,
+      "name": "Landworm",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "enemy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "陸蠕蟲",
+      "name_ja": "ランドウォーム"
+    },
+    {
+      "id": 45,
+      "name": "Sandspitter",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    0,
+                    -2
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "史賓賽飛魚",
+      "name_ja": "スペンサー"
+    },
+    {
+      "id": 46,
+      "name": "Chimera",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "enemy",
+            "status": "enfeebled",
+            "excludeSelf": true
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "奇美拉",
+      "name_ja": "キマイラ"
+    },
+    {
+      "id": 47,
+      "name": "Joker",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "both",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "鬼牌",
+      "name_ja": "ジョーカー"
+    },
+    {
+      "id": 48,
+      "name": "Amphidex",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    2
+                  ]
+                ]
+              },
+              "amount": 3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "觸返蛙",
+      "name_ja": "タッチミー"
+    },
+    {
+      "id": 49,
+      "name": "Frightflower",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -2,
+                    0
+                  ],
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    0,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "岔枝花",
+      "name_ja": "フラワープラング"
+    },
+    {
+      "id": 50,
+      "name": "Gagighandi",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "石化蜥龍",
+      "name_ja": "バジガンディ"
+    },
+    {
+      "id": 51,
+      "name": "Insectoid Chimera",
+      "cost": 0,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "混成昆蟲",
+      "name_ja": "インセクトキマラ"
+    },
+    {
+      "id": 52,
+      "name": "Gigantoad",
+      "cost": 0,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巨蛙",
+      "name_ja": "ギガントード"
+    },
+    {
+      "id": 53,
+      "name": "Maloceros",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          1,
+          2
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 10,
+      "score_policy": "normal",
+      "name_zh_tw": "重型坦克",
+      "name_ja": "ヘビータンク"
+    },
+    {
+      "id": 54,
+      "name": "Grandhorn",
+      "cost": 0,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巨角獸",
+      "name_ja": "グランドホーン"
+    },
+    {
+      "id": 55,
+      "name": "Great Malboro",
+      "cost": 3,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -6
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "大毛爾波爾",
+      "name_ja": "モルボルグレート"
+    },
+    {
+      "id": 56,
+      "name": "Grangalan",
+      "cost": 3,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1056
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "古蘭迦蘭",
+      "name_ja": "グランガラン"
+    },
+    {
+      "id": 57,
+      "name": "Amalgam",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1057
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "未知生命體",
+      "name_ja": "アンノウン"
+    },
+    {
+      "id": 58,
+      "name": "Skeeskee",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "ally",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "奇奇奇亞秋",
+      "name_ja": "キキキアチョ"
+    },
+    {
+      "id": 59,
+      "name": "Griffon",
+      "cost": 0,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              },
+              "amount": "replacedPower"
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "獅鷲",
+      "name_ja": "グリフォン"
+    },
+    {
+      "id": 60,
+      "name": "Basilisk",
+      "cost": 3,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "destroy",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "石化翼蜥",
+      "name_ja": "バジリスク"
+    },
+    {
+      "id": 61,
+      "name": "Reapertail",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnfeebled",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              },
+              "amount": -2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "阿拉克蘭",
+      "name_ja": "アラクラン"
+    },
+    {
+      "id": 62,
+      "name": "Jabberwock",
+      "cost": 2,
+      "power": 6,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "賈巴沃克",
+      "name_ja": "ジャバウォック"
+    },
+    {
+      "id": 63,
+      "name": "Desert Sahagin",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnfeebled",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "砂魚人",
+      "name_ja": "デザートサハギン"
+    },
+    {
+      "id": 64,
+      "name": "Cavestalker",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnfeebled",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -2
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "隱密步伐者",
+      "name_ja": "ステルシーステップ"
+    },
+    {
+      "id": 65,
+      "name": "Stone Golem",
+      "cost": 1,
+      "power": 4,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巨岩魔像",
+      "name_ja": "ストーンゴーレム"
+    },
+    {
+      "id": 66,
+      "name": "Two Face",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                1
+              ],
+              [
+                0,
+                -1
+              ]
+            ]
+          },
+          "amount": 4,
+          "condition": {
+            "status": "enhanced"
+          }
+        },
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                1
+              ],
+              [
+                0,
+                -1
+              ]
+            ]
+          },
+          "amount": -4,
+          "condition": {
+            "status": "enfeebled"
+          }
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "雙面相",
+      "name_ja": "トゥーサイド"
+    },
+    {
+      "id": 67,
+      "name": "Gi Specter",
+      "cost": 0,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": -1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "義族的亡靈",
+      "name_ja": "ギ族の亡霊"
+    },
+    {
+      "id": 68,
+      "name": "Valron",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "ally",
+            "status": "enfeebled",
+            "excludeSelf": true
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "瓦隆",
+      "name_ja": "バルロン"
+    },
+    {
+      "id": 69,
+      "name": "Disgorgon",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 2,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "頸囊獠牙",
+      "name_ja": "ベルチャータスク"
+    },
+    {
+      "id": 70,
+      "name": "Dragon",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "龍",
+      "name_ja": "ドラゴン"
+    },
+    {
+      "id": 71,
+      "name": "Twin Brain",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 2,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "雙腦者",
+      "name_ja": "ダブルブレイン"
+    },
+    {
+      "id": 72,
+      "name": "Black Bat",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "黑蝙蝠",
+      "name_ja": "ブラックバット"
+    },
+    {
+      "id": 73,
+      "name": "Bahba Velamyu",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巴拔維拉繆",
+      "name_ja": "ババヴェラウミュ"
+    },
+    {
+      "id": 74,
+      "name": "Rictus",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "both",
+            "status": "enfeebled",
+            "excludeSelf": true
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "歡樂幽鬼",
+      "name_ja": "ファニーフェイス"
+    },
+    {
+      "id": 75,
+      "name": "Adjudicator",
+      "cost": 2,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "both",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 1
+        },
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "both",
+            "status": "enfeebled",
+            "excludeSelf": true
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "審判者",
+      "name_ja": "ジャッジ"
+    },
+    {
+      "id": 76,
+      "name": "Yin & Yang",
+      "cost": 0,
+      "power": 3,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    0,
+                    -2
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": 1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "陰＆陽",
+      "name_ja": "イン＆ヤン"
+    },
+    {
+      "id": 77,
+      "name": "Diabolic Variant",
+      "cost": 0,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": -1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "變異蕾莉",
+      "name_ja": "ヴァリアントレイリー"
+    },
+    {
+      "id": 78,
+      "name": "Special Forces Operator",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                -2
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "特殊作戰兵",
+      "name_ja": "特殊作戦兵"
+    },
+    {
+      "id": 79,
+      "name": "2-C SOLDIER Operator",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                2
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "2nd神羅戰士",
+      "name_ja": "ソルジャー2nd"
+    },
+    {
+      "id": 80,
+      "name": "Kelzmelzer",
+      "cost": 0,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": -1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "蓋修梅澤",
+      "name_ja": "ゲルシュメルゼ"
+    },
+    {
+      "id": 81,
+      "name": "Panthera Protector",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              },
+              "amount": 4
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "墮布爾",
+      "name_ja": "ドァブゥル"
+    },
+    {
+      "id": 82,
+      "name": "Hecteyes",
+      "cost": 1,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -2,
+                    0
+                  ],
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    0,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": 3
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "百目怪",
+      "name_ja": "ヘクトアイズ"
+    },
+    {
+      "id": 83,
+      "name": "Floating Death",
+      "cost": 1,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "浮游死神",
+      "name_ja": "デスフロート"
+    },
+    {
+      "id": 84,
+      "name": "Ironclad",
+      "cost": 3,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "enemy",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "鐵金甲",
+      "name_ja": "アイアンクラッド"
+    },
+    {
+      "id": 85,
+      "name": "Moss-Grown Adamantoise",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "standard",
+      "placement": "normal",
+      "pawn_boost": 3,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "苔蘚堅鋼玳瑁龜",
+      "name_ja": "モスアダマンタイマイ"
+    },
+    {
+      "id": 86,
+      "name": "Cloud",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "threshold",
+          "power": 7,
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "克勞德",
+      "name_ja": "クラウド"
+    },
+    {
+      "id": 87,
+      "name": "Barret",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    2,
+                    0
+                  ]
+                ]
+              },
+              "amount": -8
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巴雷特",
+      "name_ja": "バレット"
+    },
+    {
+      "id": 88,
+      "name": "Tifa",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 5,
+      "score_policy": "normal",
+      "name_zh_tw": "蒂法",
+      "name_ja": "ティファ"
+    },
+    {
+      "id": 89,
+      "name": "Aerith",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                -1,
+                0
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "艾莉絲",
+      "name_ja": "エアリス"
+    },
+    {
+      "id": 90,
+      "name": "Red XIII",
+      "cost": 1,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnfeebled",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -2,
+                    0
+                  ],
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    0,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -2
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "赤紅XIII",
+      "name_ja": "レッドⅩⅢ"
+    },
+    {
+      "id": 91,
+      "name": "Yuffie",
+      "cost": 0,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": -1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "尤菲",
+      "name_ja": "ユフィ"
+    },
+    {
+      "id": 92,
+      "name": "Cait Sith",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1092
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "凱特西",
+      "name_ja": "ケット・シー"
+    },
+    {
+      "id": 93,
+      "name": "Cid",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1093
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "希德",
+      "name_ja": "シド"
+    },
+    {
+      "id": 94,
+      "name": "Vincent",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1094
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "文森特",
+      "name_ja": "ヴィンセント"
+    },
+    {
+      "id": 95,
+      "name": "Ifrit",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "ally",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "伊弗利特",
+      "name_ja": "イフリート"
+    },
+    {
+      "id": 96,
+      "name": "Shiva",
+      "cost": 2,
+      "power": 3,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "spawn",
+              "cardsByRank": [
+                1961,
+                1962,
+                1963
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "濕婆",
+      "name_ja": "シヴァ"
+    },
+    {
+      "id": 97,
+      "name": "Ramuh",
+      "cost": 3,
+      "power": 3,
+      "influence": [
+        [
+          -2,
+          2
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          -2,
+          -2
+        ],
+        [
+          2,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -3
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "拉姆",
+      "name_ja": "ラムウ"
+    },
+    {
+      "id": 98,
+      "name": "Titan",
+      "cost": 2,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 2,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "泰坦",
+      "name_ja": "タイタン"
+    },
+    {
+      "id": 99,
+      "name": "Kujata",
+      "cost": 3,
+      "power": 6,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -5
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "克賈達",
+      "name_ja": "クジャタ"
+    },
+    {
+      "id": 100,
+      "name": "Odin",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "enemy",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "奧汀",
+      "name_ja": "オーディン"
+    },
+    {
+      "id": 101,
+      "name": "Phoenix",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 5
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "鳳凰",
+      "name_ja": "フェニックス"
+    },
+    {
+      "id": 102,
+      "name": "Leviathan",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          -2,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "enemy",
+            "cells": [
+              [
+                -2,
+                2
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                -2,
+                -2
+              ],
+              [
+                0,
+                -2
+              ],
+              [
+                2,
+                -2
+              ]
+            ]
+          },
+          "amount": -3
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "利維坦",
+      "name_ja": "リヴァイアサン"
+    },
+    {
+      "id": 103,
+      "name": "Alexander",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "ally",
+            "status": "enfeebled",
+            "excludeSelf": true
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "亞歷山大",
+      "name_ja": "アレクサンダー"
+    },
+    {
+      "id": 104,
+      "name": "Bahamut",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    2,
+                    0
+                  ]
+                ]
+              },
+              "amount": -5
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巴哈姆特",
+      "name_ja": "バハムート"
+    },
+    {
+      "id": 105,
+      "name": "Bahamut Arisen",
+      "cost": 3,
+      "power": 4,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "spawn",
+              "cardsByRank": [
+                2051,
+                2052,
+                2053
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "巴哈姆特改",
+      "name_ja": "バハムート改"
+    },
+    {
+      "id": 106,
+      "name": "Gilgamesh",
+      "cost": 0,
+      "power": 3,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": -1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "吉爾伽美什",
+      "name_ja": "ギルガメッシュ"
+    },
+    {
+      "id": 107,
+      "name": "Chocobo & Moogle",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "ally",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "陸行鳥＆莫古利",
+      "name_ja": "チョコボ＆モーグリ"
+    },
+    {
+      "id": 108,
+      "name": "Fat Chocobo",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -2,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "胖陸行鳥",
+      "name_ja": "デブチョコボ"
+    },
+    {
+      "id": 109,
+      "name": "Posh Chocobo",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 3,
+      "score_policy": "normal",
+      "name_zh_tw": "花俏陸行鳥",
+      "name_ja": "ファンシーチョコボ"
+    },
+    {
+      "id": 110,
+      "name": "Moogle Trio",
+      "cost": 2,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1110,
+                2110
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "莫古利團",
+      "name_ja": "モーグリーズ"
+    },
+    {
+      "id": 111,
+      "name": "Magic Pot",
+      "cost": 3,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                -1,
+                1
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                -1,
+                -1
+              ],
+              [
+                1,
+                -1
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "魔法甕",
+      "name_ja": "マジックポット"
+    },
+    {
+      "id": 112,
+      "name": "Materia Guardian",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnfeebled",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    -1,
+                    2
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    -1,
+                    -2
+                  ],
+                  [
+                    1,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -6
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "魔晶石看守者",
+      "name_ja": "マテリアキーパー"
+    },
+    {
+      "id": 113,
+      "name": "Midgardsormr",
+      "cost": 3,
+      "power": 6,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "both",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "米德加爾特巨蛇",
+      "name_ja": "ミドガルズオルム"
+    },
+    {
+      "id": 114,
+      "name": "Mythril Golem",
+      "cost": 3,
+      "power": 8,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "秘銀魔像",
+      "name_ja": "ミスリルゴーレム"
+    },
+    {
+      "id": 115,
+      "name": "Terror of the Deep",
+      "cost": 3,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                -1,
+                1
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                -1,
+                0
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                -1,
+                -1
+              ],
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                -1
+              ]
+            ]
+          },
+          "amount": -1
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "擺尾魚龍",
+      "name_ja": "ボトムスウェル"
+    },
+    {
+      "id": 116,
+      "name": "Grasptropod",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -2,
+                    1
+                  ],
+                  [
+                    2,
+                    1
+                  ],
+                  [
+                    -2,
+                    -1
+                  ],
+                  [
+                    2,
+                    -1
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "星座蝸牛",
+      "name_ja": "セイザースネイル"
+    },
+    {
+      "id": 117,
+      "name": "Custom Valkyrie",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "特裝型螺旋飛行重砲",
+      "name_ja": "ヘリガンナーカスタム"
+    },
+    {
+      "id": 118,
+      "name": "Gigatrice",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "destroy",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "十億雞蛇",
+      "name_ja": "ギガトリス"
+    },
+    {
+      "id": 119,
+      "name": "Dyne",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    2,
+                    1
+                  ],
+                  [
+                    2,
+                    -1
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -5
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "戴因",
+      "name_ja": "ダイン"
+    },
+    {
+      "id": 120,
+      "name": "Anuran Suppressor",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onCardDestroyed",
+          "watch": "enemy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "self",
+                "side": "ally"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "進化巨蛙",
+      "name_ja": "トードエボルブ"
+    },
+    {
+      "id": 121,
+      "name": "Specimen H1024",
+      "cost": 3,
+      "power": 6,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                -2,
+                2
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                -2,
+                -2
+              ],
+              [
+                0,
+                -2
+              ],
+              [
+                2,
+                -2
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "樣本：H1024",
+      "name_ja": "サンプル：H1024"
+    },
+    {
+      "id": 122,
+      "name": "Crimson Mare Mk. II",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnfeebled",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -5
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "緋紅夢魘改",
+      "name_ja": "クリムゾン・メア改"
+    },
+    {
+      "id": 123,
+      "name": "Gi Nattak",
+      "cost": 0,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              },
+              "amount": {
+                "value": "replacedPower",
+                "factor": 1
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "replace",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "義．納塔塔克",
+      "name_ja": "ギ・ナタタク"
+    },
+    {
+      "id": 124,
+      "name": "Forgotten Specimen",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                -1,
+                -1
+              ],
+              [
+                -1,
+                -2
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "作廢實驗體",
+      "name_ja": "ロストナンバー"
+    },
+    {
+      "id": 125,
+      "name": "Don Corneo & Abzu",
+      "cost": 2,
+      "power": 4,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                1125,
+                2125
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "古留根尾＆阿勃祖",
+      "name_ja": "コルネオ＆アプス"
+    },
+    {
+      "id": 126,
+      "name": "Red Dragon",
+      "cost": 3,
+      "power": 6,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          0,
+          -2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "紅龍",
+      "name_ja": "レッドドラゴン"
+    },
+    {
+      "id": 127,
+      "name": "Demon Gate",
+      "cost": 3,
+      "power": 5,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -9
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "惡魔門",
+      "name_ja": "デモンズゲイト"
+    },
+    {
+      "id": 128,
+      "name": "Reno",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                -1,
+                -1
+              ],
+              [
+                0,
+                -2
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "雷諾",
+      "name_ja": "レノ"
+    },
+    {
+      "id": 129,
+      "name": "Rude",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                2
+              ],
+              [
+                -1,
+                1
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "路德",
+      "name_ja": "ルード"
+    },
+    {
+      "id": 130,
+      "name": "Elena",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              },
+              "amount": -99
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "伊莉娜",
+      "name_ja": "イリーナ"
+    },
+    {
+      "id": 131,
+      "name": "Tseng",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "firstEnhanced",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    2,
+                    0
+                  ]
+                ]
+              },
+              "amount": 4
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "曾",
+      "name_ja": "ツォン"
+    },
+    {
+      "id": 132,
+      "name": "Rufus",
+      "cost": 2,
+      "power": 4,
+      "influence": [
+        [
+          -1,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          -1,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "路法斯",
+      "name_ja": "ルーファウス"
+    },
+    {
+      "id": 133,
+      "name": "Roche",
+      "cost": 2,
+      "power": 5,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "ally",
+                "cells": [
+                  [
+                    -2,
+                    2
+                  ],
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -2,
+                    0
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ],
+                  [
+                    -2,
+                    -2
+                  ],
+                  [
+                    0,
+                    -2
+                  ],
+                  [
+                    2,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "羅榭",
+      "name_ja": "ローチェ"
+    },
+    {
+      "id": 134,
+      "name": "J-Squad",
+      "cost": 3,
+      "power": 2,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "spawn",
+              "cardsByRank": [
+                1134,
+                2134,
+                3134
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "強尼軍團",
+      "name_ja": "ジョニー軍団"
+    },
+    {
+      "id": 135,
+      "name": "Chocobo Jockey",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 10,
+      "score_policy": "normal",
+      "name_zh_tw": "陸行鳥騎師",
+      "name_ja": "チョコボジョッキー"
+    },
+    {
+      "id": 136,
+      "name": "Space Ranger",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "enemy",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "宇宙騎士",
+      "name_ja": "宇宙騎士"
+    },
+    {
+      "id": 137,
+      "name": "Haunted Hotel",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                1,
+                -1
+              ],
+              [
+                2,
+                -1
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "鬧鬼飯店",
+      "name_ja": "ホーンテッドホテル"
+    },
+    {
+      "id": 138,
+      "name": "Skywheel",
+      "cost": 3,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          -2,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          -2,
+          -1
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          -1,
+          -2
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "摩天輪",
+      "name_ja": "スカイホイール"
+    },
+    {
+      "id": 139,
+      "name": "Loveless",
+      "cost": 1,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "LOVELESS",
+      "name_ja": "LOVELESS"
+    },
+    {
+      "id": 140,
+      "name": "Saucer Squad",
+      "cost": 2,
+      "power": 3,
+      "influence": [
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "陸行仙人提燈",
+      "name_ja": "チョコサボトン"
+    },
+    {
+      "id": 141,
+      "name": "Dio",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "both",
+            "status": "enhanced",
+            "excludeSelf": true
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "迪歐園長",
+      "name_ja": "ディオ園長"
+    },
+    {
+      "id": 142,
+      "name": "Ultimate Party Animal",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "winnerTakesBoth",
+      "name_zh_tw": "終極玩樂者",
+      "name_ja": "究極の遊び人"
+    },
+    {
+      "id": 143,
+      "name": "Sephiroth",
+      "cost": 3,
+      "power": 4,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "destroy",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "賽菲羅斯",
+      "name_ja": "セフィロス"
+    },
+    {
+      "id": 144,
+      "name": "Emerald Witch",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                2
+              ],
+              [
+                -1,
+                1
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                -1,
+                -1
+              ],
+              [
+                1,
+                -1
+              ],
+              [
+                0,
+                -2
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "翠玉魔女",
+      "name_ja": "翠玉の魔女"
+    },
+    {
+      "id": 145,
+      "name": "Shadowblood Queen",
+      "cost": 3,
+      "power": 3,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "dynamic",
+          "count": {
+            "scope": "board",
+            "side": "both",
+            "status": "enfeebled",
+            "excludeSelf": true
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "legendary",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "name_zh_tw": "黑紅女王",
+      "name_ja": "黒紅の女王"
+    }
+  ],
+  "tokens": [
+    {
+      "id": 1010,
+      "name": "Mandragora Minion",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        10
+      ],
+      "name_zh_tw": "曼德拉草的夥伴",
+      "name_ja": "マンドラゴラの仲間"
+    },
+    {
+      "id": 1040,
+      "name": "Heatseeker Minion",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        40
+      ],
+      "name_zh_tw": "冠帽搜索者的伙伴",
+      "name_ja": "サーチャクラウンの仲間"
+    },
+    {
+      "id": 1961,
+      "name": "Diamond Dust 2",
+      "cost": 0,
+      "power": 2,
+      "influence": [],
+      "abilities": [],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        96
+      ],
+      "name_zh_tw": "鉆石星塵 2",
+      "name_ja": "ダイヤモンドダスト 2"
+    },
+    {
+      "id": 1962,
+      "name": "Diamond Dust 4",
+      "cost": 0,
+      "power": 4,
+      "influence": [],
+      "abilities": [],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        96
+      ],
+      "name_zh_tw": "鉆石星塵 4",
+      "name_ja": "ダイヤモンドダスト 4"
+    },
+    {
+      "id": 1963,
+      "name": "Diamond Dust 6",
+      "cost": 0,
+      "power": 6,
+      "influence": [],
+      "abilities": [],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        96
+      ],
+      "name_zh_tw": "鉆石星塵 6",
+      "name_ja": "ダイヤモンドダスト 6"
+    },
+    {
+      "id": 1056,
+      "name": "Grangalan Junior",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "addToHand",
+              "cards": [
+                2056
+              ]
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        56
+      ],
+      "name_zh_tw": "小古蘭迦蘭",
+      "name_ja": "コグランガラン"
+    },
+    {
+      "id": 2056,
+      "name": "Baby Grangalan",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          -1,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": -5
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        1056
+      ],
+      "name_zh_tw": "迷你古蘭迦蘭",
+      "name_ja": "マゴグランガラン"
+    },
+    {
+      "id": 1057,
+      "name": "Resurrected Amalgam",
+      "cost": 1,
+      "power": 2,
+      "influence": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                1
+              ],
+              [
+                0,
+                -1
+              ]
+            ]
+          },
+          "amount": -2
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        57
+      ],
+      "name_zh_tw": "未知生命體：復活",
+      "name_ja": "アンノウン：復活"
+    },
+    {
+      "id": 1092,
+      "name": "Moogle",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        92
+      ],
+      "name_zh_tw": "莫古利",
+      "name_ja": "モーグリ"
+    },
+    {
+      "id": 1093,
+      "name": "The Tiny Bronco",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          1,
+          -2
+        ]
+      ],
+      "abilities": [],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 2,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        93
+      ],
+      "name_zh_tw": "小野馬",
+      "name_ja": "タイニーブロンコ"
+    },
+    {
+      "id": 1094,
+      "name": "Galian Beast",
+      "cost": 2,
+      "power": 4,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    2
+                  ],
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    -2,
+                    1
+                  ],
+                  [
+                    2,
+                    1
+                  ],
+                  [
+                    -2,
+                    0
+                  ],
+                  [
+                    2,
+                    0
+                  ],
+                  [
+                    -2,
+                    -1
+                  ],
+                  [
+                    2,
+                    -1
+                  ],
+                  [
+                    -1,
+                    -2
+                  ],
+                  [
+                    0,
+                    -2
+                  ],
+                  [
+                    1,
+                    -2
+                  ]
+                ]
+              },
+              "amount": -1
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        94
+      ],
+      "name_zh_tw": "迦瑞安野獸",
+      "name_ja": "ガリアンビースト"
+    },
+    {
+      "id": 2051,
+      "name": "Elemental (rank 1)",
+      "cost": 0,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        105
+      ],
+      "name_zh_tw": "元素精靈（1級）",
+      "name_ja": "エレメント（ランク1）"
+    },
+    {
+      "id": 2052,
+      "name": "Elemental (rank 2)",
+      "cost": 0,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        105
+      ],
+      "name_zh_tw": "元素精靈（2級）",
+      "name_ja": "エレメント（ランク2）"
+    },
+    {
+      "id": 2053,
+      "name": "Elemental (rank 3)",
+      "cost": 0,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "onDestroy",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    -1,
+                    1
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    -1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    -1,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1
+                  ],
+                  [
+                    1,
+                    -1
+                  ]
+                ]
+              },
+              "amount": 3
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        105
+      ],
+      "name_zh_tw": "元素精靈（3級）",
+      "name_ja": "エレメント（ランク3）"
+    },
+    {
+      "id": 1110,
+      "name": "Moogle Mage",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          2,
+          2
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "power",
+              "target": {
+                "scope": "cells",
+                "side": "both",
+                "cells": [
+                  [
+                    2,
+                    2
+                  ]
+                ]
+              },
+              "amount": -4
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        110
+      ],
+      "name_zh_tw": "莫古利團2號",
+      "name_ja": "モーグリーズ2号"
+    },
+    {
+      "id": 2110,
+      "name": "Moogle Bard",
+      "cost": 1,
+      "power": 1,
+      "influence": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                1,
+                -1
+              ],
+              [
+                1,
+                -2
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        110
+      ],
+      "name_zh_tw": "莫古利團3號",
+      "name_ja": "モーグリーズ3号"
+    },
+    {
+      "id": 1125,
+      "name": "Cacneo",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "ally",
+            "cells": [
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                -2
+              ]
+            ]
+          },
+          "amount": 3
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        125
+      ],
+      "name_zh_tw": "古留仙人掌怪",
+      "name_ja": "コルテンダー"
+    },
+    {
+      "id": 2125,
+      "name": "Donberry",
+      "cost": 2,
+      "power": 2,
+      "influence": [
+        [
+          1,
+          0
+        ]
+      ],
+      "abilities": [
+        {
+          "timing": "onPlay",
+          "actions": [
+            {
+              "kind": "destroy",
+              "target": {
+                "scope": "cells",
+                "side": "enemy",
+                "cells": [
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        125
+      ],
+      "name_zh_tw": "提燈怪老大",
+      "name_ja": "ドン・トンベリ"
+    },
+    {
+      "id": 1134,
+      "name": "Hype Johnnys I",
+      "cost": 0,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                -2,
+                2
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                -2,
+                -2
+              ],
+              [
+                0,
+                -2
+              ],
+              [
+                2,
+                -2
+              ]
+            ]
+          },
+          "amount": 1
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        134
+      ],
+      "name_zh_tw": "喬尼拉拉隊 I",
+      "name_ja": "ジョニー応援団 I"
+    },
+    {
+      "id": 2134,
+      "name": "Hype Johnnys II",
+      "cost": 0,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                0,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                -2
+              ]
+            ]
+          },
+          "amount": 2
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        134
+      ],
+      "name_zh_tw": "喬尼拉拉隊 II",
+      "name_ja": "ジョニー応援団 II"
+    },
+    {
+      "id": 3134,
+      "name": "Hype Johnnys III",
+      "cost": 0,
+      "power": 1,
+      "influence": [],
+      "abilities": [
+        {
+          "timing": "aura",
+          "target": {
+            "scope": "cells",
+            "side": "both",
+            "cells": [
+              [
+                -2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                -2,
+                -2
+              ],
+              [
+                2,
+                -2
+              ]
+            ]
+          },
+          "amount": 4
+        }
+      ],
+      "rarity": "token",
+      "placement": "normal",
+      "pawn_boost": 1,
+      "lane_bonus": 0,
+      "score_policy": "normal",
+      "generated_by": [
+        134
+      ],
+      "name_zh_tw": "喬尼拉拉隊 III",
+      "name_ja": "ジョニー応援団 III"
+    }
+  ],
+  "presets": [
+    {
+      "id": "starter",
+      "name": "经典基础",
+      "name_en": "Classic Starter",
+      "name_zh_tw": "經典基礎",
+      "name_ja": "クラシック入門",
+      "cards": [
+        1,
+        1,
+        4,
+        5,
+        7,
+        7,
+        8,
+        8,
+        9,
+        11,
+        11,
+        12,
+        13,
+        14,
+        18
+      ]
+    },
+    {
+      "id": "chain",
+      "name": "摧毁与替换",
+      "name_en": "Destroy and Replace",
+      "name_zh_tw": "摧毀與替換",
+      "name_ja": "消滅と上書き",
+      "cards": [
+        1,
+        1,
+        8,
+        10,
+        10,
+        12,
+        13,
+        20,
+        26,
+        27,
+        35,
+        40,
+        41,
+        43,
+        51
+      ]
+    },
+    {
+      "id": "summon",
+      "name": "强化与召唤",
+      "name_en": "Enhance and Summon",
+      "name_zh_tw": "強化與召喚",
+      "name_ja": "強化と召喚",
+      "cards": [
+        1,
+        1,
+        8,
+        8,
+        10,
+        10,
+        13,
+        13,
+        20,
+        31,
+        40,
+        48,
+        59,
+        96,
+        98
+      ]
+    },
+    {
+      "id": "advanced",
+      "name": "进阶能力",
+      "name_en": "Advanced Abilities",
+      "name_zh_tw": "進階能力",
+      "name_ja": "応用アビリティ",
+      "cards": [
+        1,
+        7,
+        8,
+        10,
+        12,
+        13,
+        20,
+        22,
+        26,
+        32,
+        39,
+        48,
+        53,
+        59,
+        61
+      ]
+    },
+    {
+      "id": "dynamic",
+      "name": "M2 动态与条件",
+      "name_en": "Royal Endgame Resonance",
+      "name_zh_tw": "王權終局共鳴",
+      "name_ja": "王権終局の共鳴",
+      "cards": [
+        1,
+        8,
+        10,
+        12,
+        13,
+        27,
+        46,
+        66,
+        86,
+        95,
+        103,
+        107,
+        113,
+        123,
+        145
+      ]
+    },
+    {
+      "id": "deathrattle",
+      "name": "亡语献祭深渊",
+      "name_en": "Deathrattle Abyss",
+      "name_zh_tw": "亡語獻祭深淵",
+      "name_ja": "消滅と犠牲の深淵",
+      "cards": [
+        1,
+        1,
+        35,
+        35,
+        40,
+        40,
+        41,
+        41,
+        47,
+        51,
+        51,
+        94,
+        113,
+        120,
+        123
+      ]
+    },
+    {
+      "id": "enfeeble",
+      "name": "蚀心减益控场",
+      "name_en": "Enfeeble Control",
+      "name_zh_tw": "蝕心減益控場",
+      "name_ja": "弱体化コントロール",
+      "cards": [
+        1,
+        1,
+        20,
+        20,
+        26,
+        26,
+        27,
+        27,
+        35,
+        46,
+        63,
+        72,
+        74,
+        115,
+        136
+      ]
+    },
+    {
+      "id": "swarm",
+      "name": "陆行鸟与强尼大军",
+      "name_en": "Chocobo & J-Squad Swarm",
+      "name_zh_tw": "陸行鳥與強尼大軍",
+      "name_ja": "チョコボ＆ジョニー軍団",
+      "cards": [
+        1,
+        1,
+        10,
+        10,
+        13,
+        13,
+        24,
+        24,
+        31,
+        96,
+        107,
+        108,
+        109,
+        110,
+        134
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id: 126
+slug: red_dragon
+style: FF6 Boss
+---24x24---
+........................
+..KK....KK....KK....KK..
+.KRRK..KIIK..KIIK..KRRK.
+KRRRKK.KiIK..KIiK.KKRRRK
+KRRrrKKKRRKKKKRRKKKrrRRK
+KRrrrRKKRRRrrRRRKKRrrrRK
+KRrdddRKRRYKKYRRKRdddRrK
+KRRddRRKRRRRRRRRKRRddRRK
+.KRRddKKRRWWWWWRRKKddRRK
+.KRRdRKKRROOOYYRRKKRdRRK
+..KRRdK.KRRYYYYRRK.KdRRK
+...KKK..KRRYyyYRRK..KKK.
+.......KRRRYyyYRRRK.....
+......KRRRRYooYRRRRK....
+.....KRRrrRYyyYRrrRRK...
+.....KrrddRYYYYRddrrK...
+....KrrddKRRRRRRKddrrK..
+....KRRdK.KRRRRK.KdRRK..
+...KIIKK..KrrKrrK..KKIIK
+...KKK...KrrK.KrrK...KKK
+........KrrK...KrrK.KK..
+.......KIIK.....KIIKRRK.
+.......KKK.......KKKrrK.
+....................KK..
+---12x12---
+K..K....K..K
+RRKIK..KIKRR
+KRrKKRRKKrRK
+KRdKRYYRKdRK
+.KRKRRRRKRK.
+.KKKROYYKKK.
+...KRYyRK...
+..KRRyoRRK..
+..KrdYYdrK..
+.KIKRRRRKIK.
+.KK.KrKr.KK.
+...KIKKIK...

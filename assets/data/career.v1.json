@@ -1,0 +1,1165 @@
+{
+  "schema_version": 1,
+  "source_project": "FF7QueensBloodClassic",
+  "source_version": "1.8.0",
+  "rules_version": "qb-classic-turn-draw-v1",
+  "total_numbered_cards": 145,
+  "total_max_copies": 230,
+  "free_play_unlocks_all": true,
+  "blood_ranks": [
+    {
+      "rank": 1,
+      "key": "bloodathalon",
+      "title_en": "Bloodathalon",
+      "title_zh": "初阶猎手",
+      "title_zh_tw": "初階獵手",
+      "title_ja": "ブラッドルーキー",
+      "min_points": 0
+    },
+    {
+      "rank": 2,
+      "key": "bloodletter",
+      "title_en": "Bloodletter",
+      "title_zh": "见习血牌手",
+      "title_zh_tw": "見習血牌手",
+      "title_ja": "ブラッドバウター",
+      "min_points": 2
+    },
+    {
+      "rank": 3,
+      "key": "bloodSquire",
+      "title_en": "Blood Squire",
+      "title_zh": "血之侍从",
+      "title_zh_tw": "血之侍從",
+      "title_ja": "ブラッドスクワイア",
+      "min_points": 4
+    },
+    {
+      "rank": 4,
+      "key": "bloodPatriot",
+      "title_en": "Blood Patriot",
+      "title_zh": "血之卫士",
+      "title_zh_tw": "血之衛士",
+      "title_ja": "ブラッドナイト",
+      "min_points": 7
+    },
+    {
+      "rank": 5,
+      "key": "bloodMystic",
+      "title_en": "Blood Mystic",
+      "title_zh": "血之秘术师",
+      "title_zh_tw": "血之秘術師",
+      "title_ja": "ブラッドミスティック",
+      "min_points": 10
+    },
+    {
+      "rank": 6,
+      "key": "bloodExecutioner",
+      "title_en": "Blood Executioner",
+      "title_zh": "血之裁决者",
+      "title_zh_tw": "血之裁決者",
+      "title_ja": "ブラッドエクスキューショナー",
+      "min_points": 13
+    },
+    {
+      "rank": 7,
+      "key": "bloodMarquis",
+      "title_en": "Blood Marquis",
+      "title_zh": "血之侯爵",
+      "title_zh_tw": "血之侯爵",
+      "title_ja": "ブラッドマーキス",
+      "min_points": 16
+    },
+    {
+      "rank": 8,
+      "key": "bloodSovereign",
+      "title_en": "Blood Sovereign",
+      "title_zh": "血之领主",
+      "title_zh_tw": "血之領主",
+      "title_ja": "ブラッドソブリン",
+      "min_points": 19
+    },
+    {
+      "rank": 9,
+      "key": "bloodDespot",
+      "title_en": "Blood Despot",
+      "title_zh": "血之暴君",
+      "title_zh_tw": "血之暴君",
+      "title_ja": "ブラッドデスポット",
+      "min_points": 22
+    },
+    {
+      "rank": 10,
+      "key": "bloodMonarch",
+      "title_en": "Blood Monarch",
+      "title_zh": "血之君王",
+      "title_zh_tw": "血之君王",
+      "title_ja": "ブラッドモナーク",
+      "min_points": 25
+    },
+    {
+      "rank": 11,
+      "key": "bloodChampion",
+      "title_en": "Blood Champion",
+      "title_zh": "血之冠军",
+      "title_zh_tw": "血之冠軍",
+      "title_ja": "ブラッドチャンピオン",
+      "min_points": 28
+    },
+    {
+      "rank": 12,
+      "key": "bloodGrandmaster",
+      "title_en": "Blood Grandmaster",
+      "title_zh": "血之宗师",
+      "title_zh_tw": "血之宗師",
+      "title_ja": "ブラッドグランドマスター",
+      "min_points": 32
+    }
+  ],
+  "region_progression": [
+    {
+      "id": "kalm",
+      "order": 1,
+      "name_en": "Kalm",
+      "name_zh": "卡姆",
+      "name_zh_tw": "卡姆",
+      "name_ja": "カーム",
+      "min_rank": 1,
+      "min_defeated": 0,
+      "is_boss": false,
+      "challenger_ids": [
+        "nene",
+        "ned",
+        "zahira"
+      ]
+    },
+    {
+      "id": "under-junon",
+      "order": 2,
+      "name_en": "Under Junon",
+      "name_zh": "下珠诺",
+      "name_zh_tw": "下珠諾",
+      "name_ja": "アンダージュノン",
+      "min_rank": 2,
+      "min_defeated": 2,
+      "is_boss": false,
+      "challenger_ids": [
+        "zogan",
+        "isabelle",
+        "devin-moore",
+        "darren-moore"
+      ]
+    },
+    {
+      "id": "crows-nest",
+      "order": 3,
+      "name_en": "Crow's Nest",
+      "name_zh": "侧珠诺",
+      "name_zh_tw": "側珠諾",
+      "name_ja": "サイドジュノン",
+      "min_rank": 3,
+      "min_defeated": 4,
+      "is_boss": false,
+      "challenger_ids": [
+        "michaela",
+        "neil",
+        "cameron"
+      ]
+    },
+    {
+      "id": "shinra-8",
+      "order": 4,
+      "name_en": "Shinra-8",
+      "name_zh": "第八神罗丸",
+      "name_zh_tw": "第八神羅丸",
+      "name_ja": "第八神羅丸",
+      "min_rank": 4,
+      "min_defeated": 7,
+      "is_boss": false,
+      "challenger_ids": [
+        "felix",
+        "regina"
+      ]
+    },
+    {
+      "id": "costa-del-sol",
+      "order": 5,
+      "name_en": "Costa del Sol",
+      "name_zh": "太阳海岸",
+      "name_zh_tw": "太陽海岸",
+      "name_ja": "コスタ・デル・ソル",
+      "min_rank": 5,
+      "min_defeated": 10,
+      "is_boss": false,
+      "challenger_ids": [
+        "maurya",
+        "riana",
+        "dokaccha",
+        "maahir"
+      ]
+    },
+    {
+      "id": "corel",
+      "order": 6,
+      "name_en": "Corel",
+      "name_zh": "科雷尔",
+      "name_zh_tw": "科雷爾",
+      "name_ja": "コレル",
+      "min_rank": 6,
+      "min_defeated": 13,
+      "is_boss": false,
+      "challenger_ids": [
+        "biff",
+        "lidrehl",
+        "rolf",
+        "navalan",
+        "mary",
+        "pietro",
+        "dax",
+        "wize-3"
+      ]
+    },
+    {
+      "id": "gongaga",
+      "order": 7,
+      "name_en": "Gongaga",
+      "name_zh": "贡加加",
+      "name_zh_tw": "貢加加",
+      "name_ja": "ゴンガガ",
+      "min_rank": 8,
+      "min_defeated": 19,
+      "is_boss": false,
+      "challenger_ids": [
+        "zhijun",
+        "regina-rematch",
+        "oscar"
+      ]
+    },
+    {
+      "id": "cosmo-canyon",
+      "order": 8,
+      "name_en": "Cosmo Canyon",
+      "name_zh": "星陨峡谷",
+      "name_zh_tw": "星隕峽谷",
+      "name_ja": "コスモキャニオン",
+      "min_rank": 9,
+      "min_defeated": 22,
+      "is_boss": false,
+      "challenger_ids": [
+        "bernard",
+        "robin",
+        "kadina"
+      ]
+    },
+    {
+      "id": "nibel",
+      "order": 9,
+      "name_en": "Nibel",
+      "name_zh": "尼布尔",
+      "name_zh_tw": "尼布爾",
+      "name_ja": "ニブル",
+      "min_rank": 10,
+      "min_defeated": 25,
+      "is_boss": false,
+      "challenger_ids": [
+        "turner",
+        "vincent-gatekeeper",
+        "dale"
+      ]
+    },
+    {
+      "id": "boss",
+      "order": 10,
+      "name_en": "Shadowblood Queen",
+      "name_zh": "黑红女王",
+      "name_zh_tw": "黑紅女王",
+      "name_ja": "黒紅の女王",
+      "min_rank": 11,
+      "min_defeated": 28,
+      "is_boss": true,
+      "challenger_ids": [
+        "shadowblood-queen"
+      ]
+    }
+  ],
+  "starter_deck": [
+    1,
+    1,
+    4,
+    5,
+    7,
+    7,
+    8,
+    8,
+    9,
+    11,
+    11,
+    12,
+    13,
+    14,
+    18
+  ],
+  "starter_sideboard": [
+    2,
+    3,
+    5,
+    6,
+    10,
+    15
+  ],
+  "unlock_grants": [
+    {
+      "kind": "challenger",
+      "target_id": "nene",
+      "reward_card_id": 12,
+      "booster_cards": [
+        4,
+        9,
+        16
+      ],
+      "cards": [
+        12,
+        4,
+        9,
+        16
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "zogan",
+      "reward_card_id": 24,
+      "booster_cards": [
+        25,
+        26,
+        28
+      ],
+      "cards": [
+        24,
+        25,
+        26,
+        28
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "isabelle",
+      "reward_card_id": 96,
+      "booster_cards": [
+        98,
+        112,
+        116
+      ],
+      "cards": [
+        96,
+        98,
+        112,
+        116
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "ned",
+      "reward_card_id": 13,
+      "booster_cards": [
+        14,
+        18,
+        19
+      ],
+      "cards": [
+        13,
+        14,
+        18,
+        19
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "zahira",
+      "reward_card_id": 17,
+      "booster_cards": [
+        20,
+        22,
+        111
+      ],
+      "cards": [
+        17,
+        20,
+        22,
+        111
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "devin-moore",
+      "reward_card_id": 21,
+      "booster_cards": [
+        23,
+        29,
+        33
+      ],
+      "cards": [
+        21,
+        23,
+        29,
+        33
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "darren-moore",
+      "reward_card_id": 21,
+      "booster_cards": [
+        34,
+        37,
+        38
+      ],
+      "cards": [
+        21,
+        34,
+        37,
+        38
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "michaela",
+      "reward_card_id": 27,
+      "booster_cards": [
+        39,
+        42,
+        44
+      ],
+      "cards": [
+        27,
+        39,
+        42,
+        44
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "neil",
+      "reward_card_id": 30,
+      "booster_cards": [
+        48,
+        49,
+        107
+      ],
+      "cards": [
+        30,
+        48,
+        49,
+        107
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "cameron",
+      "reward_card_id": 113,
+      "booster_cards": [
+        97,
+        128,
+        129
+      ],
+      "cards": [
+        113,
+        97,
+        128,
+        129
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "felix",
+      "reward_card_id": 31,
+      "booster_cards": [
+        32,
+        46,
+        52
+      ],
+      "cards": [
+        31,
+        32,
+        46,
+        52
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "regina",
+      "reward_card_id": 95,
+      "booster_cards": [
+        54,
+        55,
+        108
+      ],
+      "cards": [
+        95,
+        54,
+        55,
+        108
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "maurya",
+      "reward_card_id": 36,
+      "booster_cards": [
+        35,
+        57,
+        59
+      ],
+      "cards": [
+        36,
+        35,
+        57,
+        59
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "biff",
+      "reward_card_id": 41,
+      "booster_cards": [
+        69,
+        70,
+        74
+      ],
+      "cards": [
+        41,
+        69,
+        70,
+        74
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "lidrehl",
+      "reward_card_id": 76,
+      "booster_cards": [
+        102,
+        131
+      ],
+      "cards": [
+        76,
+        102,
+        131
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "zhijun",
+      "reward_card_id": 58,
+      "booster_cards": [
+        126,
+        127
+      ],
+      "cards": [
+        58,
+        126,
+        127
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "regina-rematch",
+      "reward_card_id": 130,
+      "booster_cards": [
+        105,
+        133
+      ],
+      "cards": [
+        130,
+        105,
+        133
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "bernard",
+      "reward_card_id": 123,
+      "booster_cards": [
+        114,
+        144
+      ],
+      "cards": [
+        123,
+        114,
+        144
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "turner",
+      "reward_card_id": 66,
+      "booster_cards": [
+        135,
+        136
+      ],
+      "cards": [
+        66,
+        135,
+        136
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "vincent-gatekeeper",
+      "reward_card_id": 94,
+      "booster_cards": [
+        139,
+        143
+      ],
+      "cards": [
+        94,
+        139,
+        143
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "rolf",
+      "reward_card_id": 40,
+      "booster_cards": [
+        67,
+        71,
+        72
+      ],
+      "cards": [
+        40,
+        67,
+        71,
+        72
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "navalan",
+      "reward_card_id": 73,
+      "booster_cards": [
+        101,
+        115
+      ],
+      "cards": [
+        73,
+        101,
+        115
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "mary",
+      "reward_card_id": 47,
+      "booster_cards": [
+        75,
+        77,
+        80
+      ],
+      "cards": [
+        47,
+        75,
+        77,
+        80
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "pietro",
+      "reward_card_id": 45,
+      "booster_cards": [
+        82,
+        83,
+        84
+      ],
+      "cards": [
+        45,
+        82,
+        83,
+        84
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "dax",
+      "reward_card_id": 43,
+      "booster_cards": [
+        85,
+        119,
+        125
+      ],
+      "cards": [
+        43,
+        85,
+        119,
+        125
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "wize-3",
+      "reward_card_id": 56,
+      "booster_cards": [
+        100,
+        124
+      ],
+      "cards": [
+        56,
+        100,
+        124
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "oscar",
+      "reward_card_id": 50,
+      "booster_cards": [
+        104,
+        132
+      ],
+      "cards": [
+        50,
+        104,
+        132
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "robin",
+      "reward_card_id": 51,
+      "booster_cards": [
+        106,
+        134
+      ],
+      "cards": [
+        51,
+        106,
+        134
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "kadina",
+      "reward_card_id": 66,
+      "booster_cards": [
+        109,
+        110
+      ],
+      "cards": [
+        66,
+        109,
+        110
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "riana",
+      "reward_card_id": 53,
+      "booster_cards": [
+        60,
+        78,
+        81
+      ],
+      "cards": [
+        53,
+        60,
+        78,
+        81
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "dokaccha",
+      "reward_card_id": 61,
+      "booster_cards": [
+        62,
+        65,
+        79
+      ],
+      "cards": [
+        61,
+        62,
+        65,
+        79
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "maahir",
+      "reward_card_id": 63,
+      "booster_cards": [
+        64,
+        99,
+        103
+      ],
+      "cards": [
+        63,
+        64,
+        99,
+        103
+      ]
+    },
+    {
+      "kind": "challenger",
+      "target_id": "dale",
+      "reward_card_id": 68,
+      "booster_cards": [
+        137,
+        138
+      ],
+      "cards": [
+        68,
+        137,
+        138
+      ]
+    },
+    {
+      "kind": "boss",
+      "target_id": "shadowblood-queen",
+      "reward_card_id": 145,
+      "booster_cards": [
+        144,
+        143,
+        105,
+        106
+      ],
+      "cards": [
+        145,
+        144,
+        143,
+        105,
+        106
+      ]
+    },
+    {
+      "kind": "tournament",
+      "target_id": "shinra-8-championship",
+      "reward_card_id": null,
+      "booster_cards": [],
+      "cards": [
+        107,
+        108,
+        115,
+        132,
+        133,
+        134
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-three-card-stud",
+      "reward_card_id": 23,
+      "booster_cards": [],
+      "cards": [
+        23
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-go-for-choco-broke",
+      "reward_card_id": 109,
+      "booster_cards": [],
+      "cards": [
+        109
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-mischief-making-moogles",
+      "reward_card_id": 110,
+      "booster_cards": [],
+      "cards": [
+        110
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-spears-and-needles",
+      "reward_card_id": 31,
+      "booster_cards": [],
+      "cards": [
+        31
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-sea-devil-by-night",
+      "reward_card_id": 32,
+      "booster_cards": [],
+      "cards": [
+        32
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-a-kingly-clash",
+      "reward_card_id": 35,
+      "booster_cards": [],
+      "cards": [
+        35
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-power-down-practice",
+      "reward_card_id": null,
+      "booster_cards": [
+        20
+      ],
+      "cards": [
+        20
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-one-shot-one-kill",
+      "reward_card_id": 119,
+      "booster_cards": [],
+      "cards": [
+        119
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-curse-of-the-gi",
+      "reward_card_id": 123,
+      "booster_cards": [],
+      "cards": [
+        123
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-cloud",
+      "reward_card_id": 86,
+      "booster_cards": [],
+      "cards": [
+        86
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-barret",
+      "reward_card_id": 87,
+      "booster_cards": [],
+      "cards": [
+        87
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-tifa",
+      "reward_card_id": 88,
+      "booster_cards": [],
+      "cards": [
+        88
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-aerith",
+      "reward_card_id": 89,
+      "booster_cards": [],
+      "cards": [
+        89
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-red-xiii",
+      "reward_card_id": 90,
+      "booster_cards": [],
+      "cards": [
+        90
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-yuffie",
+      "reward_card_id": 91,
+      "booster_cards": [],
+      "cards": [
+        91
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-cait-sith",
+      "reward_card_id": 92,
+      "booster_cards": [],
+      "cards": [
+        92
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-cid",
+      "reward_card_id": 93,
+      "booster_cards": [],
+      "cards": [
+        93
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-collectors-vincent",
+      "reward_card_id": 94,
+      "booster_cards": [],
+      "cards": [
+        94
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-chain-reactions",
+      "reward_card_id": null,
+      "booster_cards": [
+        48,
+        50
+      ],
+      "cards": [
+        48,
+        50
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-major-power-outage",
+      "reward_card_id": null,
+      "booster_cards": [
+        61,
+        62
+      ],
+      "cards": [
+        61,
+        62
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-back-to-replace-ics",
+      "reward_card_id": null,
+      "booster_cards": [
+        52,
+        54
+      ],
+      "cards": [
+        52,
+        54
+      ]
+    },
+    {
+      "kind": "carnival",
+      "target_id": "cc-replacement-test",
+      "reward_card_id": null,
+      "booster_cards": [
+        59
+      ],
+      "cards": [
+        59
+      ]
+    },
+    {
+      "kind": "gold_saucer",
+      "target_id": "gs-high-ground",
+      "reward_card_id": 121,
+      "booster_cards": [
+        135
+      ],
+      "cards": [
+        121,
+        135
+      ]
+    },
+    {
+      "kind": "gold_saucer",
+      "target_id": "gs-outflanked",
+      "reward_card_id": 122,
+      "booster_cards": [
+        136
+      ],
+      "cards": [
+        122,
+        136
+      ]
+    },
+    {
+      "kind": "gold_saucer",
+      "target_id": "gs-mais-here",
+      "reward_card_id": 120,
+      "booster_cards": [
+        137,
+        138
+      ],
+      "cards": [
+        120,
+        137,
+        138
+      ]
+    },
+    {
+      "kind": "gold_saucer",
+      "target_id": "gs-luxury-real-estate",
+      "reward_card_id": 114,
+      "booster_cards": [
+        139,
+        140
+      ],
+      "cards": [
+        114,
+        139,
+        140
+      ]
+    },
+    {
+      "kind": "gold_saucer",
+      "target_id": "gs-behind-enemy-lines",
+      "reward_card_id": 117,
+      "booster_cards": [
+        141
+      ],
+      "cards": [
+        117,
+        141
+      ]
+    },
+    {
+      "kind": "gold_saucer",
+      "target_id": "gs-chadley-callous",
+      "reward_card_id": 118,
+      "booster_cards": [
+        142
+      ],
+      "cards": [
+        118,
+        142
+      ]
+    },
+    {
+      "kind": "survival",
+      "target_id": "survival-boot-camp",
+      "reward_card_id": 143,
+      "booster_cards": [],
+      "cards": [
+        143
+      ]
+    },
+    {
+      "kind": "survival",
+      "target_id": "survival-extreme",
+      "reward_card_id": 102,
+      "booster_cards": [],
+      "cards": [
+        102
+      ]
+    },
+    {
+      "kind": "survival",
+      "target_id": "survival-nightmare",
+      "reward_card_id": 104,
+      "booster_cards": [],
+      "cards": [
+        104
+      ]
+    }
+  ]
+}

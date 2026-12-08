@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Queen's Blood TUI binary entry point with safe terminal lifecycle, CLI flags,
+//! and panic restoration.
+
+mod app;
+mod input;
+mod presenter;
+mod renderer;
+mod screens;
+mod storage;
+mod ui;
+mod widgets;
+
+use app::{App, ScreenMode};
+use crossterm::{
+    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind},
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use input::gamepad::GamepadManager;
+use qbt_core::Locale;
+use ratatui::{Terminal, backend::CrosstermBackend};
+use std::{
+    env,
+    io::{self, Stdout},
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+fn print_version() {
+    println!(
+        "Queen's Blood TUI (qbt) {}\n\
+         Copyright (C) 2026 Zaxaerith\n\
+         License GPLv3: GNU GPL version 3 only <https://gnu.org/licenses/gpl-3.0.html>.\n\
+         This is free software: you are free to change and redistribute it.\n\
+         There is NO WARRANTY, to the extent permitted by law.",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
+fn print_help() {
+    println!(
+        "Queen's Blood TUI (qbt) - Native Rust terminal Queen's Blood game\n\n\
+         USAGE:\n\
+         \tqbt [OPTIONS]\n\n\
+         OPTIONS:\n\
+         \t--lang <CODE>       Override startup language (zh-CN | zh-TW | en | ja)\n\
+         \t--assets-dir <DIR>  Load/hot-reload .px sprites & palette.json from external assets dir\n\
+         \t--data-dir <DIR>    Override local save directory (save.v1.json: deck/progress/replays)\n\
+         \t--gallery           Start directly in the pixel art gallery (all loaded .px)\n\
+         \t--demo              Start directly in the 8-card sample showcase position\n\
+         \t-V, --version       Show version and GNU GPLv3 license notice\n\
+         \t-h, --help          Show this help message"
+    );
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct CliOptions {
+    pub start_gallery: bool,
+    pub start_demo: bool,
+    pub assets_dir: Option<PathBuf>,
+    pub data_dir: Option<PathBuf>,
+    pub lang: Option<Locale>,
+    pub show_version: bool,
+    pub show_help: bool,
+}
+
+pub(crate) fn parse_cli_args<I, S>(args: I) -> Result<CliOptions, String>
+where
+    I: IntoIterator<Item = S>,
+    S: Into<String>,
+{
+    let mut opts = CliOptions::default();
+    let mut iter = args.into_iter().map(Into::into);
+    while let Some(arg) = iter.next() {
+        if let Some(val) = arg.strip_prefix("--lang=") {
+            let Some(loc) = Locale::from_code(val) else {
+                return Err(format!(
+                    "Unsupported --lang value '{val}' (expected: zh-CN | zh-TW | en | ja)\nRun `qbt --help` for usage."
+                ));
+            };
+            opts.lang = Some(loc);
+            continue;
+        }
+        match arg.as_str() {
+            "--gallery" => opts.start_gallery = true,
+            "--demo" => opts.start_demo = true,
+            "--lang" => {
+                let Some(val) = iter.next() else {
+                    return Err(
+                        "Missing value for --lang (expected: zh-CN | zh-TW | en | ja)\nRun `qbt --help` for usage."
+                            .into(),
+                    );
+                };
+                let Some(loc) = Locale::from_code(&val) else {
+                    return Err(format!(
+                        "Unsupported --lang value '{val}' (expected: zh-CN | zh-TW | en | ja)\nRun `qbt --help` for usage."
+                    ));
+                };
+                opts.lang = Some(loc);
+            }
+            "--assets-dir" => {
+                let Some(val) = iter.next() else {
+                    return Err(
+                        "Missing value for --assets-dir\nRun `qbt --help` for usage.".into(),
+                    );
+                };
+                opts.assets_dir = Some(PathBuf::from(val));
+            }
+            "--data-dir" => {
+                let Some(val) = iter.next() else {
+                    return Err("Missing value for --data-dir\nRun `qbt --help` for usage.".into());
+                };
+                opts.data_dir = Some(PathBuf::from(val));
+            }
+            "-V" | "--version" => opts.show_version = true,
+            "-h" | "--help" => opts.show_help = true,
+            other => {
+                return Err(format!(
+                    "Unknown option: {other}\nRun `qbt --help` for usage."
+                ));
+            }
+        }
+    }
+    Ok(opts)
+}
+
+fn setup_terminal() -> io::Result<Terminal<CrosstermBackend<Stdout>>> {
+    enable_raw_mode()?;
+    let mut stdout = io::stdout();
+    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
+    let backend = CrosstermBackend::new(stdout);
+    Terminal::new(backend)
+}
+
+fn restore_terminal() {
+    let _ = disable_raw_mode();
+    let _ = execute!(io::stdout(), LeaveAlternateScreen, DisableMouseCapture);
+}
+
+fn install_panic_hook() {
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        restore_terminal();
+        prev(info);
+    }));
+}
+
+fn main() -> io::Result<()> {
+    let opts = match parse_cli_args(env::args().skip(1)) {
+        Ok(o) => o,
+        Err(msg) => {
+            eprintln!("{msg}");
+            std::process::exit(2);
+        }
+    };
+    if opts.show_version {
+        print_version();
+        return Ok(());
+    }
+    if opts.show_help {
+        print_help();
+        return Ok(());
+    }
+
+    install_panic_hook();
+    let mut terminal = setup_terminal()?;
+    let mut app = App::new_with_dirs_and_lang(opts.assets_dir, opts.data_dir, opts.lang);
+    if opts.start_gallery {
+        app.open_gallery();
+    } else if opts.start_demo {
+        app.start_demo_showcase();
+    } else {
+        app.screen = ScreenMode::Menu;
+    }
+
+    let run_result = run_loop(&mut terminal, &mut app);
+    restore_terminal();
+    terminal.show_cursor()?;
+    run_result
+}
+
+fn run_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) -> io::Result<()> {
+    let mut gamepad = GamepadManager::new();
+    let mut last_frame = Instant::now();
+    let frame_step = Duration::from_millis(33);
+
+    loop {
+        let now = Instant::now();
+        let dt = now.saturating_duration_since(last_frame);
+        last_frame = now;
+
+        // Poll native multi-protocol gamepads (gilrs XInput/evdev/IOKit + Windows winmm HID)
+        let pad_buttons = gamepad.poll_buttons(dt);
+        app.sync_gamepad_status(gamepad.detected_style, gamepad.connected_name.clone());
+        for btn in pad_buttons {
+            app.on_gamepad_button(btn);
+        }
+
+        // Advance frame-driven match presentation timeline
+        app.tick(dt);
+
+        terminal.draw(|frame| ui::render(frame, app))?;
+        if app.should_quit {
+            break;
+        }
+        if event::poll(frame_step)? {
+            match event::read()? {
+                Event::Key(key) if key.kind == KeyEventKind::Press => app.on_key(key),
+                Event::Mouse(mouse) => app.on_mouse(mouse),
+                Event::Resize(_, _) => {}
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
