@@ -2,7 +2,7 @@
 //! Pure-Rust 24-bit TrueColor Halfblock (▀/▄) pixel renderer with transparent compositing
 //! and unicode-width-safe TextOnly fallback. Zero external image-protocol dependencies.
 
-use crate::renderer::sprite_loader::{LoadedSprite, Rgb};
+use crate::renderer::sprite_loader::{LoadedSprite, PixelGrid, Rgb};
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
@@ -93,24 +93,27 @@ impl BackdropMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpriteSize {
+    /// Detail portrait slot (`sprite.detail`: `32×32` in `.px v2` or `24×24` in `.px v1`).
     Detail24,
+    /// Mini / tabletop slot (`sprite.mini`: `16×16` in `.px v2` or `12×12` in `.px v1`).
     Mini12,
 }
 
-impl SpriteSize {
-    pub const fn cell_dimensions(self) -> (u16, u16) {
-        match self {
-            SpriteSize::Detail24 => (24, 12),
-            SpriteSize::Mini12 => (12, 6),
-        }
-    }
-}
+/// Minimum cell box (`width >= 10 && height >= 5`) where aspect-preserving nearest-neighbor
+/// halfblock rendering is preferred over text fallback.
+const MIN_SCALED_W: u16 = 10;
+const MIN_SCALED_H: u16 = 5;
 
 fn to_color(rgb: Rgb) -> Color {
     Color::Rgb(rgb.0, rgb.1, rgb.2)
 }
 
 /// Render a decoded `LoadedSprite` centered within `area` directly into Ratatui's `Buffer`.
+/// - Uses 1:1 native pixel blitting whenever `area` fits the sprite's native resolution
+///   (`32×16` cells for `32×32`, `24×12` for `24×24`, `16×8` for `16×16`, `12×6` for `12×12`).
+/// - Otherwise uses crisp aspect-ratio-preserving nearest-neighbor downscaling whenever
+///   `area.width >= 10 && area.height >= 5`.
+/// - Smoothly falls back to unicode-width-safe text on ultra-compact areas (e.g., `80×24`).
 pub fn render_sprite(
     buf: &mut Buffer,
     area: Rect,
@@ -124,63 +127,165 @@ pub fn render_sprite(
         return;
     }
 
-    let (target_w, target_h) = size.cell_dimensions();
-    if mode == GraphicsMode::TextOnly || area.width < target_w || area.height < target_h {
+    let grid = match size {
+        SpriteSize::Detail24 => &sprite.detail,
+        SpriteSize::Mini12 => &sprite.mini,
+    };
+
+    if mode == GraphicsMode::TextOnly || grid.is_empty() {
         render_text_fallback(buf, area, sprite, fallback_label);
         return;
     }
 
-    let ox = area.x + (area.width - target_w) / 2;
-    let oy = area.y + (area.height - target_h) / 2;
+    let native_cw = grid.width as u16;
+    let native_ch = grid.height.div_ceil(2) as u16;
     let bg_matte = backdrop.bg_color();
 
-    match size {
-        SpriteSize::Detail24 => {
-            blit_halfblock::<24>(buf, ox, oy, &sprite.pixels_24, backdrop, bg_matte);
+    if area.width >= native_cw && area.height >= native_ch {
+        let ox = area.x + (area.width - native_cw) / 2;
+        let oy = area.y + (area.height - native_ch) / 2;
+        blit_halfblock_native(buf, ox, oy, grid, backdrop, bg_matte);
+        return;
+    }
+
+    if area.width < MIN_SCALED_W || area.height < MIN_SCALED_H {
+        render_text_fallback(buf, area, sprite, fallback_label);
+        return;
+    }
+
+    let (dst_px_w, dst_px_h) = compute_scaled_pixel_dims(grid.width, grid.height, area);
+    if dst_px_w < 2 || dst_px_h < 2 {
+        render_text_fallback(buf, area, sprite, fallback_label);
+        return;
+    }
+
+    let dst_cw = dst_px_w as u16;
+    let dst_ch = dst_px_h.div_ceil(2) as u16;
+    let ox = area.x + area.width.saturating_sub(dst_cw) / 2;
+    let oy = area.y + area.height.saturating_sub(dst_ch) / 2;
+    blit_halfblock_scaled(buf, ox, oy, grid, dst_px_w, dst_px_h, backdrop, bg_matte);
+}
+
+fn compute_scaled_pixel_dims(src_w: usize, src_h: usize, area: Rect) -> (usize, usize) {
+    let avail_w = area.width as usize;
+    let avail_h = (area.height as usize) * 2;
+    if src_w == 0 || src_h == 0 || avail_w == 0 || avail_h == 0 {
+        return (0, 0);
+    }
+
+    if src_w == src_h {
+        let side = (avail_w.min(avail_h).min(src_w)) & !1;
+        return (side, side);
+    }
+
+    let (mut dst_w, mut dst_h) = if avail_w * src_h <= avail_h * src_w {
+        let w = avail_w.min(src_w);
+        let h = (w * src_h) / src_w;
+        (w, h)
+    } else {
+        let h = avail_h.min(src_h);
+        let w = (h * src_w) / src_h;
+        (w, h)
+    };
+    dst_h = dst_h.min(avail_h);
+    dst_w = dst_w.min(avail_w);
+    (dst_w, dst_h)
+}
+
+fn write_halfblock_cell(
+    buf: &mut Buffer,
+    x: u16,
+    y: u16,
+    top: Option<Rgb>,
+    bot: Option<Rgb>,
+    backdrop: BackdropMode,
+    bg_matte: Color,
+) {
+    let cell = &mut buf[(x, y)];
+    match (top, bot) {
+        (Some(t), Some(b)) => {
+            cell.set_symbol("▀")
+                .set_style(Style::default().fg(to_color(t)).bg(to_color(b)));
         }
-        SpriteSize::Mini12 => {
-            blit_halfblock::<12>(buf, ox, oy, &sprite.pixels_12, backdrop, bg_matte);
+        (Some(t), None) => {
+            cell.set_symbol("▀")
+                .set_style(Style::default().fg(to_color(t)).bg(bg_matte));
+        }
+        (None, Some(b)) => {
+            cell.set_symbol("▄")
+                .set_style(Style::default().fg(to_color(b)).bg(bg_matte));
+        }
+        (None, None) => {
+            if backdrop == BackdropMode::SubtleFrame {
+                cell.set_symbol(" ")
+                    .set_style(Style::default().bg(bg_matte));
+            }
         }
     }
 }
 
-fn blit_halfblock<const N: usize>(
+fn blit_halfblock_native(
     buf: &mut Buffer,
     ox: u16,
     oy: u16,
-    pixels: &[[Option<Rgb>; N]; N],
+    grid: &PixelGrid,
     backdrop: BackdropMode,
     bg_matte: Color,
 ) {
-    let cell_h = N / 2;
+    let cell_h = grid.height.div_ceil(2);
     for cy in 0..cell_h {
-        let top_row = &pixels[cy * 2];
-        let bot_row = &pixels[cy * 2 + 1];
-        for cx in 0..N {
-            let top = top_row[cx];
-            let bot = bot_row[cx];
-            let cell = &mut buf[(ox + cx as u16, oy + cy as u16)];
+        let py_top = cy * 2;
+        let py_bot = py_top + 1;
+        for cx in 0..grid.width {
+            let top = grid.get(cx, py_top);
+            let bot = grid.get(cx, py_bot);
+            write_halfblock_cell(
+                buf,
+                ox + cx as u16,
+                oy + cy as u16,
+                top,
+                bot,
+                backdrop,
+                bg_matte,
+            );
+        }
+    }
+}
 
-            match (top, bot) {
-                (Some(t), Some(b)) => {
-                    cell.set_symbol("▀")
-                        .set_style(Style::default().fg(to_color(t)).bg(to_color(b)));
-                }
-                (Some(t), None) => {
-                    cell.set_symbol("▀")
-                        .set_style(Style::default().fg(to_color(t)).bg(bg_matte));
-                }
-                (None, Some(b)) => {
-                    cell.set_symbol("▄")
-                        .set_style(Style::default().fg(to_color(b)).bg(bg_matte));
-                }
-                (None, None) => {
-                    if backdrop == BackdropMode::SubtleFrame {
-                        cell.set_symbol(" ")
-                            .set_style(Style::default().bg(bg_matte));
-                    }
-                }
-            }
+#[allow(clippy::too_many_arguments)]
+fn blit_halfblock_scaled(
+    buf: &mut Buffer,
+    ox: u16,
+    oy: u16,
+    grid: &PixelGrid,
+    dst_px_w: usize,
+    dst_px_h: usize,
+    backdrop: BackdropMode,
+    bg_matte: Color,
+) {
+    let cell_h = dst_px_h.div_ceil(2);
+    for cy in 0..cell_h {
+        let py_top = cy * 2;
+        let py_bot = py_top + 1;
+        let sy_top = (((py_top * 2 + 1) * grid.height) / (2 * dst_px_h)).min(grid.height - 1);
+        let sy_bot = if py_bot < dst_px_h {
+            Some((((py_bot * 2 + 1) * grid.height) / (2 * dst_px_h)).min(grid.height - 1))
+        } else {
+            None
+        };
+        for cx in 0..dst_px_w {
+            let sx = (((cx * 2 + 1) * grid.width) / (2 * dst_px_w)).min(grid.width - 1);
+            let top = grid.get(sx, sy_top);
+            let bot = sy_bot.and_then(|sy| grid.get(sx, sy));
+            write_halfblock_cell(
+                buf,
+                ox + cx as u16,
+                oy + cy as u16,
+                top,
+                bot,
+                backdrop,
+                bg_matte,
+            );
         }
     }
 }

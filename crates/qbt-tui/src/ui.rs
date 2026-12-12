@@ -28,6 +28,13 @@ use unicode_width::UnicodeWidthStr;
 
 pub fn render(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
+    let th = app.theme.palette();
+    if th.bg != Color::Reset {
+        frame.render_widget(
+            Block::default().style(Style::default().bg(th.bg).fg(th.text)),
+            area,
+        );
+    }
     if area.width < 76 || area.height < 22 {
         let msg = Paragraph::new(vec![
             Line::from("Queen's Blood TUI (QBT)"),
@@ -179,57 +186,69 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             " │ [Lt/Rt]Step [A]Coach [1-3]Jump [Home/End]Bounds [K]Ctrl [L]Lang [Esc]Back",
             " │ [←/→]コマ送 [A]コーチ [1-3]移動 [Home/End]端 [K]設定 [L]言語 [Esc]戻る",
         ),
-        ScreenMode::Tabletop => match app.game.phase {
-            Phase::Mulligan => tr4(
-                app.locale,
-                " │ [Space/1-5]勾选 [A]全选 [Enter]确认 [K]设置 [L]语言 [Esc]主菜单",
-                " │ [Space/1-5]勾選 [A]全選 [Enter]確認 [K]設定 [L]語言 [Esc]主選單",
-                " │ [Space/1-5]Toggle [A]All [Enter]Confirm [K]Ctrl [L]Lang [Esc]Menu",
-                " │ [Space/1-5]選択 [A]全選択 [Enter]開始 [K]設定 [L]言語 [Esc]ロビー",
-            ),
-            Phase::Finished => tr4(
-                app.locale,
-                " │ [V]本局回放 [Enter/R]再来一局 [H/Esc]主菜单 [K]设置 [L]语言 [Q]退出",
-                " │ [V]本局回放 [Enter/R]再來一局 [H/Esc]主選單 [K]設定 [L]語言 [Q]退出",
-                " │ [V]Replay [Enter/R]Rematch [H/Esc]Menu [K]Ctrl [L]Lang [Q]Quit",
-                " │ [V]リプレイ [Enter/R]再戦 [H/Esc]ロビー [K]設定 [L]言語 [Q]終了",
-            ),
-            Phase::Playing => {
-                if app.presenter.is_blocking() {
-                    tr4(
+        ScreenMode::Tabletop => {
+            if app.hotseat_curtain.is_some() {
+                tr4(
+                    app.locale,
+                    " │ [Enter/Space]翻开手牌 [K]设置 [L]语言 [Esc]对局菜单",
+                    " │ [Enter/Space]翻開手牌 [K]設定 [L]語言 [Esc]對局選單",
+                    " │ [Enter/Space]Reveal Hand [K]Ctrl [L]Lang [Esc]Menu",
+                    " │ [Enter/Space]手札を表示 [K]設定 [L]言語 [Esc]メニュー",
+                )
+            } else {
+                match app.game.phase {
+                    Phase::Mulligan => tr4(
                         app.locale,
-                        " │ [Space/Enter]快进演出 [K]速度设置 [Esc]对局菜单 [Q]退出",
-                        " │ [Space/Enter]快轉演出 [K]速度設定 [Esc]對局選單 [Q]退出",
-                        " │ [Space/Enter]Skip Anim [K]Speed/Controls [Esc]Menu [Q]Quit",
-                        " │ [Space/Enter]演出スキップ [K]速度設定 [Esc]メニュー [Q]終了",
-                    )
-                } else {
-                    match app.play_state {
-                        PlayInputState::SelectCard => tr4(
-                            app.locale,
-                            " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [K]设置 [Esc]对局菜单",
-                            " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [K]設定 [Esc]對局選單",
-                            " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Inspect [P]Pass [K]Ctrl [Esc]Menu",
-                            " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [K]設定 [Esc]メニュー",
-                        ),
-                        PlayInputState::PlaceCard => tr4(
-                            app.locale,
-                            " │ [方向键]棋盘选格 [Enter]落牌 [Esc/右键]退回选牌 [K]设置 [L]语言",
-                            " │ [方向鍵]棋盤選格 [Enter]落牌 [Esc/右鍵]退回選牌 [K]設定 [L]語言",
-                            " │ [Arrows]Aim [Enter]Play [Esc/RClick]Back to Hand [K]Ctrl [L]Lang",
-                            " │ [矢印]マス移動 [Enter]配置 [Esc/右クリック]手札へ戻る [K]設定 [L]言語",
-                        ),
-                        PlayInputState::InspectBoard => tr4(
-                            app.locale,
-                            " │ [检视棋盘 · 按 取消/Tab 返回选牌] [方向键]查看卡牌 [K]设置",
-                            " │ [檢視棋盤 · 按 取消/Tab 返回選牌] [方向鍵]檢視卡牌 [K]設定",
-                            " │ [InspectBoard · Cancel/Tab Return] [Arrows]Inspect [K]Ctrl",
-                            " │ [盤面確認 · キャンセル/Tab で戻る] [矢印]詳細確認 [K]設定",
-                        ),
+                        " │ [Space/1-5]勾选 [A]全选 [Enter]确认 [K]设置 [L]语言 [Esc]主菜单",
+                        " │ [Space/1-5]勾選 [A]全選 [Enter]確認 [K]設定 [L]語言 [Esc]主選單",
+                        " │ [Space/1-5]Toggle [A]All [Enter]Confirm [K]Ctrl [L]Lang [Esc]Menu",
+                        " │ [Space/1-5]選択 [A]全選択 [Enter]開始 [K]設定 [L]言語 [Esc]ロビー",
+                    ),
+                    Phase::Finished => tr4(
+                        app.locale,
+                        " │ [V]本局回放 [Enter/R]再来一局 [H/Esc]主菜单 [K]设置 [L]语言 [Q]退出",
+                        " │ [V]本局回放 [Enter/R]再來一局 [H/Esc]主選單 [K]設定 [L]語言 [Q]退出",
+                        " │ [V]Replay [Enter/R]Rematch [H/Esc]Menu [K]Ctrl [L]Lang [Q]Quit",
+                        " │ [V]リプレイ [Enter/R]再戦 [H/Esc]ロビー [K]設定 [L]言語 [Q]終了",
+                    ),
+                    Phase::Playing => {
+                        if app.presenter.is_blocking() {
+                            tr4(
+                                app.locale,
+                                " │ [Space/Enter]快进演出 [K]速度设置 [Esc]对局菜单 [Q]退出",
+                                " │ [Space/Enter]快轉演出 [K]速度設定 [Esc]對局選單 [Q]退出",
+                                " │ [Space/Enter]Skip Anim [K]Speed/Controls [Esc]Menu [Q]Quit",
+                                " │ [Space/Enter]演出スキップ [K]速度設定 [Esc]メニュー [Q]終了",
+                            )
+                        } else {
+                            match app.play_state {
+                                PlayInputState::SelectCard => tr4(
+                                    app.locale,
+                                    " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [K]设置 [Esc]对局菜单",
+                                    " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [K]設定 [Esc]對局選單",
+                                    " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Inspect [P]Pass [K]Ctrl [Esc]Menu",
+                                    " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [K]設定 [Esc]メニュー",
+                                ),
+                                PlayInputState::PlaceCard => tr4(
+                                    app.locale,
+                                    " │ [方向键]棋盘选格 [Enter]落牌 [Esc/右键]退回选牌 [K]设置 [L]语言",
+                                    " │ [方向鍵]棋盤選格 [Enter]落牌 [Esc/右鍵]退回選牌 [K]設定 [L]語言",
+                                    " │ [Arrows]Aim [Enter]Play [Esc/RClick]Back to Hand [K]Ctrl [L]Lang",
+                                    " │ [矢印]マス移動 [Enter]配置 [Esc/右クリック]手札へ戻る [K]設定 [L]言語",
+                                ),
+                                PlayInputState::InspectBoard => tr4(
+                                    app.locale,
+                                    " │ [检视棋盘 · 按 取消/Tab 返回选牌] [方向键]查看卡牌 [K]设置",
+                                    " │ [檢視棋盤 · 按 取消/Tab 返回選牌] [方向鍵]檢視卡牌 [K]設定",
+                                    " │ [InspectBoard · Cancel/Tab Return] [Arrows]Inspect [K]Ctrl",
+                                    " │ [盤面確認 · キャンセル/Tab で戻る] [矢印]詳細確認 [K]設定",
+                                ),
+                            }
+                        }
                     }
                 }
             }
-        },
+        }
         ScreenMode::Gallery => tr4(
             app.locale,
             " │ [S]4×2网格 [L]语言 [M]模式 [B]衬底 [Ctrl+R]重载 [G]返回 [Q]退出",
@@ -238,6 +257,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             " │ [S]4×2一覧 [L]言語 [M]表示 [B]背景 [Ctrl+R]再読込 [G]戻る [Q]終了",
         ),
     };
+    let th = app.theme.palette();
     let total_w = area.width as usize;
     let hk_w = hotkeys.width();
 
@@ -247,16 +267,16 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         let pad = msg_budget.saturating_sub(msg.width());
         let line = Line::from(vec![
             Span::raw(" "),
-            Span::styled(msg, Style::default().fg(Color::Yellow)),
+            Span::styled(msg, Style::default().fg(th.status_fg)),
             Span::raw(" ".repeat(pad)),
-            Span::styled(hotkeys, Style::default().fg(Color::DarkGray)),
+            Span::styled(hotkeys, Style::default().fg(th.text_dim)),
         ]);
         frame.render_widget(Paragraph::new(line), area);
     } else {
         let text = format!(" {}{}", app.status_line, hotkeys);
         let line = Line::from(Span::styled(
             truncate_width(&text, total_w),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(th.status_fg),
         ));
         frame.render_widget(Paragraph::new(line), area);
     }
@@ -595,20 +615,14 @@ mod tests {
             if spr.origin != SpriteOrigin::EmbeddedPx {
                 fallback_count += 1;
             }
-            let non_empty_24 = spr
-                .pixels_24
-                .iter()
-                .flatten()
-                .filter(|p| p.is_some())
-                .count();
-            let non_empty_12 = spr
-                .pixels_12
-                .iter()
-                .flatten()
-                .filter(|p| p.is_some())
-                .count();
-            assert!(non_empty_24 > 20, "card #{} 24x24 sprite empty", def.id);
-            assert!(non_empty_12 > 10, "card #{} 12x12 sprite empty", def.id);
+            let non_empty_detail = spr.detail.non_empty_count();
+            let non_empty_mini = spr.mini.non_empty_count();
+            assert!(
+                non_empty_detail > 20,
+                "card #{} detail sprite empty",
+                def.id
+            );
+            assert!(non_empty_mini > 10, "card #{} mini sprite empty", def.id);
         }
         assert_eq!(
             fallback_count, 0,
@@ -2574,5 +2588,518 @@ mod tests {
         assert_eq!(app.locale, Locale::ZhCn);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cli_theme_flag_and_six_themes_render_cleanly_with_uniform_board() {
+        use crate::parse_cli_args;
+        use crate::screens::controls_modal::CONTROLS_MODAL_THEME_ROW;
+        use crate::theme::ThemeId;
+
+        // 1. Verify --theme CLI parsing for all 6 themes (both space & '=' forms) + invalid rejection
+        assert_eq!(
+            parse_cli_args(["--theme", "wireframe"]).unwrap().theme,
+            Some(ThemeId::Wireframe)
+        );
+        assert_eq!(
+            parse_cli_args(["--theme", "ff7"]).unwrap().theme,
+            Some(ThemeId::FF7Classic)
+        );
+        assert_eq!(
+            parse_cli_args(["--theme=mako"]).unwrap().theme,
+            Some(ThemeId::Mako)
+        );
+        assert_eq!(
+            parse_cli_args(["--theme", "gold-saucer"]).unwrap().theme,
+            Some(ThemeId::GoldSaucer)
+        );
+        assert_eq!(
+            parse_cli_args(["--theme=amber"]).unwrap().theme,
+            Some(ThemeId::AmberCrt)
+        );
+        assert_eq!(
+            parse_cli_args(["--theme", "mono"]).unwrap().theme,
+            Some(ThemeId::Mono)
+        );
+        assert!(parse_cli_args(["--theme", "not-a-theme"]).is_err());
+
+        // 2. Verify [K] Controls modal theme cycling & disk persistence + CLI override
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "qbt_w12_theme_persist_{}_{nanos}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+
+        let mut app = App::new_with_dirs_and_opts(None, Some(dir.clone()), None, None);
+        assert_eq!(app.theme, ThemeId::Wireframe);
+        app.open_controls_modal();
+        app.controls_cursor = CONTROLS_MODAL_THEME_ROW;
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.theme, ThemeId::FF7Classic);
+        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        assert_eq!(app.theme, ThemeId::Mako);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+        let reloaded = App::new_with_dirs_and_opts(None, Some(dir.clone()), None, None);
+        assert_eq!(reloaded.theme, ThemeId::Mako);
+
+        let overridden =
+            App::new_with_dirs_and_opts(None, Some(dir.clone()), None, Some(ThemeId::GoldSaucer));
+        assert_eq!(overridden.theme, ThemeId::GoldSaucer);
+
+        // 3. Render Menu, [K] Controls modal, and Tabletop Demo across all 6 themes & 4 sizes
+        let sizes = [(80, 24), (100, 30), (120, 40), (160, 50)];
+        for theme in ThemeId::ALL {
+            let mut themed = App::new();
+            themed.theme = theme;
+            for (w, h) in sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut themed)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("Menu {theme:?} ({w},{h})"));
+            }
+
+            themed.open_controls_modal();
+            {
+                let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+                term.draw(|f| render(f, &mut themed)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("Controls {theme:?}"));
+                assert!(
+                    snap.contains(theme.label(themed.locale)),
+                    "Controls modal should display active theme label for {theme:?}"
+                );
+            }
+            themed.controls_open = false;
+
+            themed.start_demo_showcase();
+            for (w, h) in sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut themed)).unwrap();
+                assert_uniform_board(&themed, w, h);
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("Tabletop {theme:?} ({w},{h})"));
+            }
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hotseat_2p_dual_mulligan_privacy_curtain_p2_mirror_play_and_finish() {
+        use crate::app::{FirstPlayerChoice, HotseatCurtainReason, MatchKind, MenuItem};
+        use crate::input::AnimSpeed;
+        use crate::storage::ActiveDeckRef;
+        use qbt_core::{COLS, Player, legal_moves_with_catalog};
+
+        let mut app = App::new();
+        assert!(app.career_mode);
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.menu_first_player = FirstPlayerChoice::P1;
+
+        // Pick an unowned preset for P1 and a custom slot (seeded with legal starter) for P2
+        // to prove Hotseat 2P is ALWAYS exempt from Career Mode locks and supports both Presets & Custom slots!
+        let dynamic_idx = app
+            .catalog
+            .presets()
+            .iter()
+            .position(|p| p.id == "dynamic")
+            .unwrap_or(4);
+        app.set_active_deck(ActiveDeckRef::Preset(dynamic_idx));
+        app.set_p2_deck(ActiveDeckRef::Custom(0));
+
+        // Navigate to FreeBattle and toggle Hotseat 2P via [V]
+        app.menu_cursor = MenuItem::ALL
+            .iter()
+            .position(|&m| m == MenuItem::FreeBattle)
+            .unwrap();
+        app.on_key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE));
+        assert!(app.menu_hotseat_2p);
+
+        // Render FreeBattle Hotseat menu across sizes
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Hotseat Menu ({w},{h})"));
+            assert!(app.hit_map.menu_btn_vs_mode.is_some());
+        }
+
+        // Launch Hotseat 2P directly from Menu via [Enter]
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+        assert_eq!(app.match_kind, MatchKind::Hotseat2P);
+        assert_eq!(app.game.phase, Phase::Mulligan);
+        assert_eq!(app.hotseat_mulligan_player, Player::P1);
+        assert!(app.hotseat_curtain.is_none());
+
+        // 1. P1 toggles slot 0 and commits Mulligan -> Privacy Curtain rises for P2 Mulligan!
+        app.on_key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
+        assert!(app.mulligan_marks[0]);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.game.phase, Phase::Mulligan);
+        assert_eq!(app.hotseat_mulligan_player, Player::P2);
+        assert_eq!(
+            app.hotseat_curtain.map(|c| (c.next_player, c.reason)),
+            Some((Player::P2, HotseatCurtainReason::OpeningMulligan))
+        );
+        assert!(app.inspected_card_id().is_none());
+
+        // Verify Privacy Curtain hides ALL P2 hand card names from the rendered buffer!
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Hotseat P2 Mulligan Curtain");
+            assert_uniform_board(&app, 120, 40);
+            assert!(app.hit_map.hand_slots.is_empty());
+            assert!(app.hit_map.hotseat_btn_reveal.is_some());
+            for &cid in &app.game.hands[1] {
+                let cname = app.card_name(cid);
+                assert!(
+                    !snap.contains(&cname),
+                    "Privacy curtain MUST NOT leak P2 card name '{cname}' before reveal!"
+                );
+            }
+        }
+
+        // 2. P2 reveals curtain & commits Mulligan -> TurnHandoff curtain rises for P1 (first player)!
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.hotseat_curtain.is_none());
+        assert_eq!(app.active_human_player(), Player::P2);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.game.phase, Phase::Playing);
+        assert_eq!(app.game.turn, Player::P1);
+        assert_eq!(
+            app.hotseat_curtain.map(|c| (c.next_player, c.reason)),
+            Some((Player::P1, HotseatCurtainReason::TurnHandoff))
+        );
+
+        // Verify TurnHandoff Curtain hides ALL P1 hand card names from P2!
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Hotseat P1 Turn Curtain");
+            for &cid in &app.game.hands[0] {
+                let cname = app.card_name(cid);
+                assert!(
+                    !snap.contains(&cname),
+                    "Privacy curtain MUST NOT leak P1 card name '{cname}' before reveal!"
+                );
+            }
+        }
+
+        // 3. P1 reveals curtain and plays a legal card onto P1's side -> TurnHandoff Curtain rises for P2!
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.hotseat_curtain.is_none());
+        assert_eq!(app.active_human_player(), Player::P1);
+
+        let p1_legal = legal_moves_with_catalog(&app.game, Player::P1, app.catalog)[0];
+        app.select_hand_slot(p1_legal.hand_index);
+        assert_eq!(app.play_state, PlayInputState::PlaceCard);
+        app.board_row = p1_legal.row;
+        app.board_col = p1_legal.col;
+        assert!(app.current_move_preview().is_some());
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.game.turn, Player::P2);
+        assert_eq!(
+            app.hotseat_curtain.map(|c| (c.next_player, c.reason)),
+            Some((Player::P2, HotseatCurtainReason::TurnHandoff))
+        );
+
+        // Verify TurnHandoff Curtain hides ALL P2 hand card names!
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Hotseat P2 Turn Curtain");
+            for &cid in &app.game.hands[1] {
+                let cname = app.card_name(cid);
+                assert!(
+                    !snap.contains(&cname),
+                    "Privacy curtain MUST NOT leak P2 card name '{cname}'!"
+                );
+            }
+        }
+
+        // 4. P2 reveals curtain, locks a legal card (snaps to P2 col 4), verifies mirrored preview, and plays!
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.hotseat_curtain.is_none());
+        assert_eq!(app.active_human_player(), Player::P2);
+
+        let p2_legal = legal_moves_with_catalog(&app.game, Player::P2, app.catalog)[0];
+        assert_eq!(p2_legal.col, COLS - 1);
+        app.select_hand_slot(p2_legal.hand_index);
+        assert_eq!(app.play_state, PlayInputState::PlaceCard);
+        assert_eq!(app.board_col, COLS - 1);
+        app.board_row = p2_legal.row;
+        app.board_col = p2_legal.col;
+        assert!(app.current_move_preview().is_some());
+
+        // Render P2's PlaceCard view across sizes & assert uniform board + zero banned symbols
+        for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, w, h);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Hotseat P2 PlaceCard ({w},{h})"));
+        }
+
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.game.board[p2_legal.row][p2_legal.col].card.is_some());
+        assert_eq!(app.game.turn, Player::P1);
+        assert_eq!(app.hotseat_curtain.map(|c| c.next_player), Some(Player::P1));
+
+        // 5. Both players pass -> Finished Scoreboard & Replay archived!
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)); // reveal P1
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)); // P1 pass
+        assert_eq!(app.hotseat_curtain.map(|c| c.next_player), Some(Player::P2));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)); // reveal P2
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)); // P2 pass -> Finished!
+        assert_eq!(app.game.phase, Phase::Finished);
+        assert!(app.show_finished_overlay);
+        assert!(app.match_archived);
+        assert_eq!(app.storage.data.recent_replays.len(), 1);
+
+        // Render Finished overlay across locales & verify clean P1/P2 wording (no banned symbols)
+        for locale in Locale::ALL {
+            app.locale = locale;
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Hotseat Finished {locale:?}"));
+            assert!(!snap.contains("AI WINS") && !snap.contains("AI 赢得对局"));
+        }
+    }
+
+    #[test]
+    fn px_v2_custom_16_color_palette_32x32_16x16_parsing_scaling_and_full_size_rendering() {
+        use crate::app::GalleryLayout;
+        use crate::renderer::halfblock::{BackdropMode, GraphicsMode, SpriteSize, render_sprite};
+        use crate::renderer::sprite_loader::{Palette, Rgb, SpriteOrigin, parse_px_str};
+        use ratatui::buffer::Buffer;
+        use ratatui::style::Color;
+
+        // Build a complete inline `.px v2` asset with 16 custom Hex colors, 32x32 detail, and 16x16 mini
+        let palette_keys: [(char, &str, Rgb); 16] = [
+            ('K', "#141824", Rgb(0x14, 0x18, 0x24)),
+            ('Y', "#F8E24C", Rgb(0xF8, 0xE2, 0x4C)),
+            ('G', "#D4AF37", Rgb(0xD4, 0xAF, 0x37)),
+            ('S', "#F2C9A0", Rgb(0xF2, 0xC9, 0xA0)),
+            ('B', "#1E3A5F", Rgb(0x1E, 0x3A, 0x5F)),
+            ('C', "#48CAE4", Rgb(0x48, 0xCA, 0xE4)),
+            ('M', "#90E0EF", Rgb(0x90, 0xE0, 0xEF)),
+            ('A', "#7A828E", Rgb(0x7A, 0x82, 0x8E)),
+            ('L', "#C8D0DC", Rgb(0xC8, 0xD0, 0xDC)),
+            ('D', "#3A3F4B", Rgb(0x3A, 0x3F, 0x4B)),
+            ('W', "#FAFBFD", Rgb(0xFA, 0xFB, 0xFD)),
+            ('R', "#E63946", Rgb(0xE6, 0x39, 0x46)),
+            ('P', "#5A189A", Rgb(0x5A, 0x18, 0x9A)),
+            ('N', "#6C4A32", Rgb(0x6C, 0x4A, 0x32)),
+            ('T', "#2A9D8F", Rgb(0x2A, 0x9D, 0x8F)),
+            ('O', "#F4A261", Rgb(0xF4, 0xA2, 0x61)),
+        ];
+
+        let mut px_v2 = String::from(
+            "# SPDX-License-Identifier: GPL-3.0-only\n\
+             id: 86\n\
+             slug: cloud_v2_test\n\
+             style: FFRK Chibi v2\n\
+             ---palette---\n",
+        );
+        for (ch, hex, _) in palette_keys {
+            px_v2.push_str(&format!("{ch}={hex}\n"));
+        }
+        px_v2.push_str("---32x32---\n");
+        for r in 0..32usize {
+            for c in 0..32usize {
+                if r == 0 || r == 31 || c == 0 || c == 31 {
+                    px_v2.push('.');
+                } else if r == 1 && c == 1 {
+                    px_v2.push('K');
+                } else if r == 2 && c == 2 {
+                    px_v2.push('Y');
+                } else if r == 3 && c == 3 {
+                    px_v2.push('C');
+                } else {
+                    let key = palette_keys[(r + c) % palette_keys.len()].0;
+                    px_v2.push(key);
+                }
+            }
+            px_v2.push('\n');
+        }
+        px_v2.push_str("---16x16---\n");
+        for r in 0..16usize {
+            for c in 0..16usize {
+                if r == 0 || r == 15 || c == 0 || c == 15 {
+                    px_v2.push('.');
+                } else if r == 1 && c == 1 {
+                    px_v2.push('Y');
+                } else if r == 2 && c == 2 {
+                    px_v2.push('R');
+                } else {
+                    let key = palette_keys[(r * 2 + c) % palette_keys.len()].0;
+                    px_v2.push(key);
+                }
+            }
+            px_v2.push('\n');
+        }
+
+        // 1. Parse `.px v2` and assert exact dimensions, custom palette flag, and exact RGB pixels
+        let global_palette = Palette::embedded_default();
+        let spr = parse_px_str(&px_v2, &global_palette, SpriteOrigin::DiskPx)
+            .expect("valid .px v2 must parse cleanly");
+        assert_eq!(spr.id, 86);
+        assert_eq!(spr.detail_dims(), (32, 32));
+        assert_eq!(spr.mini_dims(), (16, 16));
+        assert!(spr.has_custom_palette);
+        assert_eq!(spr.detail.get(0, 0), None);
+        assert_eq!(spr.detail.get(1, 1), Some(Rgb(0x14, 0x18, 0x24)));
+        assert_eq!(spr.detail.get(2, 2), Some(Rgb(0xF8, 0xE2, 0x4C)));
+        assert_eq!(spr.detail.get(3, 3), Some(Rgb(0x48, 0xCA, 0xE4)));
+        assert_eq!(spr.mini.get(0, 0), None);
+        assert_eq!(spr.mini.get(1, 1), Some(Rgb(0xF8, 0xE2, 0x4C)));
+        assert_eq!(spr.mini.get(2, 2), Some(Rgb(0xE6, 0x39, 0x46)));
+
+        // Exceeding 16 custom colors in ---palette--- must be rejected cleanly
+        let too_many_colors = px_v2.replacen("---32x32---", "Z=#112233\n---32x32---", 1);
+        assert!(parse_px_str(&too_many_colors, &global_palette, SpriteOrigin::DiskPx).is_err());
+
+        // 2. Direct render_sprite checks:
+        //    (a) 1:1 native 32x16 blit preserves exact custom RGB colors
+        let mut buf_32 = Buffer::empty(Rect::new(0, 0, 32, 16));
+        render_sprite(
+            &mut buf_32,
+            Rect::new(0, 0, 32, 16),
+            &spr,
+            SpriteSize::Detail24,
+            GraphicsMode::Halfblock,
+            BackdropMode::SubtleFrame,
+            "Cloud",
+        );
+        // Pixel (1, 1) is the bottom half of cell (1, 0) while (1, 0) is transparent -> "▄" with fg = K
+        assert_eq!(buf_32[(1, 0)].symbol(), "▄");
+        assert_eq!(buf_32[(1, 0)].fg, Color::Rgb(0x14, 0x18, 0x24));
+        // Pixel (2, 2) is top half of cell (2, 1) -> fg = Y
+        assert_eq!(buf_32[(2, 1)].symbol(), "▀");
+        assert_eq!(buf_32[(2, 1)].fg, Color::Rgb(0xF8, 0xE2, 0x4C));
+
+        //    (b) Aspect-preserving nearest-neighbor scaling at 24x12 (detail) & 10x5 (mini) renders Halfblocks
+        for (w, h, sz) in [
+            (24u16, 12u16, SpriteSize::Detail24),
+            (12, 6, SpriteSize::Mini12),
+            (10, 5, SpriteSize::Mini12),
+        ] {
+            let mut buf = Buffer::empty(Rect::new(0, 0, w, h));
+            render_sprite(
+                &mut buf,
+                Rect::new(0, 0, w, h),
+                &spr,
+                sz,
+                GraphicsMode::Halfblock,
+                BackdropMode::SubtleFrame,
+                "Cloud",
+            );
+            let halfblocks = (0..h)
+                .flat_map(|y| (0..w).map(move |x| (x, y)))
+                .filter(|&(x, y)| matches!(buf[(x, y)].symbol(), "▀" | "▄"))
+                .count();
+            assert!(
+                halfblocks >= (w as usize * h as usize) / 2,
+                "scaled ({w}x{h}) should render crisp halfblock pixels, got {halfblocks}"
+            );
+        }
+
+        //    (c) Tiny area (8x4 < 10x5) falls back smoothly to text
+        let mut buf_tiny = Buffer::empty(Rect::new(0, 0, 8, 4));
+        render_sprite(
+            &mut buf_tiny,
+            Rect::new(0, 0, 8, 4),
+            &spr,
+            SpriteSize::Mini12,
+            GraphicsMode::Halfblock,
+            BackdropMode::SubtleFrame,
+            "Cloud",
+        );
+        let mut tiny_txt = String::new();
+        for y in 0..4 {
+            for x in 0..8 {
+                tiny_txt.push_str(buf_tiny[(x, y)].symbol());
+            }
+        }
+        assert!(tiny_txt.contains("Cloud") || tiny_txt.contains("#086"));
+
+        // 3. Hot-load `.px v2` via temp `--assets-dir` over #086 Cloud alongside all 165 embedded `.px v1`,
+        //    and render Tabletop, Gallery (SingleDetail & 4x2 Grid), and Codex at all 4 target sizes!
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp_assets =
+            std::env::temp_dir().join(format!("qbt_art_v2_test_{}_{nanos}", std::process::id()));
+        let cards_dir = temp_assets.join("sprites").join("cards");
+        fs::create_dir_all(&cards_dir).unwrap();
+        fs::write(cards_dir.join("086_cloud.px"), &px_v2).unwrap();
+
+        let mut app = App::new_with_dirs_and_opts(Some(temp_assets.clone()), None, None, None);
+        assert_eq!(app.sprites.last_summary().total_px_count, 166);
+        let loaded_cloud = app.sprites.get_px(86).expect("Cloud #86 loaded");
+        assert_eq!(loaded_cloud.origin, SpriteOrigin::DiskPx);
+        assert_eq!(loaded_cloud.detail_dims(), (32, 32));
+        assert_eq!(loaded_cloud.mini_dims(), (16, 16));
+        assert!(loaded_cloud.has_custom_palette);
+        // Existing legacy `.px v1` cards remain 100% compatible alongside `.px v2`
+        let loaded_v1 = app.sprites.get_px(1).expect("Security Officer #1 loaded");
+        assert_eq!(loaded_v1.detail_dims(), (24, 24));
+        assert_eq!(loaded_v1.mini_dims(), (12, 12));
+
+        let sizes = [(160, 50), (120, 40), (100, 30), (80, 24)];
+
+        // Tabletop (Demo Showcase features #086 Cloud on board!)
+        app.start_demo_showcase();
+        for (w, h) in sizes {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, w, h);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Tabletop px_v2 ({w},{h})"));
+        }
+
+        // Gallery SingleDetail (focused on #086 Cloud) & 4x2 GridAll
+        app.open_gallery();
+        if let Some(idx) = app.gallery_card_ids().iter().position(|&id| id == 86) {
+            app.gallery_index = idx;
+        }
+        for layout in [GalleryLayout::SingleDetail, GalleryLayout::GridAll] {
+            app.gallery_layout = layout;
+            for (w, h) in sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("Gallery {layout:?} px_v2 ({w},{h})"));
+                if layout == GalleryLayout::SingleDetail && w == 160 && h == 50 {
+                    assert!(
+                        snap.contains("32×32") || snap.contains("32x32"),
+                        "160x50 Gallery should show 32x32 HD portrait header for .px v2"
+                    );
+                }
+            }
+        }
+
+        // Codex detail view
+        app.open_codex();
+        for (w, h) in sizes {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Codex px_v2 ({w},{h})"));
+        }
+
+        let _ = fs::remove_dir_all(&temp_assets);
     }
 }

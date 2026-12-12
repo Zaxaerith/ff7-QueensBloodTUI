@@ -197,7 +197,7 @@ pub(crate) fn bot_reply_hypotheses(
     replies
 }
 
-fn simulate_step(
+pub(crate) fn simulate_step(
     game: &Game,
     action: BotAction,
     catalog: &CardCatalog,

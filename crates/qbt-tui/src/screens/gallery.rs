@@ -204,10 +204,15 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
         return;
     }
 
-    let preview_h: u16 = if r_inner.height >= 20 {
+    let (dw, dh) = sprite.detail_dims();
+    let (mw, mh) = sprite.mini_dims();
+    let want_hd_preview = dw >= 32 || dh >= 32;
+    let preview_h: u16 = if want_hd_preview && r_inner.height >= 24 {
+        18 // 16 inner rows for 1:1 32x32 portrait + 2 border rows
+    } else if r_inner.height >= 20 {
         14
     } else if r_inner.height >= 14 {
-        8
+        10.min(r_inner.height.saturating_sub(4))
     } else {
         r_inner.height / 2
     };
@@ -217,12 +222,77 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
         .constraints([Constraint::Length(preview_h), Constraint::Min(4)])
         .split(r_inner);
 
-    if r_inner.width >= 58 && preview_h >= 14 {
+    let detail_title = match app.locale {
+        Locale::ZhCn => format!(" {dw}×{dh} 详情立绘 "),
+        Locale::ZhTw => format!(" {dw}×{dh} 詳情立繪 "),
+        Locale::En => format!(" {dw}x{dh} Detail "),
+        Locale::Ja => format!(" {dw}×{dh} 詳細絵 "),
+    };
+    let mini_title = match app.locale {
+        Locale::ZhCn => format!(" {mw}×{mh} 棋盘 "),
+        Locale::ZhTw => format!(" {mw}×{mh} 棋盤 "),
+        Locale::En => format!(" {mw}x{mh} Mini "),
+        Locale::Ja => format!(" {mw}×{mh} 盤面 "),
+    };
+
+    if r_inner.width >= 72 && preview_h >= 18 {
+        // Large terminal HD showcase: full 1:1 32x32 (32x16 cells) + 1:1 16x16 (16x8 cells) + 5x5 pattern
         let top = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([
-                Constraint::Length(28),
-                Constraint::Length(16),
+                Constraint::Length(36),
+                Constraint::Length(20),
+                Constraint::Min(14),
+            ])
+            .split(v[0]);
+
+        let b_detail = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(detail_title);
+        let i_detail = b_detail.inner(top[0]);
+        frame.render_widget(b_detail, top[0]);
+        render_sprite(
+            frame.buffer_mut(),
+            i_detail,
+            &sprite,
+            SpriteSize::Detail24,
+            app.graphics,
+            app.backdrop,
+            &def.short_name,
+        );
+
+        let b_mini = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(mini_title);
+        let i_mini = b_mini.inner(top[1]);
+        frame.render_widget(b_mini, top[1]);
+        render_sprite(
+            frame.buffer_mut(),
+            i_mini,
+            &sprite,
+            SpriteSize::Mini12,
+            app.graphics,
+            app.backdrop,
+            &def.short_name,
+        );
+
+        let bpat = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray))
+            .title(tr(app.locale, " 格型 ", " Pattern "));
+        let ipat = bpat.inner(top[2]);
+        frame.render_widget(bpat, top[2]);
+        render_pattern_5x5(frame, ipat, def, Player::P1);
+    } else if r_inner.width >= 58 && preview_h >= 14 {
+        let detail_w: u16 = if r_inner.width >= 68 { 34 } else { 28 };
+        let mini_w: u16 = if r_inner.width >= 68 { 18 } else { 16 };
+        let top = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([
+                Constraint::Length(detail_w),
+                Constraint::Length(mini_w),
                 Constraint::Min(14),
             ])
             .split(v[0]);
@@ -230,7 +300,7 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
         let b24 = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::DarkGray))
-            .title(tr(app.locale, " 24×24 详情立绘 ", " 24x24 Detail "));
+            .title(detail_title);
         let i24 = b24.inner(top[0]);
         frame.render_widget(b24, top[0]);
         render_sprite(
@@ -246,7 +316,7 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
         let b12 = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::DarkGray))
-            .title(tr(app.locale, " 12×12 棋盘 ", " 12x12 Mini "));
+            .title(mini_title);
         let i12 = b12.inner(top[1]);
         frame.render_widget(b12, top[1]);
         render_sprite(
@@ -267,14 +337,26 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
         frame.render_widget(bpat, top[2]);
         render_pattern_5x5(frame, ipat, def, Player::P1);
     } else {
-        let primary_sz = if r_inner.width >= 42 && preview_h >= 14 {
+        let primary_sz = if r_inner.width >= 42 && preview_h >= 12 {
             SpriteSize::Detail24
         } else {
             SpriteSize::Mini12
         };
         let primary_w: u16 = match primary_sz {
-            SpriteSize::Detail24 => 28,
-            SpriteSize::Mini12 => 16,
+            SpriteSize::Detail24 => {
+                if want_hd_preview && r_inner.width >= 50 {
+                    34
+                } else {
+                    28
+                }
+            }
+            SpriteSize::Mini12 => {
+                if mw >= 16 && r_inner.width >= 32 {
+                    18
+                } else {
+                    16
+                }
+            }
         };
         let top = Layout::default()
             .direction(Direction::Horizontal)
@@ -282,8 +364,8 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
             .split(v[0]);
 
         let title = match primary_sz {
-            SpriteSize::Detail24 => " 24×24 ",
-            SpriteSize::Mini12 => " 12×12 ",
+            SpriteSize::Detail24 => format!(" {dw}×{dh} "),
+            SpriteSize::Mini12 => format!(" {mw}×{mh} "),
         };
         let b_art = Block::default()
             .borders(Borders::ALL)
@@ -310,9 +392,14 @@ fn render_gallery_single(frame: &mut Frame, app: &mut App, area: Rect, card_ids:
         render_pattern_5x5(frame, ipat, def, Player::P1);
     }
 
+    let fmt_tag = if sprite.has_custom_palette {
+        format!("v2 {dw}×{dh}/{mw}×{mh}·16c")
+    } else {
+        format!("{dw}×{dh}/{mw}×{mh}")
+    };
     let mut info_lines = vec![
         Line::from(format!(
-            "{}: {}   {}: {}   {}: {}   {}: {} ({})",
+            "{}: {}   {}: {}   {}: {}   {}: {} ({} · {fmt_tag})",
             tr(app.locale, "等级", "Rank"),
             cost_label(def, app.locale),
             tr(app.locale, "基础战力", "Power"),
@@ -415,7 +502,7 @@ fn render_gallery_grid(frame: &mut Frame, app: &mut App, area: Rect, card_ids: &
                 continue;
             }
 
-            let sz = if inner.width >= 24 && inner.height >= 13 {
+            let sz = if inner.width >= 20 && inner.height >= 11 {
                 SpriteSize::Detail24
             } else {
                 SpriteSize::Mini12

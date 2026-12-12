@@ -20,6 +20,44 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
+/// Flexible 2D pixel grid supporting both `.px v2` (`32×32` / `16×16`) and legacy `.px v1` (`24×24` / `12×12`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PixelGrid {
+    pub width: usize,
+    pub height: usize,
+    /// Row-major `height * width` pixels (`None` = transparent).
+    pub pixels: Vec<Option<Rgb>>,
+}
+
+impl PixelGrid {
+    pub fn new(width: usize, height: usize, pixels: Vec<Option<Rgb>>) -> Self {
+        debug_assert_eq!(pixels.len(), width * height);
+        Self {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    #[inline]
+    pub fn get(&self, x: usize, y: usize) -> Option<Rgb> {
+        if x < self.width && y < self.height {
+            self.pixels[y * self.width + x]
+        } else {
+            None
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.width == 0 || self.height == 0 || self.pixels.is_empty()
+    }
+
+    #[cfg(test)]
+    pub fn non_empty_count(&self) -> usize {
+        self.pixels.iter().filter(|p| p.is_some()).count()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpriteOrigin {
     EmbeddedPx,
@@ -43,8 +81,22 @@ pub struct LoadedSprite {
     pub slug: String,
     pub style_tag: String,
     pub origin: SpriteOrigin,
-    pub pixels_24: [[Option<Rgb>; 24]; 24],
-    pub pixels_12: [[Option<Rgb>; 12]; 12],
+    /// Detail portrait grid (`32×32` for `.px v2`, or `24×24` for `.px v1`).
+    pub detail: PixelGrid,
+    /// Mini / tabletop grid (`16×16` for `.px v2`, or `12×12` for `.px v1`).
+    pub mini: PixelGrid,
+    /// True when the `.px` file defined a per-card `---palette---` section (`.px v2`).
+    pub has_custom_palette: bool,
+}
+
+impl LoadedSprite {
+    pub fn detail_dims(&self) -> (usize, usize) {
+        (self.detail.width, self.detail.height)
+    }
+
+    pub fn mini_dims(&self) -> (usize, usize) {
+        (self.mini.width, self.mini.height)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -109,6 +161,14 @@ impl Palette {
             .copied()
             .ok_or_else(|| format!("unknown palette key '{ch}'"))
     }
+
+    pub fn insert_override(&mut self, ch: char, rgb: Option<Rgb>) {
+        if ch == '.' {
+            self.colors.insert('.', None);
+        } else {
+            self.colors.insert(ch, rgb);
+        }
+    }
 }
 
 /// Summary returned after initial load or `Ctrl+R` hot-reload.
@@ -138,7 +198,22 @@ mod embedded_px {
     include!(concat!(env!("OUT_DIR"), "/embedded_sprites.rs"));
 }
 
-/// Parse a Contract 2 `.px` file string using `palette`.
+/// Maximum number of per-card custom colors allowed in `.px v2` `---palette---` (excluding `.`).
+pub const MAX_CUSTOM_PALETTE_COLORS: usize = 16;
+
+fn parse_hex_rgb(raw: &str) -> Result<Rgb, String> {
+    let hex = raw.trim().strip_prefix('#').unwrap_or(raw.trim());
+    if hex.len() != 6 || !hex.is_ascii() {
+        return Err(format!("invalid hex color '{raw}' (expected #RRGGBB)"));
+    }
+    let r = u8::from_str_radix(&hex[0..2], 16).map_err(|_| format!("invalid hex color '{raw}'"))?;
+    let g = u8::from_str_radix(&hex[2..4], 16).map_err(|_| format!("invalid hex color '{raw}'"))?;
+    let b = u8::from_str_radix(&hex[4..6], 16).map_err(|_| format!("invalid hex color '{raw}'"))?;
+    Ok(Rgb(r, g, b))
+}
+
+/// Parse a Contract 2 `.px` file string (supports both `.px v2` with optional `---palette---`,
+/// `---32x32---`, `---16x16---`, and legacy `.px v1` with `---24x24---`, `---12x12---`).
 pub fn parse_px_str(
     src: &str,
     palette: &Palette,
@@ -147,8 +222,9 @@ pub fn parse_px_str(
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Section {
         Header,
-        Art24,
-        Art12,
+        Palette,
+        Detail,
+        Mini,
     }
 
     let cleaned = src.strip_prefix('\u{feff}').unwrap_or(src);
@@ -156,21 +232,53 @@ pub fn parse_px_str(
     let mut id: Option<CardId> = None;
     let mut slug = String::new();
     let mut style_tag = String::from("FFRK/FF6");
-    let mut rows_24: Vec<String> = Vec::with_capacity(24);
-    let mut rows_12: Vec<String> = Vec::with_capacity(12);
+    let mut detail_dim: Option<usize> = None;
+    let mut mini_dim: Option<usize> = None;
+    let mut detail_rows: Vec<String> = Vec::with_capacity(32);
+    let mut mini_rows: Vec<String> = Vec::with_capacity(16);
+    let mut custom_palette_entries: Vec<(char, Rgb)> = Vec::new();
+    let mut has_custom_palette = false;
 
     for raw_line in cleaned.lines() {
         let line = raw_line.trim_end_matches('\r');
+        let trimmed = line.trim();
+
+        // Recognize section markers regardless of ordering
+        match trimmed {
+            "---palette---" => {
+                section = Section::Palette;
+                has_custom_palette = true;
+                continue;
+            }
+            "---32x32---" => {
+                section = Section::Detail;
+                detail_dim = Some(32);
+                continue;
+            }
+            "---24x24---" => {
+                section = Section::Detail;
+                detail_dim = Some(24);
+                continue;
+            }
+            "---16x16---" => {
+                section = Section::Mini;
+                mini_dim = Some(16);
+                continue;
+            }
+            "---12x12---" => {
+                section = Section::Mini;
+                mini_dim = Some(12);
+                continue;
+            }
+            _ => {}
+        }
+
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+
         match section {
             Section::Header => {
-                let trimmed = line.trim();
-                if trimmed.is_empty() || trimmed.starts_with('#') {
-                    continue;
-                }
-                if trimmed == "---24x24---" {
-                    section = Section::Art24;
-                    continue;
-                }
                 if let Some((k, v)) = trimmed.split_once(':') {
                     let key = k.trim();
                     let val = v.trim();
@@ -187,23 +295,43 @@ pub fn parse_px_str(
                     }
                 }
             }
-            Section::Art24 => {
-                let trimmed = line.trim();
-                if trimmed == "---12x12---" {
-                    section = Section::Art12;
+            Section::Palette => {
+                let Some((k_raw, v_raw)) = trimmed.split_once('=') else {
+                    return Err(format!(
+                        "invalid palette entry '{trimmed}' (expected KEY=#RRGGBB)"
+                    ));
+                };
+                let key_str = k_raw.trim();
+                let mut chars = key_str.chars();
+                let Some(ch) = chars.next() else {
+                    return Err(format!("empty palette key in '{trimmed}'"));
+                };
+                if chars.next().is_some() {
+                    return Err(format!(
+                        "palette key '{key_str}' must be a single character"
+                    ));
+                }
+                if ch == '.' {
+                    // '.' is always transparent by Contract 2
                     continue;
                 }
-                if trimmed.is_empty() || trimmed.starts_with('#') {
-                    continue;
+                let rgb = parse_hex_rgb(v_raw)?;
+                if let Some(existing) = custom_palette_entries.iter_mut().find(|(k, _)| *k == ch) {
+                    existing.1 = rgb;
+                } else {
+                    if custom_palette_entries.len() >= MAX_CUSTOM_PALETTE_COLORS {
+                        return Err(format!(
+                            "custom palette exceeds {MAX_CUSTOM_PALETTE_COLORS} colors (key '{ch}')"
+                        ));
+                    }
+                    custom_palette_entries.push((ch, rgb));
                 }
-                rows_24.push(trimmed.to_string());
             }
-            Section::Art12 => {
-                let trimmed = line.trim();
-                if trimmed.is_empty() || trimmed.starts_with('#') {
-                    continue;
-                }
-                rows_12.push(trimmed.to_string());
+            Section::Detail => {
+                detail_rows.push(trimmed.to_string());
+            }
+            Section::Mini => {
+                mini_rows.push(trimmed.to_string());
             }
         }
     }
@@ -213,54 +341,75 @@ pub fn parse_px_str(
         slug = format!("card_{card_id}");
     }
 
-    let pixels_24 =
-        decode_grid::<24>(&rows_24, palette).map_err(|e| format!("card #{card_id} 24x24: {e}"))?;
-    let pixels_12 =
-        decode_grid::<12>(&rows_12, palette).map_err(|e| format!("card #{card_id} 12x12: {e}"))?;
+    let active_palette = if has_custom_palette {
+        let mut merged = palette.clone();
+        for (ch, rgb) in custom_palette_entries {
+            merged.insert_override(ch, Some(rgb));
+        }
+        Cow::Owned(merged)
+    } else {
+        Cow::Borrowed(palette)
+    };
+
+    let d_dim = detail_dim.ok_or_else(|| {
+        format!("card #{card_id}: missing ---32x32--- or ---24x24--- detail section")
+    })?;
+    let m_dim = mini_dim.ok_or_else(|| {
+        format!("card #{card_id}: missing ---16x16--- or ---12x12--- mini section")
+    })?;
+
+    let detail = decode_grid_dyn(&detail_rows, d_dim, d_dim, &active_palette)
+        .map_err(|e| format!("card #{card_id} {d_dim}x{d_dim}: {e}"))?;
+    let mini = decode_grid_dyn(&mini_rows, m_dim, m_dim, &active_palette)
+        .map_err(|e| format!("card #{card_id} {m_dim}x{m_dim}: {e}"))?;
 
     Ok(LoadedSprite {
         id: card_id,
         slug,
         style_tag,
         origin,
-        pixels_24,
-        pixels_12,
+        detail,
+        mini,
+        has_custom_palette,
     })
 }
 
-fn decode_grid<const N: usize>(
+fn decode_grid_dyn(
     rows: &[String],
+    expected_w: usize,
+    expected_h: usize,
     palette: &Palette,
-) -> Result<[[Option<Rgb>; N]; N], String> {
-    if rows.len() != N {
-        return Err(format!("expected {N} rows, found {}", rows.len()));
+) -> Result<PixelGrid, String> {
+    if rows.len() != expected_h {
+        return Err(format!("expected {expected_h} rows, found {}", rows.len()));
     }
-    let mut grid = [[None; N]; N];
+    let mut pixels = Vec::with_capacity(expected_w * expected_h);
     for (r, row) in rows.iter().enumerate() {
         let chars: Vec<char> = row.chars().collect();
-        if chars.len() != N {
+        if chars.len() != expected_w {
             return Err(format!(
-                "row {r}: expected {N} columns, found {}",
+                "row {r}: expected {expected_w} columns, found {}",
                 chars.len()
             ));
         }
         for (c, ch) in chars.into_iter().enumerate() {
-            grid[r][c] = palette
+            let px = palette
                 .lookup(ch)
                 .map_err(|e| format!("row {r} col {c}: {e}"))?;
+            pixels.push(px);
         }
     }
-    Ok(grid)
+    Ok(PixelGrid::new(expected_w, expected_h, pixels))
 }
 
-fn decode_static_grid<const N: usize>(rows: [&str; N], palette: &Palette) -> [[Option<Rgb>; N]; N] {
-    let mut grid = [[None; N]; N];
+fn decode_static_grid<const N: usize>(rows: [&str; N], palette: &Palette) -> PixelGrid {
+    let mut pixels = vec![None; N * N];
     for (r, row) in rows.iter().enumerate() {
         for (c, ch) in row.chars().take(N).enumerate() {
-            grid[r][c] = palette.lookup(ch).unwrap_or(None);
+            pixels[r * N + c] = palette.lookup(ch).unwrap_or(None);
         }
     }
-    grid
+    PixelGrid::new(N, N, pixels)
 }
 
 fn resolve_sprites_dir(assets_dir_override: Option<&Path>) -> Option<PathBuf> {
@@ -536,8 +685,9 @@ fn build_fallback_emblem(card: &CardDef, palette: &Palette) -> LoadedSprite {
         slug: format!("emblem_{}", card.id),
         style_tag: style_tag.into(),
         origin: SpriteOrigin::ProceduralEmblem,
-        pixels_24: decode_static_grid(art_24, palette),
-        pixels_12: decode_static_grid(art_12, palette),
+        detail: decode_static_grid(art_24, palette),
+        mini: decode_static_grid(art_12, palette),
+        has_custom_palette: false,
     }
 }
 

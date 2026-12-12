@@ -3248,3 +3248,354 @@ fn all_166_cards_and_all_embedded_catalogs_render_non_empty_mojibake_free_4_loca
     assert_eq!(legacy_banter.intro("nene", Locale::ZhTw), Some("你好"));
     assert_eq!(legacy_banter.intro("nene", Locale::Ja), Some("Hi"));
 }
+
+// ===========================================================================
+// 12. Wave 12: Offline Daily Seeded Challenge & Mako Draft Arena Tests
+// ===========================================================================
+
+#[test]
+fn daily_challenge_date_validation_determinism_variety_4_locale_and_opening_games() {
+    let cards = CardCatalog::embedded();
+    let challengers = ChallengerCatalog::embedded();
+
+    // 1. Calendar date validation (including leap-year edge cases).
+    assert_eq!(validate_daily_date(20240229), Ok((2024, 2, 29)));
+    assert_eq!(validate_daily_date(20000229), Ok((2000, 2, 29)));
+    assert_eq!(validate_daily_date(20261208), Ok((2026, 12, 8)));
+    assert_eq!(format_daily_date(20261208), "2026-12-08");
+
+    for bad in [
+        0, 19691231, 20260001, 20261301, 20260229, 21000229, 20260431, 20260631, 20260931,
+        20261131, 20260100, 20260132,
+    ] {
+        assert_eq!(
+            validate_daily_date(bad),
+            Err(DailyError::InvalidDate(bad)),
+            "expected date {bad} to be rejected"
+        );
+        assert!(generate_daily_challenge(bad).is_err());
+    }
+
+    // 2. Bit-for-bit determinism for the same date.
+    let spec_a = generate_daily_challenge(20261208).unwrap();
+    let spec_b = generate_daily_challenge(20261208).unwrap();
+    assert_eq!(spec_a, spec_b);
+    assert_eq!(spec_a.formatted_date(), "2026-12-08");
+
+    let rec_a = create_daily_recorded_game_with_catalog(
+        &spec_a,
+        None,
+        Player::P1,
+        RulesVersion::TurnDrawV1,
+        cards,
+    )
+    .unwrap();
+    let rec_b = create_daily_recorded_game_with_catalog(
+        &spec_b,
+        None,
+        Player::P1,
+        RulesVersion::TurnDrawV1,
+        cards,
+    )
+    .unwrap();
+    assert_eq!(state_check(rec_a.game()), state_check(rec_b.game()));
+
+    // Custom deck override works cleanly while keeping the day's board & opponent.
+    let custom_deck = &cards.presets()[0].cards;
+    let custom_game = create_daily_game(
+        &spec_a,
+        Some(custom_deck.as_slice()),
+        Player::P1,
+        RulesVersion::TurnDrawV1,
+    )
+    .unwrap();
+    assert_eq!(custom_game.phase, Phase::Playing);
+    assert!(!legal_moves(&custom_game, Player::P1).is_empty());
+
+    // 3. Sweep 60 valid dates: verify variety across all 6 modifiers, legal decks, stabilized
+    // openings, Replay v2 roundtrip, and non-empty 4-locale titles/summaries/opponent names.
+    let mut seen_modifiers = std::collections::BTreeSet::new();
+    let mut seen_opponents = std::collections::BTreeSet::new();
+    let mut seen_decks = std::collections::BTreeSet::new();
+    let mut dates = Vec::new();
+    for day in 1..=31 {
+        dates.push(20260100 + day);
+    }
+    for day in 1..=28 {
+        dates.push(20260200 + day);
+    }
+    dates.push(20260301);
+
+    for date in dates {
+        let spec = generate_daily_challenge_with_catalog(date, cards, challengers).unwrap();
+        seen_modifiers.insert(spec.modifier);
+        seen_opponents.insert(spec.opponent_npc_id.clone());
+        seen_decks.insert(spec.shared_deck.clone());
+
+        validate_deck(&spec.shared_deck, cards)
+            .unwrap_or_else(|e| panic!("date {date} shared_deck invalid: {e}"));
+        validate_deck(&spec.opponent_deck, cards)
+            .unwrap_or_else(|e| panic!("date {date} opponent_deck invalid: {e}"));
+        assert!(
+            spec.targets.bronze < spec.targets.silver && spec.targets.silver < spec.targets.gold
+        );
+
+        for locale in Locale::ALL {
+            assert_clean_localized_text("daily.title", spec.title(locale));
+            assert_clean_localized_text("daily.summary", spec.summary(locale));
+            assert_clean_localized_text("daily.opponent", spec.opponent_name(locale));
+        }
+
+        let pos = create_daily_opening_position_with_catalog(
+            &spec,
+            None,
+            Player::P1,
+            RulesVersion::TurnDrawV1,
+            cards,
+        )
+        .unwrap();
+        let game = create_position_with_catalog(&pos, RulesVersion::TurnDrawV1, cards).unwrap();
+        assert_eq!(game.phase, Phase::Playing);
+        assert_eq!(game.no_turn_draw, spec.no_turn_draw);
+        assert_eq!(
+            game.hands[0].len(),
+            OPENING_HAND_SIZE + spec.extra_opening_draws + spec.bonus_player_hand.len()
+        );
+        assert!(!legal_moves(&game, Player::P1).is_empty());
+
+        let rec = create_daily_recorded_game_with_catalog(
+            &spec,
+            None,
+            Player::P1,
+            RulesVersion::TurnDrawV1,
+            cards,
+        )
+        .unwrap();
+        let replayed = replay_match_with_catalog(rec.replay(), cards).unwrap();
+        assert_eq!(state_check(&replayed), state_check(rec.game()));
+    }
+
+    assert_eq!(
+        seen_modifiers.len(),
+        DailyModifierKind::ALL.len(),
+        "expected all 6 daily modifiers to appear across 60 dates"
+    );
+    assert!(seen_opponents.len() >= 15);
+    assert_eq!(seen_decks.len(), 60);
+
+    // 4. Medal grading thresholds (requires victory).
+    let targets = DailyTargets {
+        bronze: 14,
+        silver: 24,
+        gold: 36,
+    };
+    assert_eq!(evaluate_daily_medal(false, 40, targets), None);
+    assert_eq!(evaluate_daily_medal(true, 13, targets), None);
+    assert_eq!(
+        evaluate_daily_medal(true, 14, targets),
+        Some(DailyMedal::Bronze)
+    );
+    assert_eq!(
+        evaluate_daily_medal(true, 24, targets),
+        Some(DailyMedal::Silver)
+    );
+    assert_eq!(
+        evaluate_daily_medal(true, 36, targets),
+        Some(DailyMedal::Gold)
+    );
+}
+
+#[test]
+fn draft_session_15_round_drafting_always_produces_legal_balanced_decks_across_many_seeds() {
+    let cards = CardCatalog::embedded();
+
+    // Determinism check: identical seed produces identical opening choices.
+    let s1 = DraftSession::start(4242).unwrap();
+    let s2 = DraftSession::start(4242).unwrap();
+    assert_eq!(s1.snapshot(), s2.snapshot());
+    assert_eq!(s1.current_choices().len(), DRAFT_CHOICES_PER_PICK);
+
+    // Invalid choice index rejected without mutating state.
+    let mut bad = DraftSession::start(4242).unwrap();
+    assert_eq!(bad.pick(3), Err(DraftError::InvalidChoiceIndex(3)));
+    assert_eq!(bad.drafted_deck().len(), 0);
+
+    // Sweep 24 seeds × 4 pick policies = 96 full 15-round drafts!
+    for seed_idx in 0..24_u32 {
+        let seed = 1000 + seed_idx * 97;
+        for policy in 0..4_usize {
+            let mut session = DraftSession::start(seed).unwrap();
+            for round in 1..=DRAFT_DECK_SIZE {
+                let snap = session.snapshot();
+                assert_eq!(snap.phase, DraftPhase::Drafting);
+                assert_eq!(snap.status, DraftStatus::Drafting);
+                assert_eq!(snap.pick_round, round);
+                assert_eq!(snap.current_choices.len(), DRAFT_CHOICES_PER_PICK);
+                // All 3 choices must be distinct numbered cards.
+                assert_ne!(snap.current_choices[0], snap.current_choices[1]);
+                assert_ne!(snap.current_choices[1], snap.current_choices[2]);
+                assert_ne!(snap.current_choices[0], snap.current_choices[2]);
+                for &cid in &snap.current_choices {
+                    assert!(
+                        (NUMBERED_CARD_MIN..=NUMBERED_CARD_MAX).contains(&cid),
+                        "draft choice #{cid} outside numbered range"
+                    );
+                }
+
+                let choice = match policy {
+                    0 => 0,
+                    1 => 1,
+                    2 => 2,
+                    _ => (round - 1) % DRAFT_CHOICES_PER_PICK,
+                };
+                session.pick(choice).unwrap();
+            }
+
+            let done_draft = session.snapshot();
+            assert_eq!(done_draft.phase, DraftPhase::Battling);
+            assert_eq!(done_draft.status, DraftStatus::InRun);
+            assert_eq!(done_draft.drafted_deck.len(), DRAFT_DECK_SIZE);
+            assert!(done_draft.current_choices.is_empty());
+            assert!(done_draft.current_opponent.is_some());
+            assert!(done_draft.game.is_some());
+
+            // Must pass full Queen's Blood 15-card deck validation (Standard<=2, Legendary<=1).
+            validate_deck(&done_draft.drafted_deck, cards).unwrap_or_else(|e| {
+                panic!("drafted deck for seed={seed} policy={policy} failed validation: {e}")
+            });
+
+            // Balanced curve check: every drafted deck has at least 2 Rank-1 openings.
+            let rank1_count = done_draft
+                .drafted_deck
+                .iter()
+                .filter(|&&id| {
+                    cards
+                        .get(id)
+                        .is_some_and(|c| c.placement == Placement::Normal && c.cost == 1)
+                })
+                .count();
+            assert!(
+                rank1_count >= 2,
+                "seed={seed} policy={policy} drafted too few Rank-1 cards ({rank1_count})"
+            );
+
+            // Picking after drafting phase is rejected.
+            assert_eq!(session.pick(0), Err(DraftError::NotDrafting));
+        }
+    }
+}
+
+#[test]
+fn draft_session_5_win_clear_2_loss_elimination_and_serde_checkpoint_resume() {
+    // Helper to finish the 15-round draft cleanly.
+    fn finish_draft(seed: u32) -> DraftSession {
+        let mut s = DraftSession::start(seed).unwrap();
+        for i in 0..DRAFT_DECK_SIZE {
+            if i == 7 {
+                // Verify mid-draft checkpoint serialization & restoration!
+                let json = serde_json::to_string(&s).unwrap();
+                let restored: DraftSession = serde_json::from_str(&json).unwrap();
+                assert_eq!(restored, s);
+                s = restored;
+            }
+            s.pick(i % DRAFT_CHOICES_PER_PICK).unwrap();
+        }
+        s
+    }
+
+    // 1. Complete 5-Win Cleared path (driving games via mulligan/play/pass + mid-run serde resume).
+    let mut champ = finish_draft(7001);
+    let mut faced = std::collections::BTreeSet::new();
+    for win_idx in 1..=DRAFT_TARGET_WINS {
+        let opp = champ.current_opponent().unwrap().clone();
+        assert_eq!(opp.match_index, win_idx);
+        assert!(
+            faced.insert(opp.npc_id.clone()),
+            "draft run should not repeat opponent '{}'",
+            opp.npc_id
+        );
+        for locale in Locale::ALL {
+            assert_clean_localized_text("draft.opp.name", opp.name(locale));
+        }
+
+        // Verify fresh external match builder produces identical opening state_check.
+        let fresh_rec = champ.create_current_match_recorded_game().unwrap();
+        assert_eq!(
+            state_check(fresh_rec.game()),
+            state_check(champ.game().unwrap())
+        );
+
+        champ.mulligan(&[]).unwrap();
+        assert_eq!(champ.mulligan(&[]), Err(DraftError::MulliganComplete));
+
+        // P1 plays 1 legal card, then verify mid-battle serde checkpoint resume!
+        let m = champ.moves()[0];
+        champ.play(m.hand_index, m.row, m.col).unwrap();
+        if win_idx == 2 {
+            let json = serde_json::to_string(&champ).unwrap();
+            let restored: DraftSession = serde_json::from_str(&json).unwrap();
+            assert_eq!(restored, champ);
+            assert_eq!(
+                state_check(restored.game().unwrap()),
+                state_check(champ.game().unwrap())
+            );
+            champ = restored;
+        }
+
+        // P2 passes, then P1 passes -> P1 wins the match!
+        champ.pass().unwrap();
+        let settled = champ.pass().unwrap();
+        assert!(settled.match_settled);
+        assert_eq!(settled.last_match_won, Some(true));
+        assert_eq!(settled.wins, win_idx);
+        assert_eq!(settled.losses, 0);
+        assert!(settled.best_score > 0);
+        assert_eq!(settled.history.len(), win_idx);
+
+        if win_idx < DRAFT_TARGET_WINS {
+            assert_eq!(settled.status, DraftStatus::InRun);
+            assert!(settled.can_start_next_match);
+            champ.start_next_match().unwrap();
+        } else {
+            assert_eq!(settled.status, DraftStatus::Cleared);
+            assert_eq!(settled.phase, DraftPhase::Finished);
+            assert!(!settled.can_start_next_match);
+            assert_eq!(champ.start_next_match(), Err(DraftError::RunFinished));
+        }
+    }
+
+    // 2. Complete 2-Loss Eliminated path (1 win + 2 losses via external result recording).
+    let mut elim = finish_draft(8002);
+    let s1 = elim
+        .record_external_match_result(18, 12, Some(Player::P1))
+        .unwrap();
+    assert_eq!(s1.wins, 1);
+    assert_eq!(s1.losses, 0);
+    assert_eq!(s1.best_score, 18);
+    assert_eq!(s1.status, DraftStatus::InRun);
+    elim.start_next_match().unwrap();
+
+    let s2 = elim
+        .record_external_match_result(8, 22, Some(Player::P2))
+        .unwrap();
+    assert_eq!(s2.wins, 1);
+    assert_eq!(s2.losses, 1);
+    assert_eq!(s2.status, DraftStatus::InRun);
+    elim.start_next_match().unwrap();
+
+    // Draw also counts as non-win (2nd loss -> Eliminated).
+    let s3 = elim.record_external_match_result(10, 10, None).unwrap();
+    assert_eq!(s3.wins, 1);
+    assert_eq!(s3.losses, 2);
+    assert_eq!(s3.best_score, 18);
+    assert_eq!(s3.status, DraftStatus::Eliminated);
+    assert_eq!(s3.phase, DraftPhase::Finished);
+    assert!(!s3.can_start_next_match);
+    assert_eq!(s3.history.len(), 3);
+    assert_eq!(elim.start_next_match(), Err(DraftError::RunFinished));
+
+    // Final eliminated session serializes & restores cleanly.
+    let final_json = serde_json::to_string(&elim).unwrap();
+    let final_restored: DraftSession = serde_json::from_str(&final_json).unwrap();
+    assert_eq!(final_restored, elim);
+}

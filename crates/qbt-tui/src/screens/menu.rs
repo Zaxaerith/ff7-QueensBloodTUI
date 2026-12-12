@@ -141,6 +141,7 @@ pub fn render_menu(frame: &mut Frame, app: &mut App, area: Rect) {
     app.hit_map.menu_history_rows.clear();
     app.hit_map.menu_btn_start = None;
     app.hit_map.menu_btn_first = None;
+    app.hit_map.menu_btn_vs_mode = None;
     app.hit_map.menu_btn_ai_deck = None;
     app.hit_map.menu_btn_ai_diff = None;
     app.hit_map.menu_btn_deck_pick = None;
@@ -297,24 +298,21 @@ fn render_menu_header(
         format!(" │ [L]{}", app.locale.code())
     };
 
+    let th = app.theme.palette();
     let line = Line::from(vec![
         Span::styled(
             " QBT ",
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
         ),
         Span::styled(mode_chip, mode_style),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         Span::styled(
             rank_txt,
-            Style::default()
-                .fg(Color::LightGreen)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(col_txt, Style::default().fg(Color::LightCyan)),
-        Span::styled(tail, Style::default().fg(Color::Gray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
+        Span::styled(col_txt, Style::default().fg(th.border_focus)),
+        Span::styled(tail, Style::default().fg(th.text_dim)),
     ]);
 
     if compact {
@@ -324,7 +322,7 @@ fn render_menu_header(
     } else {
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray))
+            .border_style(Style::default().fg(th.border))
             .title(tr4(
                 app.locale,
                 " QUEEN'S BLOOD TUI · FF7 Rebirth 模式大厅 · [Tab]生涯卡池↔自由卡池(全开放) · GPL-3.0-only ",
@@ -350,10 +348,11 @@ fn render_mode_nav(
     puz_done: usize,
     puz_total: usize,
 ) {
+    let th = app.theme.palette();
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::White))
+        .border_style(Style::default().fg(th.border_focus))
         .title(tr(
             app.locale,
             " 模式导航 [↑/↓ · 1-9 · Enter] ",
@@ -527,20 +526,35 @@ fn render_mode_nav(
                 Color::LightGreen,
             ),
             MenuItem::FreeBattle => (
-                tr4(
-                    app.locale,
-                    "自由对战 · 全卡免锁练牌",
-                    "自由對戰 · 全卡免鎖練牌",
-                    "Free Battle (All Unlocked)",
-                    "フリーバトル (全解放)",
-                )
-                .to_string(),
-                format!(
-                    "    vs {} ({})",
-                    app.current_p2_preset_name(),
-                    difficulty_label(app.ai_difficulty, app.locale)
-                ),
-                Color::LightYellow,
+                if app.menu_hotseat_2p {
+                    tr4(
+                        app.locale,
+                        "自由对战 · 本地双人 2P",
+                        "自由對戰 · 本地雙人 2P",
+                        "Free Battle (Hotseat 2P)",
+                        "フリー対戦 (ローカル2P)",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "自由对战 · 全卡免锁练牌",
+                        "自由對戰 · 全卡免鎖練牌",
+                        "Free Battle (All Unlocked)",
+                        "フリーバトル (全解放)",
+                    )
+                    .to_string()
+                },
+                if app.menu_hotseat_2p {
+                    format!("    2P vs {} · [V]切AI", app.p2_deck_label())
+                } else {
+                    format!(
+                        "    vs {} ({}) · [V]2P",
+                        app.current_p2_preset_name(),
+                        difficulty_label(app.ai_difficulty, app.locale)
+                    )
+                },
+                th.accent,
             ),
             MenuItem::DeckCodex => (
                 tr4(
@@ -676,11 +690,9 @@ fn render_mode_nav(
         };
         let title_str = format!("{marker}[{key_badge}] {title}");
         let title_style = if selected {
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD)
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(Color::White)
+            Style::default().fg(th.text)
         };
         frame.buffer_mut().set_string(
             item_rect.x,
@@ -834,9 +846,10 @@ fn render_mode_briefing(
         ),
     };
 
+    let th = app.theme.palette();
     let outer = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border))
         .title(block_title);
     let inner = outer.inner(area);
     frame.render_widget(outer, area);
@@ -1104,37 +1117,86 @@ fn render_mode_briefing(
             )));
         }
         MenuItem::FreeBattle => {
-            lines.push(Line::from(Span::styled(
-                tr4(
-                    app.locale,
-                    "【自由对战 · 永远免生涯锁 · 全 166 卡自由切磋】",
-                    "【自由對戰 · 永遠免生涯鎖 · 全 166 卡自由切磋】",
-                    "[Free Battle · Always Exempt from Career Locks · All 166 Cards]",
-                    "【フリーバトル · キャリア制限なし · 全166枚使用可能】",
-                ),
-                Style::default().fg(accent).add_modifier(Modifier::BOLD),
-            )));
-            lines.push(Line::from(Span::styled(
-                tr4(
-                    app.locale,
-                    "无视生涯收集锁！任选全部 8 套官方预设与 8 个合法自建牌组，迎战 Easy / Normal / Hard 公平 AI。",
-                    "無視生涯收集鎖！任選全部 8 套官方預設與 8 個合法自建牌組，迎戰 Easy / Normal / Hard 公平 AI。",
-                    "Career lock never applies here! Play any of 8 Official Presets or 8 Custom Slots vs fair AI.",
-                    "収集制限なし！公式8プリセット＆自作8枠すべてでフェアAI（Easy/Normal/Hard）と対戦可能。",
-                ),
-                Style::default().fg(Color::White),
-            )));
-            if let Some(p2) = app.catalog.presets().get(app.menu_p2_preset) {
+            if app.menu_hotseat_2p {
+                lines.push(Line::from(Span::styled(
+                    tr4(
+                        app.locale,
+                        "【自由对战 · 本地双人热座 2P（零联网同屏对弈）】",
+                        "【自由對戰 · 本地雙人熱座 2P（零聯網同螢幕對弈）】",
+                        "[Free Battle · Local Hotseat 2P (Zero-Network Same-Screen PvP)]",
+                        "【フリーバトル · ローカル 2P ホットシート（オフライン同画面対戦）】",
+                    ),
+                    Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                )));
+                lines.push(Line::from(Span::styled(
+                    tr4(
+                        app.locale,
+                        "P1 与 P2 均可自由选用 8 套官方预设或 8 个自建槽位（永远免生涯锁）。双人独立起手换牌，回合交替自动开启防偷看切换幕。",
+                        "P1 與 P2 均可自由選用 8 套官方預設或 8 個自建槽位（永遠免生涯鎖）。雙人獨立起手換牌，回合交替自動開啟防偷看切換幕。",
+                        "Both P1 & P2 freely pick any of 8 Official Presets or 8 Custom Slots (Career-exempt). Dual Mulligan + anti-peek Privacy Curtain every turn.",
+                        "P1・P2ともに公式8組/自作8枠を自由選択（制限なし）。各自マリガン＆交代時の覗き見防止幕を完備。",
+                    ),
+                    Style::default().fg(th.text),
+                )));
                 lines.push(Line::from(vec![
                     Span::styled(
-                        tr(app.locale, "对手卡组特色：", "Opponent archetype: "),
-                        Style::default().fg(Color::DarkGray),
+                        tr4(
+                            app.locale,
+                            "P2 牌组：",
+                            "P2 牌組：",
+                            "P2 Deck: ",
+                            "P2 デッキ：",
+                        ),
+                        Style::default().fg(th.text_dim),
                     ),
                     Span::styled(
-                        preset_summary(&p2.id, app.locale),
-                        Style::default().fg(Color::Gray),
+                        app.p2_deck_label(),
+                        Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        tr4(
+                            app.locale,
+                            "  （按 [X] 打开选牌器 · [←/→] 快速切换 · [V] 切回单人 AI）",
+                            "  （按 [X] 開啟選牌器 · [←/→] 快速切換 · [V] 切回單人 AI）",
+                            "  ([X] Deck Picker · [Lt/Rt] Cycle · [V] Switch to vs AI)",
+                            "  （[X] デッキ選択 · [←/→] 切替 · [V] AI対戦へ戻す）",
+                        ),
+                        Style::default().fg(th.text_dim),
                     ),
                 ]));
+            } else {
+                lines.push(Line::from(Span::styled(
+                    tr4(
+                        app.locale,
+                        "【自由对战 · 永远免生涯锁 · 全 166 卡自由切磋】",
+                        "【自由對戰 · 永遠免生涯鎖 · 全 166 卡自由切磋】",
+                        "[Free Battle · Always Exempt from Career Locks · All 166 Cards]",
+                        "【フリーバトル · キャリア制限なし · 全166枚使用可能】",
+                    ),
+                    Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                )));
+                lines.push(Line::from(Span::styled(
+                    tr4(
+                        app.locale,
+                        "无视生涯收集锁！任选 8 套官方预设与 8 个自建槽位迎战 AI，或按 [V] 切换为【本地双人热座 2P】。",
+                        "無視生涯收集鎖！任選 8 套官方預設與 8 個自建槽位迎戰 AI，或按 [V] 切換為【本地雙人熱座 2P】。",
+                        "Career lock never applies! Play any preset/custom deck vs AI, or press [V] for [Local Hotseat 2P].",
+                        "収集制限なし！全デッキでAI対戦、または [V] で【ローカル2P対戦】に切替可能。",
+                    ),
+                    Style::default().fg(th.text),
+                )));
+                if let Some(p2) = app.catalog.presets().get(app.menu_p2_preset) {
+                    lines.push(Line::from(vec![
+                        Span::styled(
+                            tr(app.locale, "对手卡组特色：", "Opponent archetype: "),
+                            Style::default().fg(th.text_dim),
+                        ),
+                        Span::styled(
+                            preset_summary(&p2.id, app.locale),
+                            Style::default().fg(th.text_dim),
+                        ),
+                    ]));
+                }
             }
         }
         MenuItem::DeckCodex => {
@@ -1366,7 +1428,7 @@ fn render_mode_briefing(
             )));
             lines.push(Line::from(Span::styled(
                 format!(
-                    "{}: {}  │  {}: {}  │  [L]{} [M]{} [B]{}",
+                    "{}: {}  │  {}: {}  │  [L]{} [M]{} [B]{} [T]{}",
                     tr(app.locale, "动画速度", "Anim Speed"),
                     app.controls.anim_speed.label(app.locale),
                     tr(app.locale, "确认取消互换", "Swap A/B"),
@@ -1378,8 +1440,9 @@ fn render_mode_briefing(
                     app.locale.code(),
                     app.graphics.label(),
                     app.backdrop.label(),
+                    app.theme.code(),
                 ),
-                Style::default().fg(Color::LightYellow),
+                Style::default().fg(th.accent),
             )));
         }
     }
@@ -1396,67 +1459,125 @@ fn render_mode_briefing(
             ])
             .split(rows[1]);
 
-        let seg_w = sub[0].width / 3;
-        let r_first = Rect::new(sub[0].x, sub[0].y, seg_w, 1);
-        let r_diff = Rect::new(sub[0].x + seg_w, sub[0].y, seg_w, 1);
-        let r_ai = Rect::new(
-            sub[0].x + seg_w * 2,
+        let seg_w = sub[0].width / 4;
+        let r_vs = Rect::new(sub[0].x, sub[0].y, seg_w, 1);
+        let r_first = Rect::new(sub[0].x + seg_w, sub[0].y, seg_w, 1);
+        let r_mid = Rect::new(sub[0].x + seg_w * 2, sub[0].y, seg_w, 1);
+        let r_p2 = Rect::new(
+            sub[0].x + seg_w * 3,
             sub[0].y,
-            sub[0].width.saturating_sub(seg_w * 2),
+            sub[0].width.saturating_sub(seg_w * 3),
             1,
         );
+        app.hit_map.menu_btn_vs_mode = Some(r_vs);
         app.hit_map.menu_btn_first = Some(r_first);
-        app.hit_map.menu_btn_ai_diff = Some(r_diff);
-        app.hit_map.menu_btn_ai_deck = Some(r_ai);
+        app.hit_map.menu_btn_ai_diff = if app.menu_hotseat_2p {
+            None
+        } else {
+            Some(r_mid)
+        };
+        app.hit_map.menu_btn_ai_deck = Some(r_p2);
 
+        let vs_txt = if app.menu_hotseat_2p {
+            tr4(app.locale, "双人2P", "雙人2P", "2P PvP", "2P対戦")
+        } else {
+            tr4(app.locale, "vs AI", "vs AI", "vs AI", "vs AI")
+        };
         frame.render_widget(
             Paragraph::new(Line::from(vec![
-                Span::styled("[F] ", Style::default().fg(Color::DarkGray)),
+                Span::styled("[V]", Style::default().fg(th.text_dim)),
                 Span::styled(
-                    truncate_width(
-                        app.menu_first_player.label(app.locale),
-                        r_first.width.saturating_sub(4) as usize,
-                    ),
+                    truncate_width(vs_txt, r_vs.width.saturating_sub(3) as usize),
                     Style::default()
-                        .fg(Color::LightCyan)
+                        .fg(if app.menu_hotseat_2p {
+                            th.accent
+                        } else {
+                            th.border_focus
+                        })
+                        .add_modifier(Modifier::BOLD),
+                ),
+            ])),
+            r_vs,
+        );
+        let first_txt =
+            if app.menu_hotseat_2p && app.menu_first_player == crate::app::FirstPlayerChoice::Ai {
+                tr4(app.locale, "P2 先手", "P2 先手", "P2 First", "P2 先攻")
+            } else {
+                app.menu_first_player.label(app.locale)
+            };
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled("[F]", Style::default().fg(th.text_dim)),
+                Span::styled(
+                    truncate_width(first_txt, r_first.width.saturating_sub(3) as usize),
+                    Style::default()
+                        .fg(th.border_focus)
                         .add_modifier(Modifier::BOLD),
                 ),
             ])),
             r_first,
         );
-        let diff_color = match app.ai_difficulty {
-            qbt_ai::BotDifficulty::Easy => Color::LightGreen,
-            qbt_ai::BotDifficulty::Normal => Color::Yellow,
-            qbt_ai::BotDifficulty::Hard => Color::LightRed,
-        };
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled("[A] AI:", Style::default().fg(Color::DarkGray)),
-                Span::styled(
+        if app.menu_hotseat_2p {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
                     truncate_width(
-                        difficulty_label(app.ai_difficulty, app.locale),
-                        r_diff.width.saturating_sub(7) as usize,
+                        tr4(
+                            app.locale,
+                            "[X]选P2牌",
+                            "[X]選P2牌",
+                            "[X]P2 Deck",
+                            "[X]P2選択",
+                        ),
+                        r_mid.width as usize,
                     ),
-                    Style::default().fg(diff_color).add_modifier(Modifier::BOLD),
-                ),
-            ])),
-            r_diff,
-        );
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled("[←/→] ", Style::default().fg(Color::DarkGray)),
-                Span::styled(
-                    truncate_width(
-                        app.current_p2_preset_name(),
-                        r_ai.width.saturating_sub(6) as usize,
+                    Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
+                ))),
+                r_mid,
+            );
+            let p2_lbl = app.p2_deck_label();
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled("P2:", Style::default().fg(th.text_dim)),
+                    Span::styled(
+                        truncate_width(&p2_lbl, r_p2.width.saturating_sub(3) as usize),
+                        Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
                     ),
-                    Style::default()
-                        .fg(Color::LightRed)
-                        .add_modifier(Modifier::BOLD),
-                ),
-            ])),
-            r_ai,
-        );
+                ])),
+                r_p2,
+            );
+        } else {
+            let diff_color = match app.ai_difficulty {
+                qbt_ai::BotDifficulty::Easy => th.p1,
+                qbt_ai::BotDifficulty::Normal => th.accent,
+                qbt_ai::BotDifficulty::Hard => th.p2,
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled("[A]", Style::default().fg(th.text_dim)),
+                    Span::styled(
+                        truncate_width(
+                            difficulty_label(app.ai_difficulty, app.locale),
+                            r_mid.width.saturating_sub(3) as usize,
+                        ),
+                        Style::default().fg(diff_color).add_modifier(Modifier::BOLD),
+                    ),
+                ])),
+                r_mid,
+            );
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled("[←/→]", Style::default().fg(th.text_dim)),
+                    Span::styled(
+                        truncate_width(
+                            app.current_p2_preset_name(),
+                            r_p2.width.saturating_sub(5) as usize,
+                        ),
+                        Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
+                    ),
+                ])),
+                r_p2,
+            );
+        }
 
         let btn_h = sub[1].height.min(3);
         let play_w = (sub[1].width * 2) / 3;
@@ -1470,18 +1591,30 @@ fn render_mode_briefing(
         app.hit_map.menu_btn_start = Some(r_start);
         app.hit_map.menu_btn_demo = Some(r_demo);
 
-        let start_lbl = tr(
-            app.locale,
-            "[Enter] 开始自由对战",
-            "[Enter] Start Free Battle",
-        );
+        let start_lbl = if app.menu_hotseat_2p {
+            tr4(
+                app.locale,
+                "[Enter] 开始本地双人 2P",
+                "[Enter] 開始本地雙人 2P",
+                "[Enter] Start Hotseat 2P",
+                "[Enter] ローカル 2P 開始",
+            )
+        } else {
+            tr4(
+                app.locale,
+                "[Enter] 开始自由对战",
+                "[Enter] 開始自由對戰",
+                "[Enter] Start Free Battle",
+                "[Enter] フリー対戦開始",
+            )
+        };
         let demo_lbl = tr(app.locale, "[0] 8卡样张残局", "[0] 8-Card Demo");
         render_menu_button(
             frame,
             r_start,
             start_lbl,
             BorderType::Double,
-            Color::LightYellow,
+            th.accent,
             true,
         );
         render_menu_button(
@@ -1489,7 +1622,7 @@ fn render_mode_briefing(
             r_demo,
             demo_lbl,
             BorderType::Rounded,
-            Color::Gray,
+            th.border,
             false,
         );
     } else {
@@ -1860,15 +1993,34 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     let modal = Rect::new(x, y, w, h);
 
     frame.render_widget(Clear, modal);
+    let th = app.theme.palette();
+    let picker_title = if app.deck_picker_for_p2 {
+        tr4(
+            app.locale,
+            " 选择 P2 出战牌组（免生涯锁）· 8自建 + 8预设 [Enter确认 · Esc关闭] ",
+            " 選擇 P2 出戰牌組（免生涯鎖）· 8自建 + 8預設 [Enter確認 · Esc關閉] ",
+            " Pick P2 Deck (Career-Exempt) · 8 Custom + 8 Presets [Enter Equip · Esc] ",
+            " P2 デッキ選択（制限なし）· 自作8枠 + 公式8組 [Enter決定 · Esc] ",
+        )
+    } else {
+        tr4(
+            app.locale,
+            " 选择出战牌组 · 8自建槽位 + 8官方预设 [Enter确认 · E编辑 · Esc关闭] ",
+            " 選擇出戰牌組 · 8自建槽位 + 8官方預設 [Enter確認 · E編輯 · Esc關閉] ",
+            " Pick Battle Deck · 8 Custom + 8 Presets [Enter Equip · E Edit · Esc Close] ",
+            " 出戦デッキ選択 · 自作8枠 + 公式8組 [Enter決定 · E編集 · Esc閉じる] ",
+        )
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightCyan))
-        .title(tr(
-            app.locale,
-            " 选择出战牌组 · 8自建槽位 + 8官方预设 [Enter确认 · E编辑 · Esc关闭] ",
-            " Pick Battle Deck · 8 Custom + 8 Presets [Enter Equip · E Edit · Esc Close] ",
-        ));
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(if app.deck_picker_for_p2 {
+            th.p2
+        } else {
+            th.border_focus
+        }))
+        .title(picker_title);
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
     if inner.height < 4 || inner.width < 24 {
@@ -2034,14 +2186,19 @@ fn render_deck_picker_row(
 ) {
     let cards = app.deck_cards_for(deck_ref);
     let valid = app.deck_is_valid(deck_ref);
-    let free_battle_exempt = app.screen == crate::app::ScreenMode::Menu
-        && app.current_menu_item() == MenuItem::FreeBattle;
+    let free_battle_exempt = app.deck_picker_for_p2
+        || (app.screen == crate::app::ScreenMode::Menu
+            && app.current_menu_item() == MenuItem::FreeBattle);
     let usable = if free_battle_exempt {
         valid
     } else {
         app.is_deck_usable_in_current_mode(deck_ref)
     };
-    let equipped = app.active_deck == deck_ref;
+    let equipped = if app.deck_picker_for_p2 {
+        app.p2_deck == deck_ref
+    } else {
+        app.active_deck == deck_ref
+    };
     let cur = if is_cursor { ">" } else { " " };
     let star = if equipped {
         "★"

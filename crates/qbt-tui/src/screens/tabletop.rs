@@ -3,7 +3,9 @@
 //! lifted hand dock, right-side inspector, opening Mulligan overlay, and Finished scoreboard overlay
 //! with `[V]` entry into the step-by-step Replay Timeline.
 
-use crate::app::{App, MatchKind, PlayInputState, difficulty_label};
+use crate::app::{
+    App, HotseatCurtain, HotseatCurtainReason, MatchKind, PlayInputState, difficulty_label,
+};
 use crate::presenter::BannerSpec;
 use crate::renderer::halfblock::{SpriteSize, render_sprite};
 use crate::ui::render_status_bar;
@@ -81,14 +83,17 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
     app.hit_map.finished_btn_rematch = None;
     app.hit_map.finished_btn_menu = None;
     app.hit_map.finished_btn_replay = None;
+    app.hit_map.hotseat_btn_reveal = None;
 
-    if app.game.phase == Phase::Mulligan {
+    if let Some(curtain) = app.hotseat_curtain {
+        render_hotseat_curtain(frame, app, body[0], curtain);
+    } else if app.game.phase == Phase::Mulligan {
         render_mulligan_overlay(frame, app, body[0], compact_vertical);
     } else if let Some(banner) = app
         .presenter
         .banner(app.locale, &app.active_opponent_display_name())
     {
-        render_presentation_banner(frame, left[0], &banner);
+        render_presentation_banner(frame, app, left[0], &banner);
     } else if app.game.phase == Phase::Finished && app.show_finished_overlay {
         render_finished_overlay(frame, app, body[0], compact_vertical);
     }
@@ -96,7 +101,161 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
     render_status_bar(frame, app, root[2]);
 }
 
-fn render_presentation_banner(frame: &mut Frame, board_area: Rect, banner: &BannerSpec) {
+fn render_hotseat_curtain(frame: &mut Frame, app: &mut App, area: Rect, curtain: HotseatCurtain) {
+    let th = app.theme.palette();
+    let modal_w = area.width.saturating_sub(4).clamp(44, 68);
+    let modal_h = area.height.saturating_sub(4).clamp(9, 13);
+    if modal_w < 32 || modal_h < 7 {
+        return;
+    }
+    let mx = area.x + area.width.saturating_sub(modal_w) / 2;
+    let my = area.y + area.height.saturating_sub(modal_h) / 2;
+    let modal = Rect::new(mx, my, modal_w, modal_h);
+
+    let accent = if curtain.next_player == Player::P1 {
+        th.p1
+    } else {
+        th.p2
+    };
+    let p_tag = if curtain.next_player == Player::P1 {
+        "P1"
+    } else {
+        "P2"
+    };
+
+    frame.render_widget(Clear, modal);
+    let title = tr4(
+        app.locale,
+        " 本地双人 2P · 防偷看切换幕 ",
+        " 本地雙人 2P · 防偷看切換幕 ",
+        " Hotseat 2P · Privacy Handoff Curtain ",
+        " ローカル 2P · 覗き見防止幕 ",
+    );
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(accent))
+        .title(truncate_ellipsis(title, modal_w.saturating_sub(2) as usize));
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+    if inner.width < 16 || inner.height < 5 {
+        return;
+    }
+
+    let heading = match (app.locale, curtain.reason) {
+        (Locale::ZhCn, HotseatCurtainReason::OpeningMulligan) => {
+            format!("★ 请交由 {p_tag} 玩家接手 · 起手换牌阶段")
+        }
+        (Locale::ZhCn, HotseatCurtainReason::TurnHandoff) => {
+            format!("★ 轮到 {p_tag} 玩家行动 · 手牌已遮蔽")
+        }
+        (Locale::ZhTw, HotseatCurtainReason::OpeningMulligan) => {
+            format!("★ 請交由 {p_tag} 玩家接手 · 起手換牌階段")
+        }
+        (Locale::ZhTw, HotseatCurtainReason::TurnHandoff) => {
+            format!("★ 輪到 {p_tag} 玩家行動 · 手牌已遮蔽")
+        }
+        (Locale::En, HotseatCurtainReason::OpeningMulligan) => {
+            format!("★ Pass to {p_tag} · Opening Mulligan")
+        }
+        (Locale::En, HotseatCurtainReason::TurnHandoff) => {
+            format!("★ {p_tag}'s Turn · Hand Hidden")
+        }
+        (Locale::Ja, HotseatCurtainReason::OpeningMulligan) => {
+            format!("★ {p_tag} へ交代 · マリガン段階")
+        }
+        (Locale::Ja, HotseatCurtainReason::TurnHandoff) => {
+            format!("★ {p_tag} のターン · 手札非表示")
+        }
+    };
+    let sub = match (app.locale, curtain.reason) {
+        (Locale::ZhCn, HotseatCurtainReason::OpeningMulligan) => {
+            format!("确认对方已移开视线后，按确认键翻开 {p_tag} 起手 5 张牌")
+        }
+        (Locale::ZhCn, HotseatCurtainReason::TurnHandoff) => {
+            format!("确认对方已移开视线后，按确认键翻开 {p_tag} 手牌并开始回合")
+        }
+        (Locale::ZhTw, HotseatCurtainReason::OpeningMulligan) => {
+            format!("確認對方已移開視線後，按確認鍵翻開 {p_tag} 起手 5 張牌")
+        }
+        (Locale::ZhTw, HotseatCurtainReason::TurnHandoff) => {
+            format!("確認對方已移開視線後，按確認鍵翻開 {p_tag} 手牌並開始回合")
+        }
+        (Locale::En, HotseatCurtainReason::OpeningMulligan) => {
+            format!(
+                "Ensure opponent looks away, then press Confirm to reveal {p_tag}'s opening hand"
+            )
+        }
+        (Locale::En, HotseatCurtainReason::TurnHandoff) => {
+            format!("Ensure opponent looks away, then press Confirm to reveal {p_tag}'s hand")
+        }
+        (Locale::Ja, HotseatCurtainReason::OpeningMulligan) => {
+            format!("相手が目を離したのを確認し、決定キーで {p_tag} の初期手札を表示")
+        }
+        (Locale::Ja, HotseatCurtainReason::TurnHandoff) => {
+            format!("相手が目を離したのを確認し、決定キーで {p_tag} の手札を表示")
+        }
+    };
+
+    let y0 = inner.y + 1;
+    draw_centered_text(
+        frame.buffer_mut(),
+        inner,
+        y0,
+        &truncate_ellipsis(&heading, inner.width as usize),
+        Style::default().fg(accent).add_modifier(Modifier::BOLD),
+    );
+    if inner.height >= 4 {
+        draw_centered_text(
+            frame.buffer_mut(),
+            inner,
+            y0 + 1,
+            &truncate_ellipsis(&sub, inner.width as usize),
+            Style::default().fg(th.text),
+        );
+    }
+
+    let btn_w = inner.width.saturating_sub(4).clamp(24, 40);
+    let btn_h: u16 = if inner.height >= 7 { 3 } else { 1 };
+    let btn_x = inner.x + inner.width.saturating_sub(btn_w) / 2;
+    let btn_y = inner.y + inner.height.saturating_sub(btn_h + 1);
+    let btn_rect = Rect::new(btn_x, btn_y, btn_w, btn_h);
+    app.hit_map.hotseat_btn_reveal = Some(btn_rect);
+
+    let btn_label = match app.locale {
+        Locale::ZhCn => format!("[Enter / Space] 翻开 {p_tag} 手牌"),
+        Locale::ZhTw => format!("[Enter / Space] 翻開 {p_tag} 手牌"),
+        Locale::En => format!("[Enter / Space] Reveal {p_tag} Hand"),
+        Locale::Ja => format!("[Enter / Space] {p_tag} の手札を表示"),
+    };
+    if btn_h >= 3 {
+        let btn_block = Block::default()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Double)
+            .border_style(Style::default().fg(th.accent));
+        let b_in = btn_block.inner(btn_rect);
+        frame.render_widget(btn_block, btn_rect);
+        draw_centered_text(
+            frame.buffer_mut(),
+            b_in,
+            b_in.y,
+            &truncate_ellipsis(&btn_label, b_in.width as usize),
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+        );
+    } else {
+        draw_centered_text(
+            frame.buffer_mut(),
+            btn_rect,
+            btn_rect.y,
+            &truncate_ellipsis(&btn_label, btn_rect.width as usize),
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+        );
+    }
+}
+
+fn render_presentation_banner(frame: &mut Frame, app: &App, board_area: Rect, banner: &BannerSpec) {
+    let th = app.theme.palette();
     if board_area.width < 26 || board_area.height < 6 {
         return;
     }
@@ -113,6 +272,7 @@ fn render_presentation_banner(frame: &mut Frame, board_area: Rect, banner: &Bann
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .border_style(Style::default().fg(banner.accent));
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
@@ -136,6 +296,7 @@ fn render_presentation_banner(frame: &mut Frame, board_area: Rect, banner: &Bann
 }
 
 fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bool) {
+    let th = app.theme.palette();
     let score = score_breakdown_with_catalog(&app.game, app.catalog);
     let displayed_scores = app
         .presenter
@@ -143,124 +304,218 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
         .map(|v| v.revealed_totals)
         .unwrap_or(score.scores);
     let diff = difficulty_label(app.ai_difficulty, app.locale);
+    let is_hotseat = app.is_hotseat();
 
-    let turn_tag = match app.game.phase {
-        Phase::Mulligan => Span::styled(
-            if compact_vertical {
-                tr(app.locale, "[换牌]", "[Mulligan]")
-            } else {
-                tr(app.locale, " [开局换牌 Mulligan] ", " [Opening Mulligan] ")
+    let turn_tag = if let Some(curtain) = app.hotseat_curtain {
+        let p_tag = if curtain.next_player == Player::P1 {
+            "P1"
+        } else {
+            "P2"
+        };
+        Span::styled(
+            match app.locale {
+                Locale::ZhCn => format!(" [切换幕 · 请交由 {p_tag}] "),
+                Locale::ZhTw => format!(" [切換幕 · 請交由 {p_tag}] "),
+                Locale::En => format!(" [Handoff -> {p_tag}] "),
+                Locale::Ja => format!(" [交代幕 -> {p_tag}] "),
             },
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Phase::Finished => {
-            if app.presenter.is_blocking() {
-                Span::styled(
-                    tr(
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+        )
+    } else {
+        match app.game.phase {
+            Phase::Mulligan => Span::styled(
+                if is_hotseat {
+                    let p_tag = if app.hotseat_mulligan_player == Player::P1 {
+                        "P1"
+                    } else {
+                        "P2"
+                    };
+                    match app.locale {
+                        Locale::ZhCn => format!(" [{p_tag} 起手换牌] "),
+                        Locale::ZhTw => format!(" [{p_tag} 起手換牌] "),
+                        Locale::En => format!(" [{p_tag} Mulligan] "),
+                        Locale::Ja => format!(" [{p_tag} マリガン] "),
+                    }
+                } else if compact_vertical {
+                    tr4(app.locale, "[换牌]", "[換牌]", "[Mulligan]", "[マリガン]").to_string()
+                } else {
+                    tr4(
                         app.locale,
-                        " [★ 终局逐行计分中...] ",
-                        " [★ Scoring Lanes...] ",
-                    ),
-                    Style::default()
-                        .fg(Color::LightYellow)
-                        .add_modifier(Modifier::BOLD),
-                )
-            } else {
-                match score.winner {
-                    Some(Player::P1) => Span::styled(
-                        tr(app.locale, " [VICTORY · P1 胜] ", " [VICTORY · P1] "),
-                        Style::default()
-                            .fg(Color::LightGreen)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                    Some(Player::P2) => Span::styled(
-                        tr(app.locale, " [✕ DEFEAT · AI 胜] ", " [✕ DEFEAT · AI] "),
-                        Style::default()
-                            .fg(Color::LightRed)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                    None => Span::styled(
-                        tr(app.locale, " [= DRAW · 平局] ", " [= DRAW] "),
-                        Style::default()
-                            .fg(Color::Yellow)
-                            .add_modifier(Modifier::BOLD),
-                    ),
+                        " [开局换牌 Mulligan] ",
+                        " [開局換牌 Mulligan] ",
+                        " [Opening Mulligan] ",
+                        " [初期マリガン] ",
+                    )
+                    .to_string()
+                },
+                Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+            ),
+            Phase::Finished => {
+                if app.presenter.is_blocking() {
+                    Span::styled(
+                        tr4(
+                            app.locale,
+                            " [★ 终局逐行计分中...] ",
+                            " [★ 終局逐行計分中...] ",
+                            " [★ Scoring Lanes...] ",
+                            " [★ ライン集計中...] ",
+                        ),
+                        Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                    )
+                } else {
+                    match score.winner {
+                        Some(Player::P1) => Span::styled(
+                            tr4(
+                                app.locale,
+                                " [★ P1 胜] ",
+                                " [★ P1 勝] ",
+                                " [★ P1 WINS] ",
+                                " [★ P1 勝利] ",
+                            ),
+                            Style::default()
+                                .fg(th.positive)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        Some(Player::P2) => Span::styled(
+                            if is_hotseat {
+                                tr4(
+                                    app.locale,
+                                    " [★ P2 胜] ",
+                                    " [★ P2 勝] ",
+                                    " [★ P2 WINS] ",
+                                    " [★ P2 勝利] ",
+                                )
+                            } else {
+                                tr4(
+                                    app.locale,
+                                    " [✕ DEFEAT · AI 胜] ",
+                                    " [✕ DEFEAT · AI 勝] ",
+                                    " [✕ DEFEAT · AI] ",
+                                    " [✕ 敗北 · AI] ",
+                                )
+                            },
+                            Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
+                        ),
+                        None => Span::styled(
+                            tr4(
+                                app.locale,
+                                " [= DRAW · 平局] ",
+                                " [= DRAW · 平局] ",
+                                " [= DRAW] ",
+                                " [= 引き分け] ",
+                            ),
+                            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                        ),
+                    }
                 }
             }
-        }
-        Phase::Playing => {
-            if app.presenter.is_blocking() {
-                Span::styled(
-                    tr(
-                        app.locale,
-                        " [演出中 · Space跳过] ",
-                        " [Animating · Space] ",
-                    ),
-                    Style::default()
-                        .fg(Color::LightYellow)
-                        .add_modifier(Modifier::BOLD),
-                )
-            } else if app.game.turn == Player::P1 {
-                match app.play_state {
-                    PlayInputState::SelectCard => Span::styled(
-                        if compact_vertical {
-                            tr(app.locale, "[选牌态]", "[Select]")
-                        } else {
-                            tr(app.locale, " [P1 选牌态] ", " [P1 SelectCard] ")
-                        },
-                        Style::default()
-                            .fg(Color::LightCyan)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                    PlayInputState::PlaceCard => Span::styled(
-                        if compact_vertical {
-                            tr(app.locale, "[落子态]", "[Place]")
-                        } else {
-                            tr(
-                                app.locale,
-                                " [P1 落子态 · Esc退回] ",
-                                " [P1 PlaceCard · Esc] ",
-                            )
-                        },
-                        Style::default()
-                            .fg(Color::LightYellow)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                    PlayInputState::InspectBoard => Span::styled(
-                        if compact_vertical {
-                            tr(app.locale, "[检视·Esc返]", "[Inspect]")
-                        } else {
-                            tr(
-                                app.locale,
-                                " [检视棋盘 · 按 Esc/Tab 返回选牌] ",
-                                " [InspectBoard · Esc/Tab Return] ",
-                            )
-                        },
-                        Style::default()
-                            .fg(Color::LightGreen)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                }
-            } else {
-                Span::styled(
-                    if compact_vertical {
-                        tr(app.locale, "[AI 回合]", "[AI Turn]")
+            Phase::Playing => {
+                if app.presenter.is_blocking() {
+                    Span::styled(
+                        tr4(
+                            app.locale,
+                            " [演出中 · Space跳过] ",
+                            " [演出中 · Space跳過] ",
+                            " [Animating · Space] ",
+                            " [演出中 · Space] ",
+                        ),
+                        Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                    )
+                } else if is_hotseat || app.game.turn == Player::P1 {
+                    let p_tag = if is_hotseat && app.active_human_player() == Player::P2 {
+                        "P2"
                     } else {
-                        tr(app.locale, " [AI 思考中] ", " [AI Thinking] ")
-                    },
-                    Style::default()
-                        .fg(Color::LightRed)
-                        .add_modifier(Modifier::BOLD),
-                )
+                        "P1"
+                    };
+                    let p_col = if is_hotseat && app.active_human_player() == Player::P2 {
+                        th.p2
+                    } else {
+                        th.p1
+                    };
+                    match app.play_state {
+                        PlayInputState::SelectCard => Span::styled(
+                            if compact_vertical {
+                                match app.locale {
+                                    Locale::ZhCn => format!("[{p_tag}选牌]"),
+                                    Locale::ZhTw => format!("[{p_tag}選牌]"),
+                                    Locale::En => format!("[{p_tag} Sel]"),
+                                    Locale::Ja => format!("[{p_tag}選択]"),
+                                }
+                            } else {
+                                match app.locale {
+                                    Locale::ZhCn => format!(" [{p_tag} 选牌态] "),
+                                    Locale::ZhTw => format!(" [{p_tag} 選牌態] "),
+                                    Locale::En => format!(" [{p_tag} SelectCard] "),
+                                    Locale::Ja => format!(" [{p_tag} 手札選択] "),
+                                }
+                            },
+                            Style::default().fg(p_col).add_modifier(Modifier::BOLD),
+                        ),
+                        PlayInputState::PlaceCard => Span::styled(
+                            if compact_vertical {
+                                match app.locale {
+                                    Locale::ZhCn => format!("[{p_tag}落子]"),
+                                    Locale::ZhTw => format!("[{p_tag}落子]"),
+                                    Locale::En => format!("[{p_tag} Place]"),
+                                    Locale::Ja => format!("[{p_tag}配置]"),
+                                }
+                            } else {
+                                match app.locale {
+                                    Locale::ZhCn => format!(" [{p_tag} 落子态 · Esc退回] "),
+                                    Locale::ZhTw => format!(" [{p_tag} 落子態 · Esc退回] "),
+                                    Locale::En => format!(" [{p_tag} PlaceCard · Esc] "),
+                                    Locale::Ja => format!(" [{p_tag} 配置中 · Esc戻る] "),
+                                }
+                            },
+                            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                        ),
+                        PlayInputState::InspectBoard => Span::styled(
+                            if compact_vertical {
+                                tr4(
+                                    app.locale,
+                                    "[检视·Esc返]",
+                                    "[檢視·Esc返]",
+                                    "[Inspect]",
+                                    "[盤面確認]",
+                                )
+                            } else {
+                                tr4(
+                                    app.locale,
+                                    " [检视棋盘 · 按 Esc/Tab 返回选牌] ",
+                                    " [檢視棋盤 · 按 Esc/Tab 返回選牌] ",
+                                    " [InspectBoard · Esc/Tab Return] ",
+                                    " [盤面確認 · Esc/Tab で戻る] ",
+                                )
+                            },
+                            Style::default()
+                                .fg(th.positive)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                    }
+                } else {
+                    Span::styled(
+                        if compact_vertical {
+                            tr4(app.locale, "[AI 回合]", "[AI 回合]", "[AI Turn]", "[AI 番]")
+                        } else {
+                            tr4(
+                                app.locale,
+                                " [AI 思考中] ",
+                                " [AI 思考中] ",
+                                " [AI Thinking] ",
+                                " [AI 思考中] ",
+                            )
+                        },
+                        Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
+                    )
+                }
             }
         }
     };
 
     if compact_vertical {
+        let mode_badge = if is_hotseat { "2P" } else { diff };
         let meta = format!(
-            " │ {}/{}-{}/{} │ {diff}",
+            " │ {}/{}-{}/{} │ {mode_badge}",
             app.game.decks[0].len(),
             app.game.decks[1].len(),
             app.game.hands[0].len(),
@@ -269,64 +524,56 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
         let line = Line::from(vec![
             Span::styled(
                 " QBT ",
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
             ),
-            Span::styled("│ ", Style::default().fg(Color::DarkGray)),
+            Span::styled("│ ", Style::default().fg(th.text_dim)),
             Span::styled(
                 format!("P1 {:>2}", displayed_scores[0]),
-                Style::default()
-                    .fg(Color::LightCyan)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
             ),
             Span::raw(" vs "),
             Span::styled(
                 format!("{:<2} P2", displayed_scores[1]),
-                Style::default()
-                    .fg(Color::LightRed)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
             ),
-            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" │ ", Style::default().fg(th.text_dim)),
             turn_tag,
             Span::styled(
                 truncate_width(&meta, area.width.saturating_sub(34) as usize),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_dim),
             ),
         ]);
         frame.render_widget(Paragraph::new(line), area);
         return;
     }
 
+    let p1_hdr = if is_hotseat { " P1 " } else { " P1 YOU " };
+    let p2_hdr = if is_hotseat {
+        " P2 ".to_string()
+    } else {
+        format!(" AI({diff}) ")
+    };
     let mut spans = vec![
         Span::styled(
-            " P1 YOU ",
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            p1_hdr,
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         ),
         Span::styled(
             format!("{:>2}", displayed_scores[0]),
-            Style::default()
-                .fg(Color::White)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.text).add_modifier(Modifier::BOLD),
         ),
-        Span::styled("  vs  ", Style::default().fg(Color::DarkGray)),
+        Span::styled("  vs  ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!("{:<2}", displayed_scores[1]),
-            Style::default()
-                .fg(Color::White)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.text).add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            format!(" AI({diff}) "),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+            p2_hdr,
+            Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         turn_tag,
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         Span::styled(
             match app.locale {
                 Locale::ZhCn => format!(
@@ -393,6 +640,11 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
             " QUEEN'S BLOOD TUI · Demo Showcase ",
         )
         .to_string(),
+        MatchKind::Hotseat2P => format!(
+            " HOTSEAT 2P · {} vs {} ",
+            app.active_deck_label(),
+            app.p2_deck_label()
+        ),
         MatchKind::CustomDeck | MatchKind::FullPreset => format!(
             " QUEEN'S BLOOD TUI · {} vs {} ",
             app.active_deck_label(),
@@ -457,12 +709,13 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
     };
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border))
         .title(mode_title);
     frame.render_widget(Paragraph::new(Line::from(spans)).block(block), area);
 }
 
 fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) {
+    let th = app.theme.palette();
     let modal_w = area.width.saturating_sub(2).min(96);
     let modal_h = if compact {
         area.height.saturating_sub(2).min(14)
@@ -480,22 +733,41 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
     let modal = Rect::new(mx, my, modal_w, modal_h);
 
     frame.render_widget(Clear, modal);
-    let first_tag = if app.game.turn == Player::P1 {
-        tr(app.locale, "P1 先手", "P1 First")
+    let actor = app.active_human_player();
+    let p_prefix = if app.is_hotseat() {
+        if actor == Player::P1 { "P1 " } else { "P2 " }
     } else {
-        tr(app.locale, "AI 先手", "AI First")
+        ""
+    };
+    let first_tag = if app.game.turn == Player::P1 {
+        tr4(app.locale, "P1 先手", "P1 先手", "P1 First", "P1 先攻")
+    } else if app.is_hotseat() {
+        tr4(app.locale, "P2 先手", "P2 先手", "P2 First", "P2 先攻")
+    } else {
+        tr4(app.locale, "AI 先手", "AI 先手", "AI First", "AI 先攻")
     };
     let swapped = app.mulligan_marks.iter().filter(|&&m| m).count();
     let title = match app.locale {
-        Locale::ZhCn => format!(" 开局换牌 (Mulligan) · {first_tag} · 已选换 {swapped}/5 "),
-        Locale::ZhTw => format!(" 開局換牌 (Mulligan) · {first_tag} · 已選換 {swapped}/5 "),
-        Locale::En => format!(" Opening Mulligan · {first_tag} · Swap {swapped}/5 "),
-        Locale::Ja => format!(" マリガン · {first_tag} · 交換 {swapped}/5 "),
+        Locale::ZhCn => {
+            format!(" {p_prefix}开局换牌 (Mulligan) · {first_tag} · 已选换 {swapped}/5 ")
+        }
+        Locale::ZhTw => {
+            format!(" {p_prefix}開局換牌 (Mulligan) · {first_tag} · 已選換 {swapped}/5 ")
+        }
+        Locale::En => format!(" {p_prefix}Opening Mulligan · {first_tag} · Swap {swapped}/5 "),
+        Locale::Ja => format!(" {p_prefix}マリガン · {first_tag} · 交換 {swapped}/5 "),
     };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightYellow))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(
+            Style::default().fg(if app.is_hotseat() && actor == Player::P2 {
+                th.p2
+            } else {
+                th.accent
+            }),
+        )
         .title(title);
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
@@ -559,7 +831,7 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         Style::default().fg(Color::Gray),
     );
 
-    let hand = app.game.hands[0].clone();
+    let hand = app.game.hands[actor.index()].clone();
     let n = hand.len().min(5) as u16;
     if n > 0 {
         let gap: u16 = if chunks[1].width >= n * 12 + n.saturating_sub(1) {
@@ -805,18 +1077,47 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             .is_some_and(|d| d.score_policy == ScorePolicy::WinnerTakesBoth)
     });
 
+    let th = app.theme.palette();
     let (banner_text, banner_color) = match score.winner {
         Some(Player::P1) => (
-            tr(app.locale, "VICTORY · P1 赢得对局", "VICTORY · P1 WINS"),
-            Color::LightGreen,
+            tr4(
+                app.locale,
+                "★ VICTORY · P1 赢得对局",
+                "★ VICTORY · P1 贏得對局",
+                "★ VICTORY · P1 WINS",
+                "★ 勝利 · P1 の勝ち",
+            ),
+            th.positive,
         ),
         Some(Player::P2) => (
-            tr(app.locale, "✕ DEFEAT · AI 赢得对局", "✕ DEFEAT · AI WINS"),
-            Color::LightRed,
+            if app.is_hotseat() {
+                tr4(
+                    app.locale,
+                    "★ VICTORY · P2 赢得对局",
+                    "★ VICTORY · P2 贏得對局",
+                    "★ VICTORY · P2 WINS",
+                    "★ 勝利 · P2 の勝ち",
+                )
+            } else {
+                tr4(
+                    app.locale,
+                    "✕ DEFEAT · AI 赢得对局",
+                    "✕ DEFEAT · AI 贏得對局",
+                    "✕ DEFEAT · AI WINS",
+                    "✕ 敗北 · AI の勝ち",
+                )
+            },
+            th.p2,
         ),
         None => (
-            tr(app.locale, "= DRAW · 双方平局", "= DRAW · TIED MATCH"),
-            Color::Yellow,
+            tr4(
+                app.locale,
+                "= DRAW · 双方平局",
+                "= DRAW · 雙方平局",
+                "= DRAW · TIED MATCH",
+                "= DRAW · 引き分け",
+            ),
+            th.accent,
         ),
     };
 
@@ -824,8 +1125,15 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .border_style(Style::default().fg(banner_color))
-        .title(tr(app.locale, " 终局计分板 ", " FINAL SCOREBOARD "));
+        .title(tr4(
+            app.locale,
+            " 终局计分板 ",
+            " 終局計分板 ",
+            " FINAL SCOREBOARD ",
+            " 最終スコアボード ",
+        ));
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
 

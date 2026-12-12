@@ -11,6 +11,7 @@
 
 use crate::input::ControlConfig;
 use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
+use crate::theme::ThemeId;
 use qbt_core::{
     CardId, CareerProgress, ChallengerDifficulty, Locale, Player, Replay, SavedSurvival,
     SavedTournament,
@@ -124,6 +125,9 @@ pub struct SaveData {
     /// Persisted sprite backdrop matte preference (`[B]`: SubtleFrame vs TerminalNative).
     #[serde(default)]
     pub backdrop: BackdropMode,
+    /// Persisted retro terminal color theme (`--theme` / `[K]` settings).
+    #[serde(default)]
+    pub theme: ThemeId,
 }
 
 fn default_schema_version() -> u32 {
@@ -222,6 +226,7 @@ impl Default for SaveData {
             locale: Locale::default(),
             graphics: GraphicsMode::default(),
             backdrop: BackdropMode::default(),
+            theme: ThemeId::default(),
         }
     }
 }
@@ -447,6 +452,11 @@ impl SaveStore {
 
     pub fn set_backdrop(&mut self, backdrop: BackdropMode) {
         self.data.backdrop = backdrop;
+        let _ = self.save();
+    }
+
+    pub fn set_theme(&mut self, theme: ThemeId) {
+        self.data.theme = theme;
         let _ = self.save();
     }
 
@@ -764,6 +774,41 @@ mod tests {
         assert_eq!(reloaded.data.locale, Locale::En);
         assert_eq!(reloaded.data.graphics, GraphicsMode::TextOnly);
         assert_eq!(reloaded.data.backdrop, BackdropMode::TerminalNative);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn storage_persists_theme_and_compat_with_legacy_save() {
+        let dir = unique_temp_dir("theme_prefs");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // 1. Legacy save without `theme` loads cleanly as Wireframe
+        let legacy_json = serde_json::json!({
+            "schema_version": 1,
+            "custom_deck": [],
+            "cleared_puzzles": [],
+            "defeated_challengers": [],
+            "recent_replays": []
+        });
+        fs::write(
+            dir.join(SAVE_FILE_NAME),
+            serde_json::to_string_pretty(&legacy_json).unwrap(),
+        )
+        .unwrap();
+
+        let mut store = SaveStore::load(Some(dir.clone()));
+        assert!(store.last_error.is_none());
+        assert_eq!(store.data.theme, ThemeId::Wireframe);
+
+        // 2. Roundtrip all 6 retro themes cleanly through save.v1.json
+        for theme in ThemeId::ALL {
+            store.set_theme(theme);
+            let reloaded = SaveStore::load(Some(dir.clone()));
+            assert!(reloaded.last_error.is_none());
+            assert_eq!(reloaded.data.theme, theme);
+        }
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -8,7 +8,9 @@ pub mod card;
 pub mod career;
 pub mod catalog;
 pub mod challengers;
+pub mod daily;
 pub mod deck_code;
+pub mod draft;
 pub mod engine;
 pub mod gold_saucer;
 pub mod i18n;
@@ -57,12 +59,24 @@ pub use challengers::{
     create_boss_opening_position, create_boss_opening_position_with_catalog,
     create_boss_recorded_game, create_boss_recorded_game_with_catalog,
 };
+pub use daily::{
+    DAILY_SCHEMA_VERSION, DailyChallengeSpec, DailyError, DailyMedal, DailyModifierKind,
+    DailyTargets, create_daily_game, create_daily_game_with_catalog, create_daily_opening_position,
+    create_daily_opening_position_with_catalog, create_daily_recorded_game,
+    create_daily_recorded_game_with_catalog, daily_seed, evaluate_daily_medal, format_daily_date,
+    generate_daily_challenge, generate_daily_challenge_with_catalog, validate_daily_date,
+};
 pub use deck_code::{
     DECK_CODE_LEN, DECK_CODE_PREFIX, DeckCodeError, DeckCurveAnalysis, MechanicCounts, RankCurve,
     RarityBreakdown, analyze_deck_curve, analyze_deck_curve_with_catalog, decode_deck_code,
     decode_deck_code_with_catalog, derived_tokens_for_card, derived_tokens_for_card_with_catalog,
     encode_deck_code, encode_deck_code_with_catalog, parent_cards_for_token,
     parent_cards_for_token_with_catalog,
+};
+pub use draft::{
+    DRAFT_CHOICES_PER_PICK, DRAFT_DECK_SIZE, DRAFT_MAX_LOSSES, DRAFT_SCHEMA_VERSION,
+    DRAFT_TARGET_WINS, DraftError, DraftMatchRecord, DraftOpponentSpec, DraftPhase, DraftSession,
+    DraftSnapshot, DraftStatus, draft_match_seed,
 };
 pub use engine::{
     COLS, ChangedCellPreview, Command, DECK_SIZE, DestroyedCellPreview, EngineError, EventStage,

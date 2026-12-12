@@ -15,7 +15,7 @@ use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
 use crate::renderer::sprite_loader::SpriteRegistry;
 use crate::screens::{
     carnival::{CarnivalChapterFilter, CarnivalPlayState, CarnivalView},
-    controls_modal::CONTROLS_MODAL_ROWS,
+    controls_modal::{CONTROLS_MODAL_ROWS, CONTROLS_MODAL_THEME_ROW},
     tour::{
         TourEntry, tour_entry, tour_find_by_npc_id, tour_tab_count, tour_tab_id, tour_total_entries,
     },
@@ -23,6 +23,7 @@ use crate::screens::{
 use crate::storage::{
     ActiveDeckRef, CUSTOM_DECK_SLOTS, MAX_DECK_NAME_CHARS, NamedDeck, SaveStore, SavedReplay,
 };
+use crate::theme::ThemeId;
 use crate::widgets::{cost_label, format_osc52_clipboard, tr, tr4};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use qbt_ai::{
@@ -211,10 +212,23 @@ pub const fn difficulty_label(d: BotDifficulty, locale: Locale) -> &'static str 
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HotseatCurtainReason {
+    OpeningMulligan,
+    TurnHandoff,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HotseatCurtain {
+    pub next_player: Player,
+    pub reason: HotseatCurtainReason,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MatchKind {
     FullPreset,
     CustomDeck,
+    Hotseat2P,
     DemoShowcase,
     WorldTour {
         npc_id: String,
@@ -509,6 +523,7 @@ pub struct UiHitMap {
     pub menu_history_rows: Vec<(usize, Rect)>,
     pub menu_btn_start: Option<Rect>,
     pub menu_btn_first: Option<Rect>,
+    pub menu_btn_vs_mode: Option<Rect>,
     pub menu_btn_ai_deck: Option<Rect>,
     pub menu_btn_ai_diff: Option<Rect>,
     pub menu_btn_deck_pick: Option<Rect>,
@@ -516,6 +531,7 @@ pub struct UiHitMap {
     pub menu_btn_demo: Option<Rect>,
     pub menu_btn_career_toggle: Option<Rect>,
     pub menu_btn_career_starter: Option<Rect>,
+    pub hotseat_btn_reveal: Option<Rect>,
     pub deck_picker_rows: Vec<(ActiveDeckRef, Rect)>,
     pub tournament_rows: Vec<(usize, Rect)>,
     pub tournament_btn_primary: Option<Rect>,
@@ -569,18 +585,27 @@ pub struct App {
     pub gallery_index: usize,
     pub graphics: GraphicsMode,
     pub backdrop: BackdropMode,
+    pub theme: ThemeId,
 
     // Main lobby navigation, unified deck picker & replay history overlay
     pub menu_cursor: usize,
     pub menu_p1_preset: usize,
     pub menu_p2_preset: usize,
+    pub menu_hotseat_2p: bool,
+    pub p2_deck: ActiveDeckRef,
     pub menu_first_player: FirstPlayerChoice,
     pub ai_difficulty: BotDifficulty,
     pub active_deck: ActiveDeckRef,
     pub deck_picker_open: bool,
+    pub deck_picker_for_p2: bool,
     pub deck_picker_cursor: usize,
     pub menu_history_open: bool,
     pub menu_history_cursor: usize,
+
+    // Local 2-Player Hotseat anti-peek handoff state
+    pub hotseat_mulligan_player: Player,
+    pub hotseat_curtain: Option<HotseatCurtain>,
+    pub hotseat_last_revealed_player: Option<Player>,
 
     // Active match & replay recording state
     pub match_kind: MatchKind,
@@ -672,27 +697,38 @@ pub struct App {
 impl App {
     #[cfg(test)]
     pub fn new() -> Self {
-        Self::new_internal(None, SaveStore::in_memory(), None)
+        Self::new_internal(None, SaveStore::in_memory(), None, None)
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn new_with_dirs(assets_dir: Option<PathBuf>, data_dir: Option<PathBuf>) -> Self {
-        Self::new_with_dirs_and_lang(assets_dir, data_dir, None)
+        Self::new_with_dirs_and_opts(assets_dir, data_dir, None, None)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn new_with_dirs_and_lang(
         assets_dir: Option<PathBuf>,
         data_dir: Option<PathBuf>,
         lang_override: Option<Locale>,
     ) -> Self {
+        Self::new_with_dirs_and_opts(assets_dir, data_dir, lang_override, None)
+    }
+
+    pub fn new_with_dirs_and_opts(
+        assets_dir: Option<PathBuf>,
+        data_dir: Option<PathBuf>,
+        lang_override: Option<Locale>,
+        theme_override: Option<ThemeId>,
+    ) -> Self {
         let storage = SaveStore::load(data_dir);
-        Self::new_internal(assets_dir, storage, lang_override)
+        Self::new_internal(assets_dir, storage, lang_override, theme_override)
     }
 
     fn new_internal(
         assets_dir: Option<PathBuf>,
         storage: SaveStore,
         lang_override: Option<Locale>,
+        theme_override: Option<ThemeId>,
     ) -> Self {
         let catalog = CardCatalog::embedded();
         let sprites = SpriteRegistry::load(assets_dir);
@@ -769,6 +805,7 @@ impl App {
         let locale = lang_override.unwrap_or(storage.data.locale);
         let graphics = storage.data.graphics;
         let backdrop = storage.data.backdrop;
+        let theme = theme_override.unwrap_or(storage.data.theme);
         let game = Game::demo_showcase();
         let demo_replay = Replay::v2(&export_position(&game), RulesVersion::TurnDrawV1);
         let init_status = match locale {
@@ -797,16 +834,23 @@ impl App {
             gallery_index: default_gallery_index,
             graphics,
             backdrop,
+            theme,
             menu_cursor: 0,
             menu_p1_preset: initial_p1_preset,
             menu_p2_preset: p2_default,
+            menu_hotseat_2p: false,
+            p2_deck: ActiveDeckRef::Preset(p2_default),
             menu_first_player: FirstPlayerChoice::P1,
             ai_difficulty: BotDifficulty::Normal,
             active_deck,
             deck_picker_open: false,
+            deck_picker_for_p2: false,
             deck_picker_cursor: 0,
             menu_history_open: false,
             menu_history_cursor: 0,
+            hotseat_mulligan_player: Player::P1,
+            hotseat_curtain: None,
+            hotseat_last_revealed_player: None,
             match_kind: MatchKind::DemoShowcase,
             match_seed: 701,
             game,
@@ -1688,8 +1732,138 @@ impl App {
         list
     }
 
+    pub fn cycle_theme_next(&mut self) {
+        self.theme = self.theme.next();
+        self.storage.set_theme(self.theme);
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("终端配色主题已切换为：{}", self.theme.label(self.locale)),
+            Locale::ZhTw => format!("終端配色主題已切換為：{}", self.theme.label(self.locale)),
+            Locale::En => format!("Color theme switched to: {}", self.theme.label(self.locale)),
+            Locale::Ja => format!("カラーテーマを変更：{}", self.theme.label(self.locale)),
+        };
+    }
+
+    pub fn cycle_theme_prev(&mut self) {
+        self.theme = self.theme.prev();
+        self.storage.set_theme(self.theme);
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("终端配色主题已切换为：{}", self.theme.label(self.locale)),
+            Locale::ZhTw => format!("終端配色主題已切換為：{}", self.theme.label(self.locale)),
+            Locale::En => format!("Color theme switched to: {}", self.theme.label(self.locale)),
+            Locale::Ja => format!("カラーテーマを変更：{}", self.theme.label(self.locale)),
+        };
+    }
+
+    pub fn is_hotseat(&self) -> bool {
+        self.match_kind == MatchKind::Hotseat2P
+    }
+
+    /// The human player whose hand/perspective is currently active on screen.
+    /// In AI modes this is always `Player::P1`.
+    /// In Hotseat 2P: during Mulligan it tracks `hotseat_mulligan_player`;
+    /// during Playing/Finished it tracks `hotseat_last_revealed_player` so opponent cards
+    /// NEVER leak during placement animations before the Privacy Curtain is revealed.
+    pub fn active_human_player(&self) -> Player {
+        if !self.is_hotseat() {
+            return Player::P1;
+        }
+        if self.game.phase == Phase::Mulligan {
+            self.hotseat_mulligan_player
+        } else {
+            self.hotseat_last_revealed_player.unwrap_or(self.game.turn)
+        }
+    }
+
+    pub fn p2_deck_label(&self) -> String {
+        self.deck_label_for(self.p2_deck, self.locale)
+    }
+
+    pub fn set_p2_deck(&mut self, deck_ref: ActiveDeckRef) {
+        let clamped = match deck_ref {
+            ActiveDeckRef::Preset(idx) => {
+                let p = idx.min(self.catalog.presets().len().saturating_sub(1));
+                self.menu_p2_preset = p;
+                ActiveDeckRef::Preset(p)
+            }
+            ActiveDeckRef::Custom(slot) => ActiveDeckRef::Custom(slot.min(CUSTOM_DECK_SLOTS - 1)),
+        };
+        self.p2_deck = clamped;
+        let lbl = self.p2_deck_label();
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("P2 出战牌组已切换为：{lbl}"),
+            Locale::ZhTw => format!("P2 出戰牌組已切換為：{lbl}"),
+            Locale::En => format!("P2 deck switched to: {lbl}"),
+            Locale::Ja => format!("P2 デッキを切り替えました：{lbl}"),
+        };
+    }
+
+    pub fn cycle_p2_deck(&mut self, dir: i32) {
+        let preset_count = self.catalog.presets().len().max(1);
+        if !self.menu_hotseat_2p {
+            let next = if dir < 0 {
+                (self.menu_p2_preset + preset_count - 1) % preset_count
+            } else {
+                (self.menu_p2_preset + 1) % preset_count
+            };
+            self.menu_p2_preset = next;
+            self.p2_deck = ActiveDeckRef::Preset(next);
+            return;
+        }
+        // In Hotseat 2P, cycle across all valid custom slots + all official presets!
+        let mut pool: Vec<ActiveDeckRef> = Vec::new();
+        for slot in 0..CUSTOM_DECK_SLOTS {
+            let r = ActiveDeckRef::Custom(slot);
+            if self.deck_is_valid(r) {
+                pool.push(r);
+            }
+        }
+        for idx in 0..preset_count {
+            pool.push(ActiveDeckRef::Preset(idx));
+        }
+        if pool.is_empty() {
+            return;
+        }
+        let cur = pool.iter().position(|&r| r == self.p2_deck).unwrap_or(0);
+        let next = if dir < 0 {
+            (cur + pool.len() - 1) % pool.len()
+        } else {
+            (cur + 1) % pool.len()
+        };
+        self.set_p2_deck(pool[next]);
+    }
+
+    pub fn toggle_free_battle_hotseat(&mut self) {
+        self.menu_hotseat_2p = !self.menu_hotseat_2p;
+        if !self.menu_hotseat_2p {
+            self.p2_deck = ActiveDeckRef::Preset(
+                self.menu_p2_preset
+                    .min(self.catalog.presets().len().saturating_sub(1)),
+            );
+        }
+        self.status_line = if self.menu_hotseat_2p {
+            tr4(
+                self.locale,
+                "自由对战已切换为【本地双人热座 2P】（同屏防偷看切换幕 · P1/P2 均可自由选 8 预设/8 自建 · 永不锁卡）",
+                "自由對戰已切換為【本地雙人熱座 2P】（同螢幕防偷看切換幕 · P1/P2 均可自由選 8 預設/8 自建 · 永不鎖卡）",
+                "Free Battle mode: [Hotseat 2P] (anti-peek curtain · P1/P2 pick any preset/custom · zero Career lock)",
+                "フリー対戦：【ローカル 2P ホットシート】（覗き見防止幕・P1/P2自由選択・ロック無し）",
+            )
+            .into()
+        } else {
+            tr4(
+                self.locale,
+                "自由对战已切换为【单人 vs AI】模式",
+                "自由對戰已切換為【單人 vs AI】模式",
+                "Free Battle mode: [Solo vs AI]",
+                "フリー対戦：【ソロ vs AI】モード",
+            )
+            .into()
+        };
+    }
+
     pub fn open_deck_picker(&mut self) {
         self.menu_history_open = false;
+        self.deck_picker_for_p2 = false;
         self.deck_picker_open = true;
         let entries = self.deck_picker_entries();
         self.deck_picker_cursor = entries
@@ -1702,6 +1876,64 @@ impl App {
             "Pick Battle Deck (8 Custom + 8 Presets): [Up/Dn]Select [Enter]Equip [E]Edit [Esc]Close",
         )
         .into();
+    }
+
+    pub fn open_p2_deck_picker(&mut self) {
+        self.menu_history_open = false;
+        self.deck_picker_for_p2 = true;
+        self.deck_picker_open = true;
+        let entries = self.deck_picker_entries();
+        self.deck_picker_cursor = entries.iter().position(|&e| e == self.p2_deck).unwrap_or(0);
+        self.status_line = tr4(
+            self.locale,
+            "选择 P2 出战牌组（8 自建槽位 + 8 官方预设，免生涯锁）：[↑/↓]选择 [Enter]确认 [Esc]取消",
+            "選擇 P2 出戰牌組（8 自建槽位 + 8 官方預設，免生涯鎖）：[↑/↓]選擇 [Enter]確認 [Esc]取消",
+            "Pick P2 Battle Deck (8 Custom + 8 Presets, Career-exempt): [Up/Dn]Select [Enter]Equip [Esc]Close",
+            "P2 使用デッキ選択（自作8枠+公式8組・ロック無し）：[↑/↓]選択 [Enter]決定 [Esc]閉じる",
+        )
+        .into();
+    }
+
+    pub fn reveal_hotseat_curtain(&mut self) {
+        let Some(curtain) = self.hotseat_curtain.take() else {
+            return;
+        };
+        let next_p = curtain.next_player;
+        self.hotseat_last_revealed_player = Some(next_p);
+        match curtain.reason {
+            HotseatCurtainReason::OpeningMulligan => {
+                self.hotseat_mulligan_player = next_p;
+                self.mulligan_cursor = 0;
+                self.mulligan_marks = [false; OPENING_HAND_SIZE];
+                self.update_mulligan_status();
+            }
+            HotseatCurtainReason::TurnHandoff => {
+                self.play_state = PlayInputState::SelectCard;
+                self.selected_hand = None;
+                let hand_len = self.game.hands[next_p.index()].len();
+                if hand_len == 0 {
+                    self.hand_cursor = 0;
+                } else if self.hand_cursor >= hand_len {
+                    self.hand_cursor = hand_len - 1;
+                }
+                self.board_col = if next_p == Player::P1 { 0 } else { COLS - 1 };
+                let p_tag = if next_p == Player::P1 { "P1" } else { "P2" };
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!(
+                        "{p_tag} 回合 [选牌态]：←/→选手牌 · Enter/1-9锁定落子 · Tab/I检视棋盘 · P过牌"
+                    ),
+                    Locale::ZhTw => format!(
+                        "{p_tag} 回合 [選牌態]：←/→選手牌 · Enter/1-9鎖定落子 · Tab/I檢視棋盤 · P過牌"
+                    ),
+                    Locale::En => format!(
+                        "{p_tag} Turn [SelectCard]: Lt/Rt hand · Enter/1-9 lock · Tab/I inspect · P pass"
+                    ),
+                    Locale::Ja => format!(
+                        "{p_tag} ターン [手札選択]：←/→選択・Enter/1-9配置・Tab/I確認・Pパス"
+                    ),
+                };
+            }
+        }
     }
 
     /// `[E]` Edit active battle deck in Codex Workshop.
@@ -1762,6 +1994,7 @@ impl App {
             || self.pause_menu_open
             || self.controls_open
             || self.game.phase == Phase::Mulligan
+            || self.hotseat_curtain.is_some()
         {
             return;
         }
@@ -1824,6 +2057,54 @@ impl App {
                         ),
                     };
                     self.drain_instant_presentation();
+                } else if self.is_hotseat() {
+                    // Local 2-Player Hotseat: NEVER invoke AI; raise Privacy Curtain whenever turn switches!
+                    if self.hotseat_last_revealed_player != Some(turn) {
+                        self.play_state = PlayInputState::SelectCard;
+                        self.selected_hand = None;
+                        self.hand_cursor = 0;
+                        self.hotseat_curtain = Some(HotseatCurtain {
+                            next_player: turn,
+                            reason: HotseatCurtainReason::TurnHandoff,
+                        });
+                        let p_tag = if turn == Player::P1 { "P1" } else { "P2" };
+                        self.status_line = match self.locale {
+                            Locale::ZhCn => format!(
+                                "防偷看切换幕：请将屏幕交给 {p_tag}，按 [Enter/Space] 翻开手牌"
+                            ),
+                            Locale::ZhTw => format!(
+                                "防偷看切換幕：請將螢幕交給 {p_tag}，按 [Enter/Space] 翻開手牌"
+                            ),
+                            Locale::En => format!(
+                                "Privacy Handoff: Pass controls to {p_tag} · Press [Enter/Space] to reveal hand"
+                            ),
+                            Locale::Ja => format!(
+                                "覗き見防止幕：{p_tag} へ交代してください · [Enter/Space] で手札表示"
+                            ),
+                        };
+                    } else {
+                        self.play_state = PlayInputState::SelectCard;
+                        self.selected_hand = None;
+                        let hand_len = self.game.hands[turn.index()].len();
+                        if hand_len > 0 && self.hand_cursor >= hand_len {
+                            self.hand_cursor = hand_len - 1;
+                        }
+                        let p_tag = if turn == Player::P1 { "P1" } else { "P2" };
+                        self.status_line = match self.locale {
+                            Locale::ZhCn => format!(
+                                "{p_tag} 回合 [选牌态]：←/→选手牌 · Enter/1-9锁定落子 · Tab/I检视棋盘 · P过牌"
+                            ),
+                            Locale::ZhTw => format!(
+                                "{p_tag} 回合 [選牌態]：←/→選手牌 · Enter/1-9鎖定落子 · Tab/I檢視棋盤 · P過牌"
+                            ),
+                            Locale::En => format!(
+                                "{p_tag} Turn [SelectCard]: Lt/Rt hand · Enter/1-9 lock · Tab/I inspect · P pass"
+                            ),
+                            Locale::Ja => format!(
+                                "{p_tag} ターン [手札選択]：←/→選択・Enter/1-9配置・Tab/I確認・Pパス"
+                            ),
+                        };
+                    }
                 } else if turn == Player::P2 {
                     self.presenter.start_opponent_think(speed);
                     self.status_line = match self.locale {
@@ -2245,6 +2526,9 @@ impl App {
                 self.selected_hand = None;
                 self.mulligan_marks = [false; OPENING_HAND_SIZE];
                 self.show_finished_overlay = false;
+                self.hotseat_curtain = None;
+                self.hotseat_last_revealed_player = None;
+                self.hotseat_mulligan_player = Player::P1;
                 self.presenter
                     .start_opening_banner(self.game.turn, self.controls.anim_speed);
                 self.status_line = match self.locale {
@@ -2749,7 +3033,12 @@ impl App {
 
     /// Launch a Free Battle using the globally selected `active_deck` (any Custom Slot 1..8 or
     /// Official Preset 1..8). ALWAYS exempt from Career Mode card collection locks!
+    /// When `menu_hotseat_2p` is enabled, launches Local 2-Player Hotseat PvP instead of vs AI.
     pub fn start_active_deck_match(&mut self, increment_seed: bool) {
+        if self.menu_hotseat_2p {
+            self.start_hotseat_match(increment_seed);
+            return;
+        }
         let deck = match self.validate_active_deck_structural() {
             Ok(d) => d,
             Err(msg) => {
@@ -2762,6 +3051,98 @@ impl App {
             ActiveDeckRef::Preset(_) => MatchKind::FullPreset,
         };
         self.start_match_with_p1_deck(deck, kind, increment_seed);
+    }
+
+    /// Launch a Local 2-Player Hotseat PvP match (ALWAYS exempt from Career locks).
+    /// Both P1 and P2 can freely use any of the 8 Official Presets or 8 valid Custom Deck Slots.
+    pub fn start_hotseat_match(&mut self, increment_seed: bool) {
+        let p1_deck = match self.validate_active_deck_structural() {
+            Ok(d) => d,
+            Err(msg) => {
+                self.status_line = msg;
+                return;
+            }
+        };
+        let p2_deck = self.deck_cards_for(self.p2_deck);
+        if validate_deck(&p2_deck, self.catalog).is_err() {
+            self.status_line = tr4(
+                self.locale,
+                "P2 牌组尚未满 15 张或不符合构筑规则，请按 [X] 或 [←/→] 切换合法 P2 牌组",
+                "P2 牌組尚未滿 15 張或不符合構築規則，請按 [X] 或 [←/→] 切換合法 P2 牌組",
+                "P2 deck is incomplete/invalid (needs 15 legal cards) — press [X] or [Lt/Rt] to switch",
+                "P2 デッキが不完全です（15枚必要）— [X] または [←/→] で有効なデッキを選択してください",
+            )
+            .into();
+            return;
+        }
+        if increment_seed {
+            self.match_seed = self.match_seed.wrapping_add(37).max(1);
+        }
+        let first_player = self.menu_first_player.resolve(self.match_seed);
+        match create_game_with_catalog(
+            [&p1_deck, &p2_deck],
+            self.match_seed,
+            first_player,
+            RulesVersion::TurnDrawV1,
+            self.catalog,
+        ) {
+            Ok(game) => {
+                self.match_kind = MatchKind::Hotseat2P;
+                self.active_opponent_npc_id = None;
+                self.active_bot_strategy = BotStrategy::Neutral;
+                self.match_archived = false;
+                self.last_match_rewards = None;
+                self.active_replay = Some(Replay::v1(
+                    [&p1_deck, &p2_deck],
+                    self.match_seed,
+                    first_player,
+                    RulesVersion::TurnDrawV1,
+                ));
+                self.game = game;
+                self.screen = ScreenMode::Tabletop;
+                self.play_state = PlayInputState::SelectCard;
+                self.pause_menu_open = false;
+                self.presenter.reset();
+                self.board_row = 1;
+                self.board_col = 0;
+                self.hand_cursor = 0;
+                self.selected_hand = None;
+                self.mulligan_cursor = 0;
+                self.mulligan_marks = [false; OPENING_HAND_SIZE];
+                self.show_finished_overlay = false;
+                self.hotseat_mulligan_player = Player::P1;
+                self.hotseat_curtain = None;
+                self.hotseat_last_revealed_player = Some(Player::P1);
+                let first_tag = if first_player == Player::P1 {
+                    tr4(self.locale, "P1 先手", "P1 先手", "P1 First", "P1 先攻")
+                } else {
+                    tr4(self.locale, "P2 先手", "P2 先手", "P2 First", "P2 先攻")
+                };
+                let p1_label = self.active_deck_label();
+                let p2_label = self.p2_deck_label();
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!(
+                        "本地双人 2P · P1 起手换牌（{p1_label} vs {p2_label} · {first_tag} · Seed {}）：[Space/1-5]勾选，[Enter]确认",
+                        self.match_seed
+                    ),
+                    Locale::ZhTw => format!(
+                        "本地雙人 2P · P1 起手換牌（{p1_label} vs {p2_label} · {first_tag} · Seed {}）：[Space/1-5]勾選，[Enter]確認",
+                        self.match_seed
+                    ),
+                    Locale::En => format!(
+                        "Hotseat 2P · P1 Mulligan ({p1_label} vs {p2_label} · {first_tag} · Seed {}): [Space/1-5]Toggle, [Enter]Confirm",
+                        self.match_seed
+                    ),
+                    Locale::Ja => format!(
+                        "ローカル 2P · P1 マリガン（{p1_label} vs {p2_label}・{first_tag}・Seed {}）：[Space/1-5]選択 [Enter]決定",
+                        self.match_seed
+                    ),
+                };
+            }
+            Err(err) => {
+                self.status_line = format!("创建本地双人对局失败：{err}");
+            }
+        }
     }
 
     fn start_match_with_p1_deck(
@@ -2813,6 +3194,9 @@ impl App {
                 self.mulligan_cursor = 0;
                 self.mulligan_marks = [false; OPENING_HAND_SIZE];
                 self.show_finished_overlay = false;
+                self.hotseat_curtain = None;
+                self.hotseat_last_revealed_player = None;
+                self.hotseat_mulligan_player = Player::P1;
                 let first_tag = if first_player == Player::P1 {
                     tr(self.locale, "P1 先手", "P1 First")
                 } else {
@@ -2977,6 +3361,9 @@ impl App {
                 self.mulligan_cursor = 0;
                 self.mulligan_marks = [false; OPENING_HAND_SIZE];
                 self.show_finished_overlay = false;
+                self.hotseat_curtain = None;
+                self.hotseat_last_revealed_player = None;
+                self.hotseat_mulligan_player = Player::P1;
 
                 let opp_name = challenger.display_name(self.locale);
                 let diff_tag = difficulty_label(self.ai_difficulty, self.locale);
@@ -3024,6 +3411,9 @@ impl App {
 
     pub fn active_opponent_display_name(&self) -> String {
         match &self.match_kind {
+            MatchKind::Hotseat2P => {
+                return format!("P2 ({})", self.p2_deck_label());
+            }
             MatchKind::Tournament { round, .. } => {
                 if let Some(spec) = TournamentCatalog::embedded().round(*round) {
                     return spec.opponent_name(self.locale).to_string();
@@ -3058,6 +3448,18 @@ impl App {
     fn current_match_titles(&self) -> (String, String) {
         match &self.match_kind {
             MatchKind::DemoShowcase => ("8卡样张残局".into(), "Demo Showcase".into()),
+            MatchKind::Hotseat2P => (
+                format!(
+                    "本地双人 2P：{} vs {}",
+                    self.deck_label_for(self.active_deck, Locale::ZhCn),
+                    self.deck_label_for(self.p2_deck, Locale::ZhCn)
+                ),
+                format!(
+                    "Hotseat 2P: {} vs {}",
+                    self.deck_label_for(self.active_deck, Locale::En),
+                    self.deck_label_for(self.p2_deck, Locale::En)
+                ),
+            ),
             MatchKind::CustomDeck | MatchKind::FullPreset => (
                 format!(
                     "{} vs {}",
@@ -3292,6 +3694,7 @@ impl App {
     fn rematch_current_kind(&mut self, increment_seed: bool) {
         match self.match_kind.clone() {
             MatchKind::DemoShowcase => self.start_demo_showcase(),
+            MatchKind::Hotseat2P => self.start_hotseat_match(increment_seed),
             MatchKind::CustomDeck | MatchKind::FullPreset => {
                 self.start_active_deck_match(increment_seed)
             }
@@ -4142,33 +4545,42 @@ impl App {
                     .map(|c| c.id)
             }
             ScreenMode::Tabletop => {
+                if self.hotseat_curtain.is_some() {
+                    return None;
+                }
+                let actor = self.active_human_player();
+                let hand = &self.game.hands[actor.index()];
                 if self.game.phase == Phase::Mulligan {
-                    return self.game.hands[0].get(self.mulligan_cursor).copied();
+                    return hand.get(self.mulligan_cursor).copied();
                 }
                 match self.play_state {
-                    PlayInputState::SelectCard => self.game.hands[0].get(self.hand_cursor).copied(),
+                    PlayInputState::SelectCard => hand.get(self.hand_cursor).copied(),
                     PlayInputState::PlaceCard => self
                         .selected_hand
-                        .and_then(|h| self.game.hands[0].get(h).copied())
-                        .or_else(|| self.game.hands[0].get(self.hand_cursor).copied()),
+                        .and_then(|h| hand.get(h).copied())
+                        .or_else(|| hand.get(self.hand_cursor).copied()),
                     PlayInputState::InspectBoard => self.game.board[self.board_row][self.board_col]
                         .card
                         .as_ref()
                         .map(|c| c.id)
-                        .or_else(|| self.game.hands[0].get(self.hand_cursor).copied()),
+                        .or_else(|| hand.get(self.hand_cursor).copied()),
                 }
             }
         }
     }
 
     pub fn current_move_preview(&self) -> Option<MovePreview> {
-        if self.game.phase != Phase::Playing || self.play_state != PlayInputState::PlaceCard {
+        if self.game.phase != Phase::Playing
+            || self.play_state != PlayInputState::PlaceCard
+            || self.hotseat_curtain.is_some()
+        {
             return None;
         }
         let h = self.selected_hand?;
+        let actor = self.active_human_player();
         simulate_move_preview_with_catalog(
             &self.game,
-            Player::P1,
+            actor,
             h,
             self.board_row,
             self.board_col,
@@ -4177,13 +4589,17 @@ impl App {
     }
 
     pub fn is_legal_target(&self, row: usize, col: usize) -> bool {
-        if self.game.phase != Phase::Playing || self.play_state != PlayInputState::PlaceCard {
+        if self.game.phase != Phase::Playing
+            || self.play_state != PlayInputState::PlaceCard
+            || self.hotseat_curtain.is_some()
+        {
             return false;
         }
         let Some(h) = self.selected_hand else {
             return false;
         };
-        legal_moves_with_catalog(&self.game, Player::P1, self.catalog)
+        let actor = self.active_human_player();
+        legal_moves_with_catalog(&self.game, actor, self.catalog)
             .iter()
             .any(|m| m.hand_index == h && m.row == row && m.col == col)
     }
@@ -4502,6 +4918,9 @@ impl App {
                 )
                 .into();
             }
+            KeyCode::Char('t') | KeyCode::Char('T') => {
+                self.cycle_theme_next();
+            }
             KeyCode::Up | KeyCode::Char('w') | KeyCode::Char('W') => {
                 self.on_controls_modal_action(InputAction::MoveUp);
             }
@@ -4548,6 +4967,9 @@ impl App {
                     self.controls.swap_confirm_cancel = !self.controls.swap_confirm_cancel;
                     self.storage.set_controls(self.controls.clone());
                 }
+                n if n == CONTROLS_MODAL_THEME_ROW => {
+                    self.cycle_theme_prev();
+                }
                 _ => {}
             },
             InputAction::MoveRight | InputAction::Confirm => match self.controls_cursor {
@@ -4563,7 +4985,12 @@ impl App {
                     self.controls.swap_confirm_cancel = !self.controls.swap_confirm_cancel;
                     self.storage.set_controls(self.controls.clone());
                 }
-                n if (3..CONTROLS_MODAL_ROWS).contains(&n) && action == InputAction::Confirm => {
+                n if n == CONTROLS_MODAL_THEME_ROW => {
+                    self.cycle_theme_next();
+                }
+                n if (3..CONTROLS_MODAL_THEME_ROW).contains(&n)
+                    && action == InputAction::Confirm =>
+                {
                     let target = RebindableAction::ALL[n - 3];
                     self.controls_capture = ControlsCaptureMode::WaitingInput(target);
                     self.status_line = match self.locale {
@@ -4662,6 +5089,7 @@ impl App {
         match code {
             KeyCode::Esc | KeyCode::Char('d') | KeyCode::Char('D') => {
                 self.deck_picker_open = false;
+                self.deck_picker_for_p2 = false;
             }
             KeyCode::Up | KeyCode::Char('w') | KeyCode::Char('W') => {
                 self.deck_picker_cursor = (self.deck_picker_cursor + count - 1) % count;
@@ -4686,11 +5114,17 @@ impl App {
             }
             KeyCode::Enter | KeyCode::Char(' ') => {
                 let target = entries[self.deck_picker_cursor.min(count - 1)];
-                self.set_active_deck(target);
+                if self.deck_picker_for_p2 {
+                    self.set_p2_deck(target);
+                } else {
+                    self.set_active_deck(target);
+                }
                 self.deck_picker_open = false;
+                self.deck_picker_for_p2 = false;
             }
             KeyCode::Char('e') | KeyCode::Char('E') => {
                 let target = entries[self.deck_picker_cursor.min(count - 1)];
+                self.deck_picker_for_p2 = false;
                 self.set_active_deck(target);
                 self.edit_active_deck_in_codex();
             }
@@ -4734,7 +5168,6 @@ impl App {
         }
 
         let nav_count = MenuItem::ALL.len();
-        let preset_count = self.catalog.presets().len().max(1);
         match code {
             KeyCode::Up => {
                 self.menu_cursor = (self.menu_cursor + nav_count - 1) % nav_count;
@@ -4743,10 +5176,20 @@ impl App {
                 self.menu_cursor = (self.menu_cursor + 1) % nav_count;
             }
             KeyCode::Left => {
-                self.menu_p2_preset = (self.menu_p2_preset + preset_count - 1) % preset_count;
+                self.cycle_p2_deck(-1);
             }
             KeyCode::Right | KeyCode::Char('o') | KeyCode::Char('O') => {
-                self.menu_p2_preset = (self.menu_p2_preset + 1) % preset_count;
+                self.cycle_p2_deck(1);
+            }
+            KeyCode::Char('v') | KeyCode::Char('V') => {
+                self.toggle_free_battle_hotseat();
+            }
+            KeyCode::Char('x') | KeyCode::Char('X') => {
+                if self.menu_hotseat_2p {
+                    self.open_p2_deck_picker();
+                } else {
+                    self.cycle_p2_deck(1);
+                }
             }
             KeyCode::Tab => {
                 self.toggle_career_mode();
@@ -5090,6 +5533,7 @@ impl App {
         let (sr, sc) = snap_board_cursor_to_legal(
             play.session.game(),
             self.catalog,
+            Player::P1,
             idx,
             play.board_row,
             play.board_col,
@@ -5690,6 +6134,17 @@ impl App {
 
     fn on_tabletop_key(&mut self, key: KeyEvent) {
         let code = key.code;
+        if self.hotseat_curtain.is_some() {
+            match code {
+                KeyCode::Enter | KeyCode::Char(' ') => self.reveal_hotseat_curtain(),
+                KeyCode::Esc => {
+                    self.pause_menu_open = true;
+                    self.pause_menu_cursor = 0;
+                }
+                _ => {}
+            }
+            return;
+        }
         match self.game.phase {
             Phase::Mulligan => {
                 self.on_mulligan_key(code);
@@ -5726,6 +6181,17 @@ impl App {
     }
 
     fn on_tabletop_action(&mut self, action: InputAction) {
+        if self.hotseat_curtain.is_some() {
+            match action {
+                InputAction::Confirm | InputAction::SkipAnim => self.reveal_hotseat_curtain(),
+                InputAction::Cancel => {
+                    self.pause_menu_open = true;
+                    self.pause_menu_cursor = 0;
+                }
+                _ => {}
+            }
+            return;
+        }
         match self.game.phase {
             Phase::Mulligan => {
                 match action {
@@ -5774,11 +6240,14 @@ impl App {
             return;
         }
 
-        // Safety check: if somehow P2 is to act while presenter is idle, kick off CheckNextTurn
-        if self.game.turn != Player::P1 {
+        // Safety check: in AI modes, if P2 is to act while presenter is idle, kick off CheckNextTurn.
+        // In Hotseat 2P, if turn belongs to the other human player not yet revealed, raise Privacy Curtain.
+        let actor = self.active_human_player();
+        if self.game.turn != actor || (!self.is_hotseat() && self.game.turn != Player::P1) {
             self.handle_presenter_command(PresenterCommand::CheckNextTurn);
             return;
         }
+        let hand_len = self.game.hands[actor.index()].len();
 
         match action {
             InputAction::Rematch => {
@@ -5786,16 +6255,26 @@ impl App {
                 return;
             }
             InputAction::Pass => {
-                if self.exec_pass_move(Player::P1).is_ok() {
+                if self.exec_pass_move(actor).is_ok() {
                     self.selected_hand = None;
                     self.play_state = PlayInputState::SelectCard;
-                    self.status_line = tr(self.locale, "你选择了 PASS", "You passed").into();
+                    self.status_line = if self.is_hotseat() {
+                        let p_tag = if actor == Player::P1 { "P1" } else { "P2" };
+                        match self.locale {
+                            Locale::ZhCn => format!("{p_tag} 选择了 PASS"),
+                            Locale::ZhTw => format!("{p_tag} 選擇了 PASS"),
+                            Locale::En => format!("{p_tag} passed"),
+                            Locale::Ja => format!("{p_tag} がパスしました"),
+                        }
+                    } else {
+                        tr(self.locale, "你选择了 PASS", "You passed").into()
+                    };
                     self.handle_presenter_command(PresenterCommand::CheckNextTurn);
                 }
                 return;
             }
             InputAction::SelectSlot(idx) => {
-                if idx < self.game.hands[0].len() {
+                if idx < hand_len {
                     self.select_hand_slot(idx);
                 }
                 return;
@@ -5810,13 +6289,13 @@ impl App {
                     self.hand_cursor = self.hand_cursor.saturating_sub(1);
                 }
                 InputAction::MoveRight => {
-                    if self.hand_cursor + 1 < self.game.hands[0].len() {
+                    if self.hand_cursor + 1 < hand_len {
                         self.hand_cursor += 1;
                     }
                 }
                 InputAction::MoveUp | InputAction::MoveDown => {}
                 InputAction::Confirm => {
-                    if self.hand_cursor < self.game.hands[0].len() {
+                    if self.hand_cursor < hand_len {
                         self.select_hand_slot(self.hand_cursor);
                     }
                 }
@@ -5903,7 +6382,8 @@ impl App {
     }
 
     fn on_mulligan_key(&mut self, code: KeyCode) {
-        let hand_len = self.game.hands[0].len().min(OPENING_HAND_SIZE);
+        let actor = self.active_human_player();
+        let hand_len = self.game.hands[actor.index()].len().min(OPENING_HAND_SIZE);
         if hand_len == 0 {
             return;
         }
@@ -5952,18 +6432,29 @@ impl App {
 
     fn update_mulligan_status(&mut self) {
         let count = self.mulligan_marks.iter().filter(|&&m| m).count();
+        let prefix = if self.is_hotseat() {
+            if self.hotseat_mulligan_player == Player::P1 {
+                "P1 "
+            } else {
+                "P2 "
+            }
+        } else {
+            ""
+        };
         self.status_line = match self.locale {
             Locale::ZhCn => format!(
-                "开局换牌：已勾选 {count}/5 张 — [Space/1-5]勾选 [A]全选/清空 [Enter]确认开局"
+                "{prefix}开局换牌：已勾选 {count}/5 张 — [Space/1-5]勾选 [A]全选/清空 [Enter]确认"
             ),
             Locale::ZhTw => format!(
-                "開局換牌：已勾選 {count}/5 張 — [Space/1-5]勾選 [A]全選/清空 [Enter]確認開局"
+                "{prefix}開局換牌：已勾選 {count}/5 張 — [Space/1-5]勾選 [A]全選/清空 [Enter]確認"
             ),
             Locale::En => {
-                format!("Mulligan: {count}/5 marked — [Space/1-5]Toggle [A]All [Enter]Confirm")
+                format!(
+                    "{prefix}Mulligan: {count}/5 marked — [Space/1-5]Toggle [A]All [Enter]Confirm"
+                )
             }
             Locale::Ja => {
-                format!("マリガン：{count}/5枚選択 — [Space/1-5]切替 [A]全選択 [Enter]開始")
+                format!("{prefix}マリガン：{count}/5枚選択 — [Space/1-5]切替 [A]全選択 [Enter]決定")
             }
         };
     }
@@ -5972,14 +6463,91 @@ impl App {
         if self.game.phase != Phase::Mulligan {
             return;
         }
-        let p1_indices: Vec<usize> = self
+        let chosen_indices: Vec<usize> = self
             .mulligan_marks
             .iter()
             .enumerate()
             .filter_map(|(i, &mark)| if mark { Some(i) } else { None })
             .collect();
 
-        if let Err(err) = self.exec_mulligan_player(Player::P1, &p1_indices) {
+        if self.is_hotseat() {
+            let actor = self.hotseat_mulligan_player;
+            if let Err(err) = self.exec_mulligan_player(actor, &chosen_indices) {
+                self.status_line = format!("换牌失败：{err}");
+                return;
+            }
+            let swapped = chosen_indices.len();
+            self.mulligan_marks = [false; OPENING_HAND_SIZE];
+            self.mulligan_cursor = 0;
+
+            if actor == Player::P1 {
+                self.game
+                    .history
+                    .push(format!("P1 起手换牌完成（换 {swapped} 张）"));
+                self.hotseat_mulligan_player = Player::P2;
+                self.hotseat_curtain = Some(HotseatCurtain {
+                    next_player: Player::P2,
+                    reason: HotseatCurtainReason::OpeningMulligan,
+                });
+                self.status_line = tr4(
+                    self.locale,
+                    "P1 换牌完成 · 防偷看切换幕：请交给 P2，按 [Enter/Space] 翻开 P2 起手牌",
+                    "P1 換牌完成 · 防偷看切換幕：請交給 P2，按 [Enter/Space] 翻開 P2 起手牌",
+                    "P1 mulligan done · Privacy Curtain: pass to P2 & press [Enter/Space] to reveal P2 hand",
+                    "P1 マリガン完了 · 覗き見防止幕：P2 へ交代し [Enter/Space] で手札を表示",
+                )
+                .into();
+                return;
+            }
+
+            // P2 finished Mulligan -> Game enters Phase::Playing
+            self.game
+                .history
+                .push(format!("P2 起手换牌完成（换 {swapped} 张）"));
+            self.hand_cursor = 0;
+            self.selected_hand = None;
+            self.play_state = PlayInputState::SelectCard;
+            self.show_finished_overlay = false;
+            self.board_row = 1;
+            self.board_col = if self.game.turn == Player::P1 {
+                0
+            } else {
+                COLS - 1
+            };
+
+            if self.game.turn != Player::P2 {
+                // Turn belongs to P1 while P2 was just looking at the screen -> raise anti-peek curtain!
+                self.hotseat_curtain = Some(HotseatCurtain {
+                    next_player: self.game.turn,
+                    reason: HotseatCurtainReason::TurnHandoff,
+                });
+                self.status_line = tr4(
+                    self.locale,
+                    "双人换牌完成 · 防偷看切换幕：P1 先手，请交给 P1 按 [Enter/Space] 开战",
+                    "雙人換牌完成 · 防偷看切換幕：P1 先手，請交給 P1 按 [Enter/Space] 開戰",
+                    "Both mulligans done · Privacy Curtain: P1 first — pass to P1 & press [Enter/Space]",
+                    "マリガン完了 · 覗き見防止幕：P1 先攻 — P1 へ交代し [Enter/Space] で開始",
+                )
+                .into();
+            } else {
+                // P2 goes first and is already looking at the screen
+                self.hotseat_last_revealed_player = Some(Player::P2);
+                self.presenter
+                    .start_opening_banner(Player::P2, self.controls.anim_speed);
+                self.status_line = tr4(
+                    self.locale,
+                    "双人换牌完成（P2 先手）— ←/→选手牌 · Enter/1-5锁定落子",
+                    "雙人換牌完成（P2 先手）— ←/→選手牌 · Enter/1-5鎖定落子",
+                    "Both mulligans done (P2 first) — Lt/Rt hand · Enter/1-5 lock",
+                    "マリガン完了（P2 先攻）— ←/→手札選択・Enter/1-5配置",
+                )
+                .into();
+                self.drain_instant_presentation();
+            }
+            return;
+        }
+
+        if let Err(err) = self.exec_mulligan_player(Player::P1, &chosen_indices) {
             self.status_line = format!("换牌失败：{err}");
             return;
         }
@@ -5997,7 +6565,7 @@ impl App {
         self.board_row = 1;
         self.board_col = 0;
 
-        let p1_swapped = p1_indices.len();
+        let p1_swapped = chosen_indices.len();
         let ai_swapped = ai_indices.len();
         self.game.history.push(format!(
             "开局换牌完成（P1 换 {p1_swapped} 张，AI 换 {ai_swapped} 张）"
@@ -6099,13 +6667,19 @@ impl App {
             if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
                 for &(deck_ref, rect) in &self.hit_map.deck_picker_rows {
                     if rect.contains(pos) {
-                        self.set_active_deck(deck_ref);
+                        if self.deck_picker_for_p2 {
+                            self.set_p2_deck(deck_ref);
+                        } else {
+                            self.set_active_deck(deck_ref);
+                        }
                         self.deck_picker_open = false;
+                        self.deck_picker_for_p2 = false;
                         return;
                     }
                 }
             } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                 self.deck_picker_open = false;
+                self.deck_picker_for_p2 = false;
             }
             return;
         }
@@ -6175,11 +6749,22 @@ impl App {
                     }
                     if self
                         .hit_map
+                        .menu_btn_vs_mode
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.toggle_free_battle_hotseat();
+                        return;
+                    }
+                    if self
+                        .hit_map
                         .menu_btn_ai_deck
                         .is_some_and(|r| r.contains(pos))
                     {
-                        let n = self.catalog.presets().len().max(1);
-                        self.menu_p2_preset = (self.menu_p2_preset + 1) % n;
+                        if self.menu_hotseat_2p {
+                            self.open_p2_deck_picker();
+                        } else {
+                            self.cycle_p2_deck(1);
+                        }
                         return;
                     }
                     if self
@@ -6544,10 +7129,23 @@ impl App {
                 }
             }
             ScreenMode::Tabletop => {
+                if self.hotseat_curtain.is_some() {
+                    if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left))
+                        && self
+                            .hit_map
+                            .hotseat_btn_reveal
+                            .is_none_or(|r| r.contains(pos))
+                    {
+                        self.reveal_hotseat_curtain();
+                    }
+                    return;
+                }
+                let actor = self.active_human_player();
+                let actor_hand_len = self.game.hands[actor.index()].len();
                 if self.game.phase == Phase::Mulligan {
                     if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
                         for (idx, rect) in self.hit_map.mulligan_cards.iter().enumerate() {
-                            if rect.contains(pos) && idx < self.game.hands[0].len() {
+                            if rect.contains(pos) && idx < actor_hand_len {
                                 self.mulligan_cursor = idx;
                                 self.toggle_mulligan_slot(idx);
                                 return;
@@ -6562,7 +7160,7 @@ impl App {
                         }
                     } else if matches!(mouse.kind, MouseEventKind::Moved) {
                         for (idx, rect) in self.hit_map.mulligan_cards.iter().enumerate() {
-                            if rect.contains(pos) && idx < self.game.hands[0].len() {
+                            if rect.contains(pos) && idx < actor_hand_len {
                                 self.mulligan_cursor = idx;
                                 return;
                             }
@@ -6629,7 +7227,7 @@ impl App {
                     }
                     MouseEventKind::Down(MouseButton::Left) => {
                         for (idx, rect) in self.hit_map.hand_slots.iter().enumerate() {
-                            if rect.contains(pos) && idx < self.game.hands[0].len() {
+                            if rect.contains(pos) && idx < actor_hand_len {
                                 self.select_hand_slot(idx);
                                 return;
                             }
@@ -6656,7 +7254,8 @@ impl App {
     }
 
     pub fn select_hand_slot(&mut self, idx: usize) {
-        if idx >= self.game.hands[0].len() {
+        let actor = self.active_human_player();
+        if idx >= self.game.hands[actor.index()].len() {
             return;
         }
         self.hand_cursor = idx;
@@ -6665,13 +7264,14 @@ impl App {
         let (sr, sc) = snap_board_cursor_to_legal(
             &self.game,
             self.catalog,
+            actor,
             idx,
             self.board_row,
             self.board_col,
         );
         self.board_row = sr;
         self.board_col = sc;
-        if let Some(def) = self.game.hands[0]
+        if let Some(def) = self.game.hands[actor.index()]
             .get(idx)
             .and_then(|&id| self.card_def(id))
         {
@@ -6703,7 +7303,11 @@ impl App {
     }
 
     fn try_play_selected(&mut self, row: usize, col: usize) {
-        if self.game.phase != Phase::Playing || self.game.turn != Player::P1 {
+        let actor = self.active_human_player();
+        if self.game.phase != Phase::Playing
+            || self.game.turn != actor
+            || self.hotseat_curtain.is_some()
+        {
             return;
         }
         let Some(hand_idx) = self.selected_hand else {
@@ -6716,16 +7320,26 @@ impl App {
             return;
         };
         let ev_start = self.game.events.len();
-        match self.exec_play_move(Player::P1, hand_idx, row, col) {
+        match self.exec_play_move(actor, hand_idx, row, col) {
             Ok(()) => {
                 self.selected_hand = None;
                 self.play_state = PlayInputState::SelectCard;
-                if self.hand_cursor >= self.game.hands[0].len() {
-                    self.hand_cursor = self.game.hands[0].len().saturating_sub(1);
+                let hand_len = self.game.hands[actor.index()].len();
+                if self.hand_cursor >= hand_len {
+                    self.hand_cursor = hand_len.saturating_sub(1);
                 }
                 let groups = extract_event_groups(&self.game.events[ev_start..]);
-                self.presenter
-                    .start_p1_commit(row, col, groups, self.controls.anim_speed);
+                if actor == Player::P1 {
+                    self.presenter
+                        .start_p1_commit(row, col, groups, self.controls.anim_speed);
+                } else {
+                    self.presenter.start_opponent_commit(
+                        row,
+                        col,
+                        groups,
+                        self.controls.anim_speed,
+                    );
+                }
                 self.drain_instant_presentation();
             }
             Err(_) => {
@@ -6733,7 +7347,7 @@ impl App {
                 self.presenter
                     .flash_error(row, col, self.controls.anim_speed);
                 let tile = &self.game.board[row][col];
-                let card = self.game.hands[0]
+                let card = self.game.hands[actor.index()]
                     .get(hand_idx)
                     .and_then(|&id| self.card_def(id));
                 self.status_line = if let Some(def) = card {
@@ -6751,10 +7365,10 @@ impl App {
                             "Tile occupied (Esc to unlock)",
                         )
                         .into()
-                    } else if tile.owner != Some(Player::P1) {
+                    } else if tile.owner != Some(actor) {
                         tr(
                             self.locale,
-                            "非法位置：仅可落在己方绿色棋子格（按 Esc 退回选牌）",
+                            "非法位置：仅可落在己方棋子格（按 Esc 退回选牌）",
                             "Illegal tile: must place on allied pawn tile (Esc to unlock)",
                         )
                         .into()
@@ -6787,11 +7401,12 @@ impl App {
 fn snap_board_cursor_to_legal(
     game: &Game,
     catalog: &CardCatalog,
+    player: Player,
     hand_idx: usize,
     cur_row: usize,
     cur_col: usize,
 ) -> (usize, usize) {
-    let legals: Vec<(usize, usize)> = legal_moves_with_catalog(game, Player::P1, catalog)
+    let legals: Vec<(usize, usize)> = legal_moves_with_catalog(game, player, catalog)
         .into_iter()
         .filter(|m| m.hand_index == hand_idx)
         .map(|m| (m.row, m.col))

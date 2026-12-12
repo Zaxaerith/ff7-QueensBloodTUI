@@ -23,7 +23,10 @@ pub fn render_inspector(
 ) {
     let inspected_board_card = inspected_placed_card(app);
     let card = app.inspected_card_id().and_then(|id| app.card_def(id));
-    let pattern_owner = inspected_board_card.map(|c| c.owner).unwrap_or(Player::P1);
+    let pattern_owner = inspected_board_card
+        .map(|c| c.owner)
+        .unwrap_or_else(|| app.active_human_player());
+    let th = app.theme.palette();
 
     let title = match card {
         Some(c) => {
@@ -55,7 +58,7 @@ pub fn render_inspector(
     };
     let outer = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border))
         .title(title);
     let inner = outer.inner(area);
     frame.render_widget(outer, area);
@@ -64,8 +67,13 @@ pub fn render_inspector(
         return;
     }
 
-    // Choose balanced hero height based on available inspector dimensions
-    let hero_mode = if !compact && inner.width >= 37 && inner.height >= 26 {
+    // Choose balanced hero height based on available inspector dimensions & sprite resolution
+    let is_v2_detail_32 = card
+        .map(|c| app.sprites.resolve(c).detail.height > 24)
+        .unwrap_or(false);
+    let hero_mode = if !compact && is_v2_detail_32 && inner.width >= 46 && inner.height >= 32 {
+        HeroMode::Detail32
+    } else if !compact && inner.width >= 37 && inner.height >= 26 {
         HeroMode::Detail24
     } else if inner.width >= 26 && inner.height >= 19 {
         HeroMode::Mini12
@@ -76,8 +84,9 @@ pub fn render_inspector(
     };
 
     let hero_h = match hero_mode {
+        HeroMode::Detail32 => 17, // 16 rows for 1:1 32x32 portrait + 1 row clean breathing space
         HeroMode::Detail24 => 13, // 12 rows for 24x24 portrait + 1 row clean breathing space
-        HeroMode::Mini12 => 7,    // 6 rows for 12x12 mini + 1 row breathing space
+        HeroMode::Mini12 => 7,    // 6 rows for 12x12/16x16 mini + 1 row breathing space
         HeroMode::PatternOnly => 6,
         HeroMode::None => 0,
     };
@@ -121,6 +130,7 @@ pub fn render_inspector(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HeroMode {
+    Detail32,
     Detail24,
     Mini12,
     PatternOnly,
@@ -128,6 +138,9 @@ enum HeroMode {
 }
 
 fn inspected_placed_card(app: &App) -> Option<&PlacedCard> {
+    if app.hotseat_curtain.is_some() {
+        return None;
+    }
     if app.play_state == PlayInputState::InspectBoard && app.selected_hand.is_none() {
         app.game.board[app.board_row][app.board_col].card.as_ref()
     } else {
@@ -152,8 +165,13 @@ fn render_hero(
         HeroMode::PatternOnly => {
             render_pattern_5x5(frame, area, def, pattern_owner);
         }
-        HeroMode::Detail24 | HeroMode::Mini12 => {
-            let content_h = if mode == HeroMode::Detail24 { 12 } else { 6 };
+        HeroMode::Detail32 | HeroMode::Detail24 | HeroMode::Mini12 => {
+            let content_h = match mode {
+                HeroMode::Detail32 => 16,
+                HeroMode::Detail24 => 12,
+                HeroMode::Mini12 => 6,
+                _ => unreachable!(),
+            };
             let hero_rect = Rect {
                 x: area.x,
                 y: area.y,
@@ -162,6 +180,10 @@ fn render_hero(
             };
 
             let (sprite_size, sprite_col_w) = match mode {
+                HeroMode::Detail32 => (
+                    SpriteSize::Detail24,
+                    34.min(hero_rect.width.saturating_sub(12)),
+                ),
                 HeroMode::Detail24 => {
                     let w = if hero_rect.width >= 46 { 26 } else { 24 };
                     (SpriteSize::Detail24, w)

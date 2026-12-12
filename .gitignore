@@ -1,6 +1,7 @@
 /target
 /target-qbt-*
 /target-worker-*
+/local_art_scratch/
 *.pdb
 .DS_Store
 Thumbs.db

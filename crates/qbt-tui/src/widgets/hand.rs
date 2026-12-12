@@ -6,7 +6,7 @@ use crate::app::{App, PlayInputState};
 use crate::widgets::{
     card_ability_inline, cost_short, draw_centered_text, tr4, truncate_ellipsis, truncate_width,
 };
-use qbt_core::{Locale, Rarity, localized_rarity};
+use qbt_core::{Locale, Player, Rarity, localized_rarity};
 use ratatui::{
     Frame,
     layout::{Alignment, Rect},
@@ -18,48 +18,92 @@ use ratatui::{
 const MAX_CARD_W: u16 = 18;
 
 pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) {
-    let hand_len = app.game.hands[0].len();
+    let th = app.theme.palette();
+    if app.hotseat_curtain.is_some() {
+        app.hit_map.hand_slots.clear();
+        let masked_title = tr4(
+            app.locale,
+            " 手牌区已隐藏（防偷看切换幕） ",
+            " 手牌區已隱藏（防偷看切換幕） ",
+            " Hand Hidden (Privacy Handoff Curtain) ",
+            " 手札非表示（覗き見防止幕） ",
+        );
+        let dock = Block::default()
+            .borders(Borders::TOP)
+            .border_type(BorderType::Double)
+            .border_style(Style::default().fg(th.accent))
+            .title(masked_title);
+        let inner = dock.inner(area);
+        frame.render_widget(dock, area);
+        if inner.width > 0 && inner.height > 0 {
+            let y = inner.y + inner.height / 2;
+            draw_centered_text(
+                frame.buffer_mut(),
+                inner,
+                y,
+                tr4(
+                    app.locale,
+                    "■■■ 手牌已加密遮蔽 · 等待下一位玩家按 [Enter/Space] 翻开 ■■■",
+                    "■■■ 手牌已加密遮蔽 · 等待下一位玩家按 [Enter/Space] 翻開 ■■■",
+                    "■■■ HAND HIDDEN · Waiting for next player to press [Enter/Space] ■■■",
+                    "■■■ 手札非表示 · 次のプレイヤーが [Enter/Space] を押すまで待機 ■■■",
+                ),
+                Style::default()
+                    .fg(th.text_dim)
+                    .add_modifier(Modifier::BOLD),
+            );
+        }
+        return;
+    }
+
+    let actor = app.active_human_player();
+    let actor_tag = if app.is_hotseat() {
+        if actor == Player::P1 { "P1 " } else { "P2 " }
+    } else {
+        ""
+    };
+    let hand_len = app.game.hands[actor.index()].len();
     let title = if hand_len > 0 {
         match (app.locale, app.play_state) {
             (Locale::ZhCn, PlayInputState::SelectCard) => format!(
-                " ★ 选牌态 · 手牌 ({hand_len}) [←/→移动 · Enter/1-{}锁牌 · Tab检视] ",
+                " ★ {actor_tag}选牌态 · 手牌 ({hand_len}) [←/→移动 · Enter/1-{}锁牌 · Tab检视] ",
                 hand_len.min(9)
             ),
             (Locale::ZhCn, PlayInputState::PlaceCard) => {
-                format!(" 手牌 ({hand_len}) [已锁牌 · 棋盘落子中 · Esc退回] ")
+                format!(" {actor_tag}手牌 ({hand_len}) [已锁牌 · 棋盘落子中 · Esc退回] ")
             }
             (Locale::ZhCn, PlayInputState::InspectBoard) => {
-                format!(" 手牌 ({hand_len}) [检视棋盘中 · Esc/Tab返回] ")
+                format!(" {actor_tag}手牌 ({hand_len}) [检视棋盘中 · Esc/Tab返回] ")
             }
             (Locale::ZhTw, PlayInputState::SelectCard) => format!(
-                " ★ 選牌態 · 手牌 ({hand_len}) [←/→移動 · Enter/1-{}鎖牌 · Tab檢視] ",
+                " ★ {actor_tag}選牌態 · 手牌 ({hand_len}) [←/→移動 · Enter/1-{}鎖牌 · Tab檢視] ",
                 hand_len.min(9)
             ),
             (Locale::ZhTw, PlayInputState::PlaceCard) => {
-                format!(" 手牌 ({hand_len}) [已鎖牌 · 棋盤落子中 · Esc退回] ")
+                format!(" {actor_tag}手牌 ({hand_len}) [已鎖牌 · 棋盤落子中 · Esc退回] ")
             }
             (Locale::ZhTw, PlayInputState::InspectBoard) => {
-                format!(" 手牌 ({hand_len}) [檢視棋盤中 · Esc/Tab返回] ")
+                format!(" {actor_tag}手牌 ({hand_len}) [檢視棋盤中 · Esc/Tab返回] ")
             }
             (Locale::En, PlayInputState::SelectCard) => format!(
-                " ★ SelectCard · Hand ({hand_len}) [Lt/Rt · Enter/1-{} Lock · Tab Inspect] ",
+                " ★ {actor_tag}SelectCard · Hand ({hand_len}) [Lt/Rt · Enter/1-{} Lock · Tab Inspect] ",
                 hand_len.min(9)
             ),
             (Locale::En, PlayInputState::PlaceCard) => {
-                format!(" Hand ({hand_len}) [Card Locked · Esc to Return] ")
+                format!(" {actor_tag}Hand ({hand_len}) [Card Locked · Esc to Return] ")
             }
             (Locale::En, PlayInputState::InspectBoard) => {
-                format!(" Hand ({hand_len}) [Inspecting Board · Esc/Tab Return] ")
+                format!(" {actor_tag}Hand ({hand_len}) [Inspecting Board · Esc/Tab Return] ")
             }
             (Locale::Ja, PlayInputState::SelectCard) => format!(
-                " ★ 選択中 · 手札 ({hand_len}) [←/→移動 · Enter/1-{}選択 · Tab確認] ",
+                " ★ {actor_tag}選択中 · 手札 ({hand_len}) [←/→移動 · Enter/1-{}選択 · Tab確認] ",
                 hand_len.min(9)
             ),
             (Locale::Ja, PlayInputState::PlaceCard) => {
-                format!(" 手札 ({hand_len}) [選択済 · 配置中 · Escで戻る] ")
+                format!(" {actor_tag}手札 ({hand_len}) [選択済 · 配置中 · Escで戻る] ")
             }
             (Locale::Ja, PlayInputState::InspectBoard) => {
-                format!(" 手札 ({hand_len}) [盤面確認中 · Esc/Tabで戻る] ")
+                format!(" {actor_tag}手札 ({hand_len}) [盤面確認中 · Esc/Tabで戻る] ")
             }
         }
     } else {
@@ -76,6 +120,11 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
     // Use a sleek top divider so all remaining vertical height belongs directly to card silhouettes
     // (enabling 1-row lift on standard screens and readable card names even on 80x24!).
     let hand_active = app.play_state == PlayInputState::SelectCard;
+    let active_border_color = if app.is_hotseat() {
+        if actor == Player::P1 { th.p1 } else { th.p2 }
+    } else {
+        th.border_focus
+    };
     let dock = Block::default()
         .borders(Borders::TOP)
         .border_type(if hand_active {
@@ -84,9 +133,9 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
             BorderType::Plain
         })
         .border_style(Style::default().fg(if hand_active {
-            Color::LightCyan
+            active_border_color
         } else {
-            Color::DarkGray
+            th.border
         }))
         .title(title);
 
@@ -94,7 +143,7 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
     frame.render_widget(dock, area);
 
     app.hit_map.hand_slots.clear();
-    let hand = &app.game.hands[0];
+    let hand = &app.game.hands[actor.index()];
     if hand.is_empty() || inner.width == 0 || inner.height == 0 {
         frame.render_widget(
             Paragraph::new(tr4(

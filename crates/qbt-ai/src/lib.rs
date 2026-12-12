@@ -12,6 +12,8 @@
 pub mod analysis;
 pub mod coach;
 mod eval;
+mod mcts;
+pub mod multipv;
 mod search;
 pub mod strategy;
 
@@ -23,6 +25,7 @@ pub use coach::{
     CoachMomentGrade, CoachTurningPoint, ReplayCoachOptions, ReplayCoachReport,
     scan_decisions_coach, scan_replay_coach,
 };
+pub use multipv::{CandidateMoveEval, TacticalTag, TopMovesAnalysis, analyze_top_moves};
 pub use strategy::{BoardFeatures, BotStrategy, board_features_from_view};
 
 use qbt_core::{BotView, CardCatalog, CardId, Move, Player, RulesVersion, fnv1a_32};
@@ -65,6 +68,16 @@ impl BotDifficulty {
     }
 }
 
+/// Search backend selected via `BotOptions::search_mode`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SearchMode {
+    /// Default FF7QueensBloodClassic-aligned heuristic search (`Easy` / `Normal` / `Hard` 2-ply).
+    #[default]
+    Heuristic,
+    /// Lightweight deterministic Determinized IS-MCTS using public-only belief sampling.
+    IsMcts,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BotOptions {
     #[serde(default)]
@@ -77,6 +90,8 @@ pub struct BotOptions {
     pub explain: bool,
     #[serde(default)]
     pub strategy: BotStrategy,
+    #[serde(default)]
+    pub search_mode: SearchMode,
 }
 
 impl BotOptions {
@@ -87,6 +102,7 @@ impl BotOptions {
             max_nodes: None,
             explain: false,
             strategy: BotStrategy::Neutral,
+            search_mode: SearchMode::Heuristic,
         }
     }
 
@@ -97,6 +113,7 @@ impl BotOptions {
             max_nodes: Some(difficulty.default_max_nodes()),
             explain: false,
             strategy: BotStrategy::Neutral,
+            search_mode: SearchMode::Heuristic,
         }
     }
 
@@ -107,6 +124,7 @@ impl BotOptions {
             max_nodes: Some(difficulty.default_max_nodes()),
             explain: false,
             strategy: BotStrategy::from_npc_id(npc_id),
+            search_mode: SearchMode::Heuristic,
         }
     }
 
@@ -132,6 +150,11 @@ impl BotOptions {
 
     pub const fn with_strategy(mut self, strategy: BotStrategy) -> Self {
         self.strategy = strategy;
+        self
+    }
+
+    pub const fn with_search_mode(mut self, search_mode: SearchMode) -> Self {
+        self.search_mode = search_mode;
         self
     }
 }
@@ -240,7 +263,10 @@ pub fn public_seed_from_view(view: &BotView) -> u32 {
 
 /// Choose a legal move using strictly public `BotView` information against an explicit `CardCatalog`.
 pub fn decide_with_catalog(view: &BotView, catalog: &CardCatalog, opts: BotOptions) -> BotDecision {
-    search::search_with_catalog(view, catalog, opts)
+    match opts.search_mode {
+        SearchMode::Heuristic => search::search_with_catalog(view, catalog, opts),
+        SearchMode::IsMcts => mcts::search_is_mcts(view, catalog, opts),
+    }
 }
 
 /// Backward-compatible Contract 3 entry point using the built-in sample catalog and `Normal` difficulty.

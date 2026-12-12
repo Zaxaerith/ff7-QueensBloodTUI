@@ -840,7 +840,11 @@ fn render_codex_inspector(frame: &mut Frame, app: &mut App, area: Rect, compact:
         return;
     };
 
-    let hero_h: u16 = if !compact && inner.width >= 37 && inner.height >= 24 {
+    let sprite = app.sprites.resolve(def);
+    let is_v2_detail_32 = sprite.detail.height > 24;
+    let hero_h: u16 = if !compact && is_v2_detail_32 && inner.width >= 46 && inner.height >= 28 {
+        17
+    } else if !compact && inner.width >= 37 && inner.height >= 24 {
         13
     } else if inner.width >= 26 && inner.height >= 18 {
         7
@@ -859,9 +863,18 @@ fn render_codex_inspector(frame: &mut Frame, app: &mut App, area: Rect, compact:
         .split(inner);
 
     // 1. Portrait + 5x5 Pattern
-    if hero_h == 13 || hero_h == 7 {
-        let is_24 = hero_h == 13;
-        let spr_w: u16 = if is_24 {
+    if hero_h == 17 || hero_h == 13 || hero_h == 7 {
+        let is_detail = hero_h >= 13;
+        let spr_h: u16 = if hero_h == 17 {
+            16
+        } else if hero_h == 13 {
+            12
+        } else {
+            6
+        };
+        let spr_w: u16 = if hero_h == 17 {
+            34.min(chunks[0].width.saturating_sub(12))
+        } else if hero_h == 13 {
             if chunks[0].width >= 44 { 26 } else { 24 }
         } else {
             13
@@ -874,19 +887,13 @@ fn render_codex_inspector(frame: &mut Frame, app: &mut App, area: Rect, compact:
                 Constraint::Length(gap),
                 Constraint::Min(10),
             ])
-            .split(Rect::new(
-                chunks[0].x,
-                chunks[0].y,
-                chunks[0].width,
-                if is_24 { 12 } else { 6 },
-            ));
+            .split(Rect::new(chunks[0].x, chunks[0].y, chunks[0].width, spr_h));
 
-        let sprite = app.sprites.resolve(def);
         render_sprite(
             frame.buffer_mut(),
             h_split[0],
             &sprite,
-            if is_24 {
+            if is_detail {
                 SpriteSize::Detail24
             } else {
                 SpriteSize::Mini12

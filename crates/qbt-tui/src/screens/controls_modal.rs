@@ -17,17 +17,22 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
 };
 
+/// Row index of the 6-theme selector inside `[K]` Controls & Presentation modal.
+pub const CONTROLS_MODAL_THEME_ROW: usize = 3 + RebindableAction::ALL.len();
+
 /// Total rows in `[K]` Controls & Presentation modal:
-/// 0 = AnimSpeed, 1 = GamepadPromptStyle, 2 = SwapConfirmCancel, 3..12 = 9 RebindableActions.
-pub const CONTROLS_MODAL_ROWS: usize = 3 + RebindableAction::ALL.len();
+/// 0 = AnimSpeed, 1 = GamepadPromptStyle, 2 = SwapConfirmCancel,
+/// 3..12 = 9 RebindableActions, 12 = Color Theme (6 retro terminal themes).
+pub const CONTROLS_MODAL_ROWS: usize = CONTROLS_MODAL_THEME_ROW + 1;
 
 pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
+    let th = app.theme.palette();
     let w = area.width.saturating_sub(4).min(76).max(52.min(area.width));
     let h = area
         .height
         .saturating_sub(2)
         .min(20)
-        .max(14.min(area.height));
+        .max(15.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
     let y = area.y + area.height.saturating_sub(h) / 2;
     let modal = Rect::new(x, y, w, h);
@@ -35,15 +40,16 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(Clear, modal);
     let title = tr4(
         app.locale,
-        " [K] 操控与演出设置 [↑/↓选择 · Enter改键/切换 · R恢复默认 · Esc关闭] ",
-        " [K] 操控與演出設定 [↑/↓選擇 · Enter改鍵/切換 · R恢復預設 · Esc關閉] ",
-        " [K] Controls & Presentation [Up/Dn · Enter Rebind/Toggle · R Reset · Esc Close] ",
-        " [K] 操作・演出設定 [↑/↓選択 · Enter変更 · R初期化 · Esc閉じる] ",
+        " [K] 操控与演出设置 [↑/↓选择 · Enter改键/切换 · T换主题 · R恢复默认 · Esc关闭] ",
+        " [K] 操控與演出設定 [↑/↓選擇 · Enter改鍵/切換 · T換主題 · R恢復預設 · Esc關閉] ",
+        " [K] Controls & Presentation [Up/Dn · Enter Edit · T Theme · R Reset · Esc Close] ",
+        " [K] 操作・演出設定 [↑/↓選択 · Enter変更 · Tテーマ · R初期化 · Esc閉じる] ",
     );
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightCyan))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(th.border_focus))
         .title(truncate_ellipsis(title, w.saturating_sub(2) as usize));
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
@@ -170,6 +176,18 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     Color::Gray
                 },
             ),
+            n if n == CONTROLS_MODAL_THEME_ROW => (
+                tr4(
+                    app.locale,
+                    "终端配色主题 [T]",
+                    "終端配色主題 [T]",
+                    "Color Theme [T]",
+                    "カラーテーマ [T]",
+                )
+                .to_string(),
+                format!("< {} >", app.theme.label(app.locale)),
+                th.accent,
+            ),
             n => {
                 let act = RebindableAction::ALL[n - 3];
                 let kb = app.controls.primary_key_label(act);
@@ -193,11 +211,7 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                 (
                     act.label(app.locale).to_string(),
                     val,
-                    if capturing {
-                        Color::LightRed
-                    } else {
-                        Color::White
-                    },
+                    if capturing { th.negative } else { th.text },
                 )
             }
         };
@@ -205,11 +219,9 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         let left_w = (inner.width / 2).max(16) as usize;
         let left_str = truncate_ellipsis(&format!("{mark}{label}"), left_w);
         let style_left = if selected {
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD)
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(Color::White)
+            Style::default().fg(th.text)
         };
         let style_right = if selected {
             Style::default().fg(accent).add_modifier(Modifier::BOLD)
@@ -256,16 +268,17 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         inner.y + inner.height - 1,
         tr4(
             app.locale,
-            "[Enter/←/→] 修改/重绑  ·  [R] 一键恢复默认  ·  [Esc/K] 保存并关闭",
-            "[Enter/←/→] 修改/重綁  ·  [R] 一鍵恢復預設  ·  [Esc/K] 儲存並關閉",
-            "[Enter/Lt/Rt] Edit/Rebind  ·  [R] Reset Defaults  ·  [Esc/K] Save & Close",
-            "[Enter/←/→] 変更  ·  [R] デフォルト復元  ·  [Esc/K] 保存して閉じる",
+            "[Enter/←/→] 修改/重绑  ·  [T] 切主题  ·  [R] 恢复默认  ·  [Esc/K] 保存并关闭",
+            "[Enter/←/→] 修改/重綁  ·  [T] 切主題  ·  [R] 恢復預設  ·  [Esc/K] 儲存並關閉",
+            "[Enter/Lt/Rt] Edit  ·  [T] Theme  ·  [R] Reset  ·  [Esc/K] Save & Close",
+            "[Enter/←/→] 変更  ·  [T] テーマ  ·  [R] 初期化  ·  [Esc/K] 保存して閉じる",
         ),
-        Style::default().fg(Color::DarkGray),
+        Style::default().fg(th.text_dim),
     );
 }
 
 pub fn render_pause_menu_modal(frame: &mut Frame, app: &App, area: Rect) {
+    let th = app.theme.palette();
     let w = area.width.saturating_sub(6).min(48).max(34.min(area.width));
     let h = area
         .height
@@ -280,7 +293,8 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightYellow))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(th.accent))
         .title(tr4(
             app.locale,
             " 对局菜单（防误触确认） ",

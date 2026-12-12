@@ -8,6 +8,7 @@ mod presenter;
 mod renderer;
 mod screens;
 mod storage;
+mod theme;
 mod ui;
 mod widgets;
 
@@ -26,6 +27,7 @@ use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
+use theme::ThemeId;
 
 fn print_version() {
     println!(
@@ -45,6 +47,7 @@ fn print_help() {
          \tqbt [OPTIONS]\n\n\
          OPTIONS:\n\
          \t--lang <CODE>       Override startup language (zh-CN | zh-TW | en | ja)\n\
+         \t--theme <NAME>      Override retro theme (wireframe | ff7 | mako | gold-saucer | amber | mono)\n\
          \t--assets-dir <DIR>  Load/hot-reload .px sprites & palette.json from external assets dir\n\
          \t--data-dir <DIR>    Override local save directory (save.v1.json: deck/progress/replays)\n\
          \t--gallery           Start directly in the pixel art gallery (all loaded .px)\n\
@@ -61,6 +64,7 @@ pub(crate) struct CliOptions {
     pub assets_dir: Option<PathBuf>,
     pub data_dir: Option<PathBuf>,
     pub lang: Option<Locale>,
+    pub theme: Option<ThemeId>,
     pub show_version: bool,
     pub show_help: bool,
 }
@@ -82,9 +86,32 @@ where
             opts.lang = Some(loc);
             continue;
         }
+        if let Some(val) = arg.strip_prefix("--theme=") {
+            let Some(th) = ThemeId::from_code(val) else {
+                return Err(format!(
+                    "Unsupported --theme value '{val}' (expected: wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
+                ));
+            };
+            opts.theme = Some(th);
+            continue;
+        }
         match arg.as_str() {
             "--gallery" => opts.start_gallery = true,
             "--demo" => opts.start_demo = true,
+            "--theme" => {
+                let Some(val) = iter.next() else {
+                    return Err(
+                        "Missing value for --theme (expected: wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
+                            .into(),
+                    );
+                };
+                let Some(th) = ThemeId::from_code(&val) else {
+                    return Err(format!(
+                        "Unsupported --theme value '{val}' (expected: wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
+                    ));
+                };
+                opts.theme = Some(th);
+            }
             "--lang" => {
                 let Some(val) = iter.next() else {
                     return Err(
@@ -165,7 +192,8 @@ fn main() -> io::Result<()> {
 
     install_panic_hook();
     let mut terminal = setup_terminal()?;
-    let mut app = App::new_with_dirs_and_lang(opts.assets_dir, opts.data_dir, opts.lang);
+    let mut app =
+        App::new_with_dirs_and_opts(opts.assets_dir, opts.data_dir, opts.lang, opts.theme);
     if opts.start_gallery {
         app.open_gallery();
     } else if opts.start_demo {

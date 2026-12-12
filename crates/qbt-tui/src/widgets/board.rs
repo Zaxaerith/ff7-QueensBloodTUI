@@ -72,16 +72,24 @@ struct HoverOverlay {
 }
 
 fn build_hover_overlay(app: &App, preview: Option<&MovePreview>) -> HoverOverlay {
+    if app.hotseat_curtain.is_some() {
+        return HoverOverlay {
+            influence_targets: Vec::new(),
+            effect_targets: Vec::new(),
+            selected_name: None,
+        };
+    }
+    let actor = app.active_human_player();
     let selected_def = app
         .selected_hand
-        .and_then(|idx| app.game.hands[0].get(idx))
+        .and_then(|idx| app.game.hands[actor.index()].get(idx))
         .and_then(|&id| app.card_def(id));
 
     let (influence_targets, effect_targets) = if preview.is_some() {
         if let Some(def) = selected_def {
             (
-                preview_influence(def, app.board_row, app.board_col, Player::P1),
-                preview_effects(def, app.board_row, app.board_col, Player::P1),
+                preview_influence(def, app.board_row, app.board_col, actor),
+                preview_effects(def, app.board_row, app.board_col, actor),
             )
         } else {
             (Vec::new(), Vec::new())
@@ -147,10 +155,12 @@ pub fn render_board(frame: &mut Frame, app: &mut App, area: Rect, preview: Optio
             format!(" ★ 3×5 盤面 [盤面確認 · Esc/Tab戻る] {bonus_title_suffix}")
         }
     };
+    let th = app.theme.palette();
+    let actor = app.active_human_player();
     let outer_color = match app.play_state {
-        PlayInputState::PlaceCard => Color::LightYellow,
-        PlayInputState::InspectBoard => Color::LightCyan,
-        PlayInputState::SelectCard => Color::DarkGray,
+        PlayInputState::PlaceCard => th.accent,
+        PlayInputState::InspectBoard => th.border_focus,
+        PlayInputState::SelectCard => th.border,
     };
     let outer = Block::default()
         .borders(Borders::ALL)
@@ -230,24 +240,28 @@ pub fn render_board(frame: &mut Frame, app: &mut App, area: Rect, preview: Optio
             col_chunks[0],
             r,
             Player::P1,
+            actor,
             score.rows[r],
             score.bonuses[r],
             preview,
             scoring_view.as_ref(),
             bonus_draw_row == Some(r),
             app.locale,
+            &th,
         );
         render_lane_score(
             frame,
             col_chunks[COLS + 1],
             r,
             Player::P2,
+            actor,
             score.rows[r],
             score.bonuses[r],
             preview,
             scoring_view.as_ref(),
             false,
             app.locale,
+            &th,
         );
 
         for c in 0..COLS {
@@ -273,12 +287,14 @@ fn render_lane_score(
     area: Rect,
     row: usize,
     player: Player,
+    actor: Player,
     lane_powers: [i64; 2],
     lane_bonuses: [i64; 2],
     preview: Option<&MovePreview>,
     scoring_view: Option<&LaneScoringView>,
     is_bonus_draw_lane: bool,
     locale: Locale,
+    th: &crate::theme::ThemePalette,
 ) {
     if area.width == 0 || area.height == 0 {
         return;
@@ -293,21 +309,17 @@ fn render_lane_score(
     let color = if is_scoring_row || is_revealed_row {
         if winning {
             if player == Player::P1 {
-                Color::LightGreen
+                th.positive
             } else {
-                Color::LightRed
+                th.p2
             }
         } else {
-            Color::DarkGray
+            th.text_dim
         }
     } else if winning {
-        if player == Player::P1 {
-            Color::LightCyan
-        } else {
-            Color::LightRed
-        }
+        if player == Player::P1 { th.p1 } else { th.p2 }
     } else {
-        Color::DarkGray
+        th.text_dim
     };
 
     let crown = if winning {
@@ -368,12 +380,11 @@ fn render_lane_score(
     } else if let Some(p) = preview {
         let delta = p.row_deltas[row][idx];
         if delta != 0 {
-            let d_color =
-                if (player == Player::P1 && delta > 0) || (player == Player::P2 && delta < 0) {
-                    Color::LightGreen
-                } else {
-                    Color::LightRed
-                };
+            let d_color = if (player == actor && delta > 0) || (player != actor && delta < 0) {
+                th.positive
+            } else {
+                th.negative
+            };
             lines.push(Line::from(Span::styled(
                 format!("{:+}", delta),
                 Style::default().fg(d_color).add_modifier(Modifier::BOLD),
@@ -573,12 +584,18 @@ fn render_board_cell(
         .border_style(Style::default().fg(border_color))
         .title(top_title);
 
-    // When cell_h == 8 (inner.height == 6) with 12x12 sprite, display card name cleanly
-    // on the bottom border so no name is ever hidden!
+    // When inner height exactly fits the sprite (12x12 in 6 rows, 16x16 v2 in 8 rows,
+    // or scaled mini in 5 rows), display card name cleanly on the bottom border!
     let predicted_inner_w = area.width.saturating_sub(2);
     let predicted_inner_h = area.height.saturating_sub(2);
     if let Some(card) = &tile.card {
-        if predicted_inner_w >= 12 && predicted_inner_h == 6 {
+        let is_v2_mini_16 = app
+            .card_def(card.id)
+            .is_some_and(|d| app.sprites.resolve(d).mini.height >= 16);
+        let name_on_bottom_border = (predicted_inner_w >= 10
+            && (predicted_inner_h == 5 || predicted_inner_h == 6))
+            || (is_v2_mini_16 && predicted_inner_w >= 16 && predicted_inner_h == 8);
+        if name_on_bottom_border {
             let name = app.card_name(card.id);
             let max_bottom = predicted_inner_w.saturating_sub(2) as usize;
             let clipped = truncate_width(&name, max_bottom);
@@ -814,8 +831,23 @@ fn render_occupied_interior(
             Modifier::empty()
         });
 
-    if inner.width >= 12 && inner.height >= 7 {
-        // 6-row Halfblock Mini12 sprite + 1 centered name line (+ optional 8th status line on XL)
+    let is_v2_mini_16 = def.is_some_and(|d| app.sprites.resolve(d).mini.height >= 16);
+    if is_v2_mini_16 && inner.width >= 16 && inner.height == 8 {
+        // Full 1:1 16x16 (.px v2) Halfblock sprite filling the 16x8 interior (name sits on bottom border!)
+        if let Some(d) = def {
+            let sprite = app.sprites.resolve(d);
+            render_sprite(
+                frame.buffer_mut(),
+                inner,
+                &sprite,
+                SpriteSize::Mini12,
+                app.graphics,
+                app.backdrop,
+                short_label,
+            );
+        }
+    } else if inner.width >= 10 && inner.height >= 7 {
+        // 6-row Halfblock sprite (1:1 for 12x12 v1 or crisp scaled 12x12 for 16x16 v2) + centered name
         let sprite_area = Rect {
             x: inner.x,
             y: inner.y,
@@ -875,8 +907,8 @@ fn render_occupied_interior(
             };
             draw_centered_text(frame.buffer_mut(), inner, foot_y, &foot_text, foot_style);
         }
-    } else if inner.width >= 12 && inner.height == 6 {
-        // Exact 6-row Mini12 sprite (card name is already placed cleanly on bottom border!)
+    } else if inner.width >= 10 && (inner.height == 5 || inner.height == 6) {
+        // Exact 5- or 6-row Halfblock sprite (card name is already placed cleanly on bottom border!)
         if let Some(d) = def {
             let sprite = app.sprites.resolve(d);
             render_sprite(
@@ -986,6 +1018,7 @@ fn render_pawn_interior(
     }
 
     if inner.height >= 4 {
+        let actor = app.active_human_player();
         if is_cursor && is_legal {
             lines.push(Line::from(Span::styled(
                 truncate_width("Enter 确认", inner.width as usize),
@@ -996,9 +1029,11 @@ fn render_pawn_interior(
         } else if is_cursor
             && !is_legal
             && let Some(idx) = app.selected_hand
-            && let Some(def) = app.game.hands[0].get(idx).and_then(|&id| app.card_def(id))
+            && let Some(def) = app.game.hands[actor.index()]
+                .get(idx)
+                .and_then(|&id| app.card_def(id))
         {
-            let hint = if owner != Player::P1 {
+            let hint = if owner != actor {
                 "敌方格".to_string()
             } else if def.placement == Placement::Replace {
                 "需友方牌".to_string()
@@ -1011,7 +1046,7 @@ fn render_pawn_interior(
             )));
         } else if in_inf_preview {
             lines.push(Line::from(Span::styled(
-                if owner == Player::P1 {
+                if owner == actor {
                     "● 升阶"
                 } else {
                     "● 夺格"
@@ -1076,17 +1111,20 @@ pub fn render_replay_lane_score(
     lane_powers: [i64; 2],
     lane_bonuses: [i64; 2],
 ) {
+    let default_th = crate::theme::ThemeId::Wireframe.palette();
     render_lane_score(
         frame,
         area,
         row,
         player,
+        Player::P1,
         lane_powers,
         lane_bonuses,
         None,
         None,
         false,
         Locale::ZhCn,
+        &default_th,
     );
 }
 
