@@ -20,6 +20,7 @@ pub mod replay;
 pub mod rng;
 pub mod survival;
 pub mod tournament;
+pub mod workshop;
 
 #[cfg(test)]
 mod tests;
@@ -113,7 +114,8 @@ pub use puzzle_code::{
     MAX_PUZZLE_BOARD_TILES, MAX_PUZZLE_HAND_SIZE, MAX_PUZZLE_TITLE_BYTES, MAX_PUZZLE_TITLE_CHARS,
     MIN_PUZZLE_HAND_SIZE, PUZZLE_BINARY_VERSION, PUZZLE_CODE_PREFIX, PuzzleCodeError,
     decode_puzzle_code, decode_puzzle_code_with_catalog, encode_puzzle_code,
-    encode_puzzle_code_with_catalog, spec_to_puzzle_definition,
+    encode_puzzle_code_with_catalog, puzzle_definition_to_custom_spec,
+    puzzle_definition_to_custom_spec_with_catalog, spec_to_puzzle_definition,
     spec_to_puzzle_definition_with_catalog, verify_custom_puzzle_solvable,
 };
 pub use replay::{
@@ -133,4 +135,10 @@ pub use tournament::{
     TOURNAMENT_TOTAL_ROUNDS, TournamentCatalog, TournamentError, TournamentRoundResult,
     TournamentRoundSpec, TournamentSession, TournamentSnapshot, TournamentStage, TournamentStatus,
     tournament_match_seed,
+};
+pub use workshop::{
+    MAX_WORKSHOP_HAND_SIZE, MAX_WORKSHOP_TILE_BONUS, MIN_WORKSHOP_TILE_BONUS,
+    ValidatedWorkshopPuzzle, WORKSHOP_CUSTOM_PUZZLE_ID, WORKSHOP_SCHEMA_VERSION, WorkshopDraft,
+    WorkshopError, WorkshopIssue, WorkshopIssueCode, WorkshopIssueSeverity, WorkshopReadiness,
+    WorkshopSolveReport, WorkshopSolveStatus, WorkshopTile, WorkshopValidationReport,
 };

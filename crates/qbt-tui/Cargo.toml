@@ -11,6 +11,10 @@ repository.workspace = true
 name = "qbt"
 path = "src/main.rs"
 
+[[bin]]
+name = "qbt-engine"
+path = "src/bin/qbt-engine.rs"
+
 [dependencies]
 qbt-core = { path = "../qbt-core" }
 qbt-ai = { path = "../qbt-ai" }

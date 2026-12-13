@@ -4,7 +4,10 @@
 
 use crate::app::{App, PlayInputState};
 use crate::renderer::halfblock::{SpriteSize, render_sprite};
-use crate::widgets::{card_ability_inline, cost_label, pattern5x5::render_pattern_5x5, tr4};
+use crate::widgets::{
+    card_ability_inline, cost_label, multipv::render_multipv_panel, pattern5x5::render_pattern_5x5,
+    tr4,
+};
 use qbt_core::{Locale, MovePreview, PlacedCard, Player, Rarity, localized_rarity};
 use ratatui::{
     Frame,
@@ -123,7 +126,30 @@ pub fn render_inspector(
     }
 
     render_move_preview(frame, app, chunks[2], preview);
-    if chunks[3].height >= 2 {
+    if app.tabletop_multipv_open && app.tabletop_multipv_allowed() && chunks[3].height >= 3 {
+        let mpv_h = chunks[3].height.min(7);
+        let lower = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Length(mpv_h), Constraint::Min(0)])
+            .split(chunks[3]);
+        let hotkey_hint = tr4(
+            app.locale,
+            "X关·F引擎",
+            "X關·F引擎",
+            "X Off·F Mode",
+            "X閉·F切替",
+        );
+        render_multipv_panel(
+            frame,
+            app,
+            lower[0],
+            app.tabletop_multipv_cache.as_ref(),
+            hotkey_hint,
+        );
+        if lower[1].height >= 2 {
+            render_event_log(frame, app, lower[1]);
+        }
+    } else if chunks[3].height >= 2 {
         render_event_log(frame, app, chunks[3]);
     }
 }

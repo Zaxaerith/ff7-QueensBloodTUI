@@ -623,6 +623,8 @@ impl From<PuzzleMove> for PuzzleWinningMove {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PuzzleSolvabilityResult {
     pub solvable: bool,
+    #[serde(default)]
+    pub budget_exhausted: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub winning_moves: Option<Vec<PuzzleWinningMove>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -950,6 +952,7 @@ pub fn verify_puzzle_solvable(
     if max_states == 0 {
         return Ok(PuzzleSolvabilityResult {
             solvable: false,
+            budget_exhausted: true,
             winning_moves: None,
             final_scores: None,
             explored_states: 0,
@@ -966,6 +969,7 @@ pub fn verify_puzzle_solvable(
     if root_score.winner == Some(Player::P1) {
         return Ok(PuzzleSolvabilityResult {
             solvable: true,
+            budget_exhausted: false,
             winning_moves: Some(Vec::new()),
             final_scores: Some(root_score.scores),
             explored_states: 1,
@@ -1049,9 +1053,11 @@ pub fn verify_puzzle_solvable(
     next_seq += 1;
 
     let mut explored_states = 0usize;
+    let mut budget_exhausted = false;
 
     while let Some(node) = heap.pop() {
         if explored_states >= max_states {
+            budget_exhausted = true;
             break;
         }
         explored_states += 1;
@@ -1101,6 +1107,7 @@ pub fn verify_puzzle_solvable(
                     line.push(wmove);
                     return Ok(PuzzleSolvabilityResult {
                         solvable: true,
+                        budget_exhausted: false,
                         winning_moves: Some(line),
                         final_scores: Some(next_score.scores),
                         explored_states,
@@ -1108,6 +1115,7 @@ pub fn verify_puzzle_solvable(
                 }
                 return Ok(PuzzleSolvabilityResult {
                     solvable: false,
+                    budget_exhausted: true,
                     winning_moves: None,
                     final_scores: None,
                     explored_states,
@@ -1138,6 +1146,7 @@ pub fn verify_puzzle_solvable(
 
     Ok(PuzzleSolvabilityResult {
         solvable: false,
+        budget_exhausted,
         winning_moves: None,
         final_scores: None,
         explored_states,

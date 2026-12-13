@@ -5,6 +5,8 @@
 pub mod carnival;
 pub mod codex;
 pub mod controls_modal;
+pub mod daily;
+pub mod draft;
 pub mod gallery;
 pub mod gold_saucer;
 pub mod honor;
@@ -13,3 +15,4 @@ pub mod replay;
 pub mod tabletop;
 pub mod tour;
 pub mod tournament;
+pub mod workshop;

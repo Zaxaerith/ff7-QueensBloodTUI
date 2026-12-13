@@ -8,14 +8,15 @@ use crate::app::{
 };
 use crate::presenter::BannerSpec;
 use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::screens::daily::daily_medal_badge;
 use crate::ui::render_status_bar;
 use crate::widgets::{
     board::render_board, cost_short, draw_centered_text, hand::render_hand,
     inspector::render_inspector, tr, tr4, truncate_ellipsis, truncate_width,
 };
 use qbt_core::{
-    GoldSaucerCatalog, Locale, Phase, Player, Rarity, ScorePolicy, SurvivalMedal,
-    TournamentCatalog, score_breakdown_with_catalog,
+    DraftStatus, GoldSaucerCatalog, Locale, Phase, Player, Rarity, ScorePolicy, SurvivalMedal,
+    TournamentCatalog, format_daily_date, generate_daily_challenge, score_breakdown_with_catalog,
 };
 use ratatui::{
     Frame,
@@ -706,6 +707,30 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
                 tr(app.locale, "累计", "Total")
             )
         }
+        MatchKind::DailyChallenge { date_yyyymmdd, .. } => {
+            let mod_name = generate_daily_challenge(*date_yyyymmdd)
+                .map(|s| s.title(app.locale).to_string())
+                .unwrap_or_else(|_| "Daily".into());
+            format!(
+                " DAILY {} · {mod_name} vs {} ",
+                format_daily_date(*date_yyyymmdd),
+                app.active_opponent_display_name()
+            )
+        }
+        MatchKind::MakoDraft { match_index } => {
+            let (w, l) = app
+                .draft_session
+                .as_ref()
+                .map(|s| {
+                    let sn = s.snapshot();
+                    (sn.wins, sn.losses)
+                })
+                .unwrap_or((0, 0));
+            format!(
+                " MAKO DRAFT · M{match_index} ({w}W-{l}L) vs {} ",
+                app.active_opponent_display_name()
+            )
+        }
     };
     let block = Block::default()
         .borders(Borders::ALL)
@@ -1284,6 +1309,70 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                     .add_modifier(Modifier::BOLD),
             )));
         }
+        if let Some(date) = rw.daily_date {
+            let (badge, badge_color) = daily_medal_badge(rw.daily_medal, app.locale);
+            let best_tag = if rw.daily_is_new_best {
+                tr4(
+                    app.locale,
+                    " · ★刷新最佳!",
+                    " · ★刷新最佳!",
+                    " · ★NEW BEST!",
+                    " · ★自己ベスト!",
+                )
+            } else {
+                ""
+            };
+            table_lines.push(Line::from(Span::styled(
+                format!(
+                    "{} {} [{badge}]{best_tag}",
+                    tr4(app.locale, "每日挑战", "每日挑戰", "Daily", "デイリー"),
+                    format_daily_date(date),
+                ),
+                Style::default()
+                    .fg(badge_color)
+                    .add_modifier(Modifier::BOLD),
+            )));
+        }
+        if let Some((w, l)) = rw.draft_record {
+            let status_txt = match rw.draft_status {
+                Some(DraftStatus::Cleared) => tr4(
+                    app.locale,
+                    "★ 5胜制霸通关!",
+                    "★ 5勝制霸通關!",
+                    "★ 5-WIN CLEARED!",
+                    "★ 5勝制覇達成!",
+                ),
+                Some(DraftStatus::Eliminated) => tr4(
+                    app.locale,
+                    "2败淘汰 · 本轮结束",
+                    "2敗淘汰 · 本輪結束",
+                    "Eliminated (2L)",
+                    "2敗終了",
+                ),
+                _ => tr4(
+                    app.locale,
+                    "可进入下一场对局",
+                    "可進入下一場對局",
+                    "Ready for Next Match",
+                    "次の対戦へ進めます",
+                ),
+            };
+            table_lines.push(Line::from(Span::styled(
+                format!(
+                    "{} {w}W-{l}L · {status_txt}",
+                    tr4(
+                        app.locale,
+                        "魔晄轮抽",
+                        "魔晄輪抽",
+                        "Mako Draft",
+                        "魔晄ドラフト"
+                    ),
+                ),
+                Style::default()
+                    .fg(Color::LightGreen)
+                    .add_modifier(Modifier::BOLD),
+            )));
+        }
         if rw.rank_up
             && let (Some(old_r), Some(new_r)) = (&rw.old_rank, &rw.new_rank)
         {
@@ -1399,6 +1488,32 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 tr(app.locale, "[R] 再战生存", "[R] Retry Run")
             }
         }
+        MatchKind::DailyChallenge { .. } => tr4(
+            app.locale,
+            "[R] 再战今日",
+            "[R] 再戰今日",
+            "[R] Retry Daily",
+            "[R] 再挑戦",
+        ),
+        MatchKind::MakoDraft { .. } => {
+            if rewards.as_ref().is_some_and(|r| r.draft_can_advance) {
+                tr4(
+                    app.locale,
+                    "[Ent] 下一战",
+                    "[Ent] 下一戰",
+                    "[Ent] Next Match",
+                    "[Ent] 次の対戦",
+                )
+            } else {
+                tr4(
+                    app.locale,
+                    "[Ent] 轮抽大厅",
+                    "[Ent] 輪抽大廳",
+                    "[Ent] Draft Hub",
+                    "[Ent] ドラフトへ",
+                )
+            }
+        }
         _ => tr(app.locale, "[R] 再来一局", "[R] Rematch"),
     };
     let back_lbl = match &app.match_kind {
@@ -1406,6 +1521,20 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         MatchKind::GoldSaucerChallenge { .. } | MatchKind::GoldSaucerSurvival { .. } => {
             tr(app.locale, "[H] 金碟大厅", "[H] Saucer")
         }
+        MatchKind::DailyChallenge { .. } => tr4(
+            app.locale,
+            "[H] 每日挑战",
+            "[H] 每日挑戰",
+            "[H] Daily",
+            "[H] デイリー",
+        ),
+        MatchKind::MakoDraft { .. } => tr4(
+            app.locale,
+            "[H] 轮抽大厅",
+            "[H] 輪抽大廳",
+            "[H] Draft Hub",
+            "[H] ドラフト",
+        ),
         _ => tr(app.locale, "[H] 回主菜单", "[H] Menu"),
     };
 

@@ -4,6 +4,7 @@
 pub mod board;
 pub mod hand;
 pub mod inspector;
+pub mod multipv;
 pub mod pattern5x5;
 
 use qbt_core::{

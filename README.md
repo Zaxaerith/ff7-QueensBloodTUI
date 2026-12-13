@@ -1,43 +1,77 @@
 # Queen's Blood TUI (QBT)
 
-QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VII Rebirth*. It runs in Windows Terminal, Linux terminals, and macOS terminals. The latest public release remains **v1.0.0**; `main` also contains unreleased Wave 12 development work. No newer release is implied by the development status below.
+QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VII Rebirth*. It runs in Windows Terminal, Linux terminals, and macOS terminals, shipping as standalone single-file portable binaries (`qbt` and `qbt-engine`) with zero external runtime dependencies.
 
-The game includes a 166-card rules engine, campaign and free-play modes, tournaments, Gold Saucer challenges, puzzles, deck building, replay analysis, four interface languages, and built-in fallback sprites. The released fallback sprite set remains the default and embedded set.
+The game includes a 166-card rules engine, Career and Free Play modes, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), six terminal themes, multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
 
-## Current development status
+## What's New in v1.1.0
 
-### Available in the Wave 12 development build
+### Playable TUI & Visual Upgrades
 
-- Six selectable terminal themes: Wireframe, FF7, Mako, Gold Saucer, Amber CRT, and Monochrome. Use `--theme <name>` or change the saved preference in settings.
-- Local hotseat two-player mode with opening mulligans and a privacy curtain when players hand over the terminal.
-- `.px v2` external asset parsing and rendering: independent per-card palettes, 32×32 detail sprites, 16×16 board sprites, and TrueColor Halfblock rendering. The existing built-in sprites remain the fallback.
+- **Full 166-Card `.px v2` Visual Overhaul:** Built-in `32×32` detail sprites, `16×16` board sprites, and up to 16-color per-card RGB palettes rendered via adaptive TrueColor Halfblock (still supports external `--assets-dir` & `Ctrl+R` hot-reload).
+- **Official *FF7 Rebirth* 4-Language Localization Calibration:** Aligned Card Carnival puzzles, Gold Saucer challenges & survival gauntlets, World Tour regions/challengers, Shinra-8 roster, and Blood Hunter ranks across `zh-CN` / `zh-TW` / `en` / `ja`.
+- **Six selectable terminal themes:** Wireframe, FF7 Classic, Mako, Gold Saucer, Amber CRT, and Monochrome (`--theme <name>` or `[K]` settings).
+- **Local hotseat two-player mode:** Opening mulligans and an anti-peek privacy curtain during terminal handoffs (`[V]` in Free Battle).
+- **Offline Unified-Seed Daily Challenge (`[Y]`):** Deterministic calendar-date seed (`YYYYMMDD`), curated terrain/rule modifiers, Bronze/Silver/Gold score targets, unified shared 15-card deck (with optional practice-deck toggle), and local completion/best-score persistence (`save.v1.json`) with zero network or accounts.
+- **Mako Draft Arena (`[U]`):** 15-round 3-choice curve-aware drafting with pixel art, rank/power, 5×5 influence pattern, and ability text; automatic legal 15-card deck build into a 5-win / 2-loss escalating gauntlet; automatic per-pick and per-turn checkpoint resume; two-step abandon confirmation (`[X]`).
+- **Optional Fair Top-5 Multi-PV AI Analysis (`[X]` in Practice Tabletop, `[T]` in Replay):** Strictly observes `&BotView` (never reads hidden enemy hand or deck order; automatically disabled in Hotseat 2P), showing Top-5 moves, centipawn-style advantage, score deltas, tactical tags, and live switching between Heuristic and lightweight IS-MCTS (`[F]` in Tabletop / `[S]` in Replay).
+- **Interactive Puzzle Workshop (`[N]`):** Edit 3×5 board ownership, pawn ranks `1..=3`, placed cards, card `permanent_delta`, terrain `tile_bonus`, `no_turn_draw`, and both P1/P2 fixed hands; 40-step Undo (`[Z]`); 8 local draft slots (`[W]/[S]`); live draft-vs-puzzle validation; built-in DFS solvability solver (`[V]`); non-destructive one-key Test Play (`[T]`); lossless `QBP1-` import/export (`[I]/[E]`); and cloning any of the 22 official Card Carnival stages as an independent draft (`[O]`).
 
-### Implemented engines awaiting TUI integration
+### Standalone `qbt-engine` CLI & minimal QBI protocol
 
-- Top-5 Multi-PV move analysis and lightweight information-set MCTS in `qbt-ai`.
-- Deterministic daily challenges and the Mako Draft session engine in `qbt-core`.
-
-These engines are Rust library capabilities; the current TUI does not yet expose their full workflows.
-
-### Art Rebuild v2 status
-
-The public `.px v2` parsing, rendering, and authoring tools are available in the repository. Art Rebuild v2's 166-card candidate package, reference downloads, and candidate previews remain local and are not part of the public assets. The original public sprites continue to ship as built-in fallback assets. Third-party reference material and adapted artwork are not relicensed by this project.
-
-## Run
-
-Build from source with Rust and Cargo:
+Build both `qbt` and `qbt-engine` with:
 
 ```powershell
 cargo build --release -p qbt-tui --offline
 ```
 
-The executable is `target\release\qbt.exe` on Windows. Useful options:
+CLI examples (supports both human-readable output and `--json`):
 
-- `qbt.exe --lang <zh-CN|zh-TW|en|ja>` — choose the interface language.
-- `qbt.exe --theme <wireframe|ff7|mako|gold-saucer|amber|mono>` — choose a terminal theme.
-- `qbt.exe --gallery` — open the built-in sprite gallery.
-- `qbt.exe --assets-dir <directory>` — load external `.px` assets and `palette.json`.
-- `qbt.exe --data-dir <directory>` — choose where local saves are stored.
+```bash
+# Complete-info DFS puzzle solving (distinguishes solved [0], unsolvable [3], budget_exhausted [4], invalid [2])
+qbt-engine solve cc-three-card-stud --json
+qbt-engine solve "QBP1-..." --max-states 8000
+
+# Strictly observable legal move enumeration
+qbt-engine legal-moves --demo --json
+
+# Fair BotView Multi-PV candidate analysis (Heuristic or IS-MCTS, never reads hidden enemy hand)
+qbt-engine analyze --demo --top 5 --difficulty normal --mode heuristic --json
+qbt-engine analyze position.json --player p1 --mode mcts --max-nodes 160 --json
+
+# Interactive stdin/stdout QBI line protocol (UCI-style)
+qbt-engine qbi
+```
+
+Minimal QBI line commands:
+
+- `qbi` -> prints engine ID, options (`Difficulty`, `SearchMode`, `Strategy`, `MaxNodes`, `MultiPV`, `SolverMaxStates`), and `qbiok`
+- `isready` -> `readyok`
+- `setoption name <Option> value <Value>`
+- `position demo [player p1|p2] [moves ...]` / `position botview <BotViewJSON>` / `position json <PositionJSON> ...` -> loads a fair observable `BotView` context (`go` only; `go solve` returns `error mode_mismatch`)
+- `position qbp1 <QBP1-...>` / `position official <cc-id>` / `position puzzle <JSON>` -> loads a complete-info fixed-hand-solo puzzle (supports both `go solve [maxstates N]` and fair `go`)
+- `legalmoves` -> lists legal moves ending with `legalmovesok`
+- `go [nodes N] [multipv N] [difficulty D] [mode heuristic|mcts] [strategy S] [seed U]` -> emits `info pv ...` and `bestmove ...`
+- `go solve [maxstates N]` -> emits `info mode complete-info-puzzle-solve status solved|unsolvable|budget_exhausted ...` and `solution ...`
+- `quit` -> exits cleanly
+
+### Art Rebuild v2 status
+
+The public `.px v2` parsing, rendering, and authoring tools are available in the repository. Art Rebuild v2's 166-card candidate package, reference downloads, and candidate previews remain local and are not part of the public assets. The original public sprites continue to ship as built-in fallback assets. Third-party reference material and adapted artwork are not relicensed by this project.
+
+## Run TUI
+
+```powershell
+cargo build --release -p qbt-tui --offline
+```
+
+Useful options for `qbt`:
+
+- `qbt --lang <zh-CN|zh-TW|en|ja>` — choose the interface language.
+- `qbt --theme <wireframe|ff7|mako|gold-saucer|amber|mono>` — choose a terminal theme.
+- `qbt --gallery` — open the built-in sprite gallery.
+- `qbt --assets-dir <directory>` — load external `.px` assets and `palette.json`.
+- `qbt --data-dir <directory>` — choose where local saves are stored.
 
 ## Checks
 
@@ -53,7 +87,7 @@ python tools/public_source_check.py
 
 ## Controls
 
-Use arrows, WASD, HJKL, mouse, or a supported gamepad to navigate. `Enter` confirms, `Esc` backs out, `P` passes, `V` toggles hotseat in Free Battle, `G` opens the gallery, `K` opens control settings, and `Q` exits. In hotseat mode, follow the on-screen privacy curtain before handing over the terminal.
+Use arrows, WASD, HJKL, mouse, or a supported gamepad to navigate. `Enter` confirms, `Esc` backs out, `P` passes, `V` toggles hotseat in Free Battle, `Y` opens Daily Challenge, `U` opens Mako Draft, `N` opens Puzzle Workshop, `X` toggles Top-5 Multi-PV in practice mode (`T` in Replay), `G` opens the gallery, `K` opens control settings, and `Q` exits.
 
 ## License
 

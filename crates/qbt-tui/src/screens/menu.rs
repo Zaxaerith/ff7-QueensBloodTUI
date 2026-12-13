@@ -8,13 +8,14 @@
 
 use crate::app::{App, MenuItem, difficulty_label};
 use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::screens::daily::{daily_medal_badge, today_yyyymmdd};
 use crate::screens::tour::{tour_entry, tour_region_label, tour_total_entries};
 use crate::storage::{ActiveDeckRef, CUSTOM_DECK_SLOTS};
 use crate::ui::render_status_bar;
 use crate::widgets::{draw_centered_text, tr, tr4, truncate_ellipsis, truncate_width};
 use qbt_core::{
-    DECK_SIZE, GoldSaucerCatalog, Locale, Player, PuzzleCatalog, Rarity, TournamentStatus,
-    analyze_deck_curve_with_catalog,
+    DECK_SIZE, DraftPhase, DraftStatus, GoldSaucerCatalog, Locale, Player, PuzzleCatalog, Rarity,
+    TournamentStatus, analyze_deck_curve_with_catalog, format_daily_date, generate_daily_challenge,
 };
 use ratatui::{
     Frame,
@@ -681,12 +682,135 @@ fn render_mode_nav(
                 },
                 Color::Yellow,
             ),
+            MenuItem::DailyChallenge => {
+                let today = today_yyyymmdd();
+                let rec = app.storage.daily_record(today);
+                let title = if rec.is_some_and(|r| r.cleared) {
+                    tr4(
+                        app.locale,
+                        "每日挑战 · 今日已通关",
+                        "每日挑戰 · 今日已通關",
+                        "Daily Challenge [CLEARED]",
+                        "デイリー挑戦 [達成済]",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "每日挑战 · 统一种子",
+                        "每日挑戰 · 統一種子",
+                        "Daily Unified Challenge",
+                        "デイリー共通シード戦",
+                    )
+                    .to_string()
+                };
+                let sub = match rec {
+                    Some(r) => {
+                        let (m, _) = daily_medal_badge(r.best_medal, app.locale);
+                        format!(
+                            "    {} [{m}] {}-{} · [Y]",
+                            format_daily_date(today),
+                            r.best_player_score,
+                            r.best_opponent_score
+                        )
+                    }
+                    None => format!("    {} · [Y]", format_daily_date(today)),
+                };
+                (title, sub, Color::LightCyan)
+            }
+            MenuItem::MakoDraft => {
+                let has_run = app
+                    .draft_session
+                    .as_ref()
+                    .is_some_and(|s| !s.status().is_finished());
+                let title = if has_run {
+                    tr4(
+                        app.locale,
+                        "魔晄轮抽 · 竞技场 [续打]",
+                        "魔晄輪抽 · 競技場 [續打]",
+                        "Mako Draft [RESUME]",
+                        "魔晄ドラフト [再開]",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "魔晄轮抽 · 15轮三选一",
+                        "魔晄輪抽 · 15輪三選一",
+                        "Mako Draft Arena (15 Picks)",
+                        "魔晄ドラフト (15巡3択)",
+                    )
+                    .to_string()
+                };
+                let sub = match app.draft_session.as_ref().map(|s| s.snapshot()) {
+                    Some(s) if s.phase == DraftPhase::Drafting => match app.locale {
+                        Locale::ZhCn => {
+                            format!("    选牌 {}/{} · [U]继续", s.pick_round, s.total_picks)
+                        }
+                        Locale::ZhTw => {
+                            format!("    選牌 {}/{} · [U]繼續", s.pick_round, s.total_picks)
+                        }
+                        Locale::En => {
+                            format!("    Pick {}/{} · [U]", s.pick_round, s.total_picks)
+                        }
+                        Locale::Ja => {
+                            format!("    選牌 {}/{} · [U]", s.pick_round, s.total_picks)
+                        }
+                    },
+                    Some(s) if s.phase == DraftPhase::Battling => {
+                        format!("    {}W-{}L · [U]", s.wins, s.losses)
+                    }
+                    _ => match app.locale {
+                        Locale::ZhCn => format!(
+                            "    制霸 {} 次 · 最高 {} 胜 · [U]",
+                            app.storage.data.draft_stats.runs_cleared,
+                            app.storage.data.draft_stats.best_wins
+                        ),
+                        Locale::ZhTw => format!(
+                            "    制霸 {} 次 · 最高 {} 勝 · [U]",
+                            app.storage.data.draft_stats.runs_cleared,
+                            app.storage.data.draft_stats.best_wins
+                        ),
+                        Locale::En => format!(
+                            "    Clears {} · Best {}W · [U]",
+                            app.storage.data.draft_stats.runs_cleared,
+                            app.storage.data.draft_stats.best_wins
+                        ),
+                        Locale::Ja => format!(
+                            "    制覇 {} 回 · 最高 {} 勝 · [U]",
+                            app.storage.data.draft_stats.runs_cleared,
+                            app.storage.data.draft_stats.best_wins
+                        ),
+                    },
+                };
+                (title, sub, Color::LightGreen)
+            }
+            MenuItem::PuzzleWorkshop => {
+                let saved_n = app.storage.data.workshop_drafts.len();
+                let title = tr4(
+                    app.locale,
+                    "残局工坊 · 自制与DFS求解",
+                    "殘局工坊 · 自製與DFS求解",
+                    "Puzzle Workshop (Editor)",
+                    "パズル工房 (自作・解析)",
+                )
+                .to_string();
+                let sub = match app.locale {
+                    Locale::ZhCn => format!("    草稿 {saved_n}/8 · QBP1分享 · [N]"),
+                    Locale::ZhTw => format!("    草稿 {saved_n}/8 · QBP1分享 · [N]"),
+                    Locale::En => format!("    Drafts {saved_n}/8 · QBP1 · [N]"),
+                    Locale::Ja => format!("    下書き {saved_n}/8 · QBP1 · [N]"),
+                };
+                (title, sub, Color::LightYellow)
+            }
         };
 
-        let key_badge = if item == MenuItem::Controls {
-            "K".to_string()
-        } else {
-            format!("{}", idx + 1)
+        let key_badge = match item {
+            MenuItem::Controls => "K".to_string(),
+            MenuItem::DailyChallenge => "Y".to_string(),
+            MenuItem::MakoDraft => "U".to_string(),
+            MenuItem::PuzzleWorkshop => "N".to_string(),
+            _ => format!("{}", idx + 1),
         };
         let title_str = format!("{marker}[{key_badge}] {title}");
         let title_style = if selected {
@@ -843,6 +967,36 @@ fn render_mode_briefing(
                 " Briefing · Controls & Speed ",
             ),
             Color::Yellow,
+        ),
+        MenuItem::DailyChallenge => (
+            tr4(
+                app.locale,
+                " 模式简报 · 每日统一种子挑战 ",
+                " 模式簡報 · 每日統一種子挑戰 ",
+                " Briefing · Daily Challenge ",
+                " モード案内 · デイリー挑戦 ",
+            ),
+            Color::LightCyan,
+        ),
+        MenuItem::MakoDraft => (
+            tr4(
+                app.locale,
+                " 模式简报 · 魔晄轮抽竞技场 ",
+                " 模式簡報 · 魔晄輪抽競技場 ",
+                " Briefing · Mako Draft Arena ",
+                " モード案内 · 魔晄ドラフト ",
+            ),
+            Color::LightGreen,
+        ),
+        MenuItem::PuzzleWorkshop => (
+            tr4(
+                app.locale,
+                " 模式简报 · 可视化残局工坊 ",
+                " 模式簡報 · 視覺化殘局工坊 ",
+                " Briefing · Puzzle Workshop ",
+                " モード案内 · パズル工房 ",
+            ),
+            Color::LightYellow,
         ),
     };
 
@@ -1445,6 +1599,120 @@ fn render_mode_briefing(
                 Style::default().fg(th.accent),
             )));
         }
+        MenuItem::DailyChallenge => {
+            let today = today_yyyymmdd();
+            lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "【每日统一种子挑战 · 离线全球同题】",
+                    "【每日統一種子挑戰 · 離線全球同題】",
+                    "[Daily Unified-Seed Challenge · Offline]",
+                    "【デイリー共通シード挑戦 · オフライン】",
+                ),
+                Style::default().fg(accent).add_modifier(Modifier::BOLD),
+            )));
+            if let Ok(spec) = generate_daily_challenge(today) {
+                lines.push(Line::from(Span::styled(
+                    format!(
+                        "{} · {} (Seed #{:08X}) vs {}",
+                        spec.formatted_date(),
+                        spec.title(app.locale),
+                        spec.seed,
+                        spec.opponent_name(app.locale)
+                    ),
+                    Style::default().fg(Color::White),
+                )));
+                lines.push(Line::from(Span::styled(
+                    spec.summary(app.locale).to_string(),
+                    Style::default().fg(Color::Gray),
+                )));
+            }
+            if let Some(rec) = app.storage.daily_record(today) {
+                let (m, _) = daily_medal_badge(rec.best_medal, app.locale);
+                lines.push(Line::from(Span::styled(
+                    format!(
+                        "{}: [{m}] {}-{} ({}W/{}A)",
+                        tr4(app.locale, "今日成绩", "今日成績", "Today", "本日記録"),
+                        rec.best_player_score,
+                        rec.best_opponent_score,
+                        rec.wins,
+                        rec.attempts
+                    ),
+                    Style::default().fg(th.positive),
+                )));
+            }
+        }
+        MenuItem::MakoDraft => {
+            lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "【魔晄轮抽竞技场 · 15轮三选一 · 5胜制霸/2败淘汰】",
+                    "【魔晄輪抽競技場 · 15輪三選一 · 5勝制霸/2敗淘汰】",
+                    "[Mako Draft Arena · 15 Picks · 5W/2L Gauntlet]",
+                    "【魔晄ドラフト · 15巡3択 · 5勝制覇/2敗終了】",
+                ),
+                Style::default().fg(accent).add_modifier(Modifier::BOLD),
+            )));
+            lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "每轮从 3 张曲线平衡候选卡中选 1 张，现场构筑 15 张合法牌组挑战阶梯对手，自动断点续玩。",
+                    "每輪從 3 張曲線平衡候選卡中選 1 張，現場構築 15 張合法牌組挑戰階梯對手，自動斷點續玩。",
+                    "Pick 1 of 3 curve-balanced cards for 15 rounds, build a legal deck, and battle escalating rivals with auto-save.",
+                    "3枚から1枚を選ぶ15巡ドラフトで15枚デッキを構築し、連戦に挑みます（オートセーブ対応）。",
+                ),
+                Style::default().fg(Color::White),
+            )));
+            if let Some(snap) = app.draft_session.as_ref().map(|s| s.snapshot()) {
+                let state_str = match snap.status {
+                    DraftStatus::Drafting => format!("Drafting {}/15", snap.pick_round),
+                    DraftStatus::InRun => format!("In Run {}W-{}L", snap.wins, snap.losses),
+                    DraftStatus::Cleared => format!("Cleared 5W-{}L", snap.losses),
+                    DraftStatus::Eliminated => format!("Ended {}W-2L", snap.wins),
+                };
+                lines.push(Line::from(Span::styled(
+                    format!("Seed #{:08X} · {state_str}", snap.seed),
+                    Style::default().fg(th.accent),
+                )));
+            }
+        }
+        MenuItem::PuzzleWorkshop => {
+            lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "【可视化残局工坊 · 3×5 棋盘编排 · DFS 求解 · QBP1 分享】",
+                    "【視覺化殘局工坊 · 3×5 棋盤編排 · DFS 求解 · QBP1 分享】",
+                    "[Puzzle Workshop · 3x5 Board Editor · DFS Solver · QBP1-]",
+                    "【パズル工房 · 3×5盤面編集 · DFS解析 · QBP1共有】",
+                ),
+                Style::default().fg(accent).add_modifier(Modifier::BOLD),
+            )));
+            lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "自由摆放棋子、卡牌、地形加成与双方固定手牌，实时验算可解性、一键试玩并导入/导出 QBP1- 分享码，亦可克隆 22 关官方残局二次创作。",
+                    "自由擺放棋子、卡牌、地形加成與雙方固定手牌，即時驗算可解性、一鍵試玩並匯入/匯出 QBP1- 分享碼，亦可複製 22 關官方殘局二次創作。",
+                    "Edit pawns, cards, tile bonuses & fixed hands, run the DFS solver, test-play without altering drafts, clone official stages, and share QBP1- codes.",
+                    "陣地・カード・地形補正・両手札を編集し、DFS解析・非破壊試遊・公式22問の複製・QBP1コード入出力を行えます。",
+                ),
+                Style::default().fg(Color::White),
+            )));
+            lines.push(Line::from(Span::styled(
+                format!(
+                    "{}: 「{}」 ({}/8)",
+                    tr4(
+                        app.locale,
+                        "当前草稿",
+                        "目前草稿",
+                        "Active Draft",
+                        "現在の下書き"
+                    ),
+                    truncate_ellipsis(&app.workshop.draft.title, 20),
+                    app.storage.data.workshop_drafts.len()
+                ),
+                Style::default().fg(th.accent),
+            )));
+        }
     }
 
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), rows[0]);
@@ -1674,6 +1942,27 @@ fn render_mode_briefing(
                 app.locale,
                 "[Enter] 打开操控与演出设置",
                 "[Enter] Open Controls Setup",
+            ),
+            MenuItem::DailyChallenge => tr4(
+                app.locale,
+                "[Enter] 进入每日统一种子挑战",
+                "[Enter] 進入每日統一種子挑戰",
+                "[Enter] Open Daily Challenge",
+                "[Enter] デイリー挑戦へ",
+            ),
+            MenuItem::MakoDraft => tr4(
+                app.locale,
+                "[Enter] 进入魔晄轮抽竞技场",
+                "[Enter] 進入魔晄輪抽競技場",
+                "[Enter] Open Mako Draft Arena",
+                "[Enter] 魔晄ドラフトへ",
+            ),
+            MenuItem::PuzzleWorkshop => tr4(
+                app.locale,
+                "[Enter] 进入可视化残局工坊",
+                "[Enter] 進入視覺化殘局工坊",
+                "[Enter] Open Puzzle Workshop",
+                "[Enter] パズル工房を開く",
             ),
             MenuItem::FreeBattle => tr(app.locale, "[Enter] 开始自由对战", "[Enter] Start Battle"),
         };

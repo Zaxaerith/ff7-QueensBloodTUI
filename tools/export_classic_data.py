@@ -2214,78 +2214,78 @@ def verify_outputs(output_root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 PUZZLE_TITLES_ZH: dict[str, str] = {
-    "cc-three-card-stud": "三张牌梭哈",
-    "cc-go-for-choco-broke": "陆行鸟全力冲刺",
-    "cc-mischief-making-moogles": "捣蛋莫古力团",
-    "cc-spears-and-needles": "针枪齐鸣",
-    "cc-sea-devil-by-night": "夜海魔鱼",
-    "cc-a-kingly-clash": "王者之争",
-    "cc-power-down-practice": "弱化削力演练",
+    "cc-three-card-stud": "三张卡片为限",
+    "cc-go-for-choco-broke": "靠陆行鸟分数全押",
+    "cc-mischief-making-moogles": "莫古利团恶作剧大作战",
+    "cc-spears-and-needles": "吻＆仙人掌怪",
+    "cc-sea-devil-by-night": "海魔鱼大师",
+    "cc-a-kingly-clash": "提灯怪王的死斗",
+    "cc-power-down-practice": "学习威力降低技能",
     "cc-one-shot-one-kill": "一击必杀",
     "cc-curse-of-the-gi": "义族的诅咒",
-    "cc-collectors-cloud": "角色典藏：克劳德",
-    "cc-collectors-barret": "角色典藏：巴雷特",
-    "cc-collectors-tifa": "角色典藏：蒂法",
-    "cc-collectors-aerith": "角色典藏：爱丽丝",
-    "cc-collectors-red-xiii": "角色典藏：赤红XIII",
-    "cc-collectors-yuffie": "角色典藏：尤菲",
-    "cc-collectors-cait-sith": "角色典藏：凯特西",
-    "cc-collectors-cid": "角色典藏：希德",
-    "cc-collectors-vincent": "角色典藏：文森特",
-    "cc-chain-reactions": "连锁反应",
-    "cc-major-power-outage": "全面停电",
-    "cc-back-to-replace-ics": "回归替换基础",
-    "cc-replacement-test": "替换进阶测验",
+    "cc-collectors-cloud": "克劳德挑战",
+    "cc-collectors-barret": "巴雷特挑战",
+    "cc-collectors-tifa": "蒂法挑战",
+    "cc-collectors-aerith": "爱丽丝挑战",
+    "cc-collectors-red-xiii": "赤红XIII挑战",
+    "cc-collectors-yuffie": "尤菲挑战",
+    "cc-collectors-cait-sith": "凯特西挑战",
+    "cc-collectors-cid": "希德挑战",
+    "cc-collectors-vincent": "文森特挑战",
+    "cc-chain-reactions": "学习技能连锁",
+    "cc-major-power-outage": "学习威力降低技能连锁",
+    "cc-back-to-replace-ics": "学习覆盖配置技能",
+    "cc-replacement-test": "学习覆盖配置技能应用篇",
 }
 
 PUZZLE_TITLES_ZH_TW: dict[str, str] = {
-    "cc-three-card-stud": "三張牌梭哈",
-    "cc-go-for-choco-broke": "陸行鳥全力衝刺",
-    "cc-mischief-making-moogles": "搗蛋莫古利團",
-    "cc-spears-and-needles": "針槍齊鳴",
-    "cc-sea-devil-by-night": "夜海魔魚",
-    "cc-a-kingly-clash": "王者之爭",
-    "cc-power-down-practice": "弱化削力演練",
+    "cc-three-card-stud": "三張卡片為限",
+    "cc-go-for-choco-broke": "靠陸行鳥分數全押",
+    "cc-mischief-making-moogles": "莫古利團惡作劇大作戰",
+    "cc-spears-and-needles": "吻＆仙人掌怪",
+    "cc-sea-devil-by-night": "海魔魚大師",
+    "cc-a-kingly-clash": "提燈怪王的死鬥",
+    "cc-power-down-practice": "學習威力降低技能",
     "cc-one-shot-one-kill": "一擊必殺",
     "cc-curse-of-the-gi": "義族的詛咒",
-    "cc-collectors-cloud": "角色典藏：克勞德",
-    "cc-collectors-barret": "角色典藏：巴雷特",
-    "cc-collectors-tifa": "角色典藏：蒂法",
-    "cc-collectors-aerith": "角色典藏：艾莉絲",
-    "cc-collectors-red-xiii": "角色典藏：赤紅XIII",
-    "cc-collectors-yuffie": "角色典藏：尤菲",
-    "cc-collectors-cait-sith": "角色典藏：凱特西",
-    "cc-collectors-cid": "角色典藏：希德",
-    "cc-collectors-vincent": "角色典藏：文森特",
-    "cc-chain-reactions": "連鎖反應",
-    "cc-major-power-outage": "全面停電",
-    "cc-back-to-replace-ics": "回歸替換基礎",
-    "cc-replacement-test": "替換進階測驗",
+    "cc-collectors-cloud": "克勞德挑戰",
+    "cc-collectors-barret": "巴雷特挑戰",
+    "cc-collectors-tifa": "蒂法挑戰",
+    "cc-collectors-aerith": "艾莉絲挑戰",
+    "cc-collectors-red-xiii": "赤紅XIII挑戰",
+    "cc-collectors-yuffie": "尤菲挑戰",
+    "cc-collectors-cait-sith": "凱特西挑戰",
+    "cc-collectors-cid": "希德挑戰",
+    "cc-collectors-vincent": "文森特挑戰",
+    "cc-chain-reactions": "學習技能連鎖",
+    "cc-major-power-outage": "學習威力降低技能連鎖",
+    "cc-back-to-replace-ics": "學習覆蓋配置技能",
+    "cc-replacement-test": "學習覆蓋配置技能應用篇",
 }
 
 PUZZLE_TITLES_JA: dict[str, str] = {
-    "cc-three-card-stud": "スリーカードスタッド",
-    "cc-go-for-choco-broke": "チョコボ全力疾走",
-    "cc-mischief-making-moogles": "いたずらモーグリーズ",
-    "cc-spears-and-needles": "槍と針の協奏",
-    "cc-sea-devil-by-night": "夜のシーデビル",
-    "cc-a-kingly-clash": "王者たちの激突",
-    "cc-power-down-practice": "パワーダウン演習",
-    "cc-one-shot-one-kill": "一撃必殺",
+    "cc-three-card-stud": "スリーカード・オンリー",
+    "cc-go-for-choco-broke": "チョコボでスコアオールイン",
+    "cc-mischief-making-moogles": "モーグリーズのいたずら大作戦",
+    "cc-spears-and-needles": "キッス＆サボテンダー",
+    "cc-sea-devil-by-night": "シーデビル・マスター",
+    "cc-a-kingly-clash": "トンベリキングの死闘",
+    "cc-power-down-practice": "パワーダウンスキルを学ぼう",
+    "cc-one-shot-one-kill": "ワンショットキル",
     "cc-curse-of-the-gi": "ギ族の呪い",
-    "cc-collectors-cloud": "コレクション：クラウド",
-    "cc-collectors-barret": "コレクション：バレット",
-    "cc-collectors-tifa": "コレクション：ティファ",
-    "cc-collectors-aerith": "コレクション：エアリス",
-    "cc-collectors-red-xiii": "コレクション：レッドXIII",
-    "cc-collectors-yuffie": "コレクション：ユフィ",
-    "cc-collectors-cait-sith": "コレクション：ケット・シー",
-    "cc-collectors-cid": "コレクション：シド",
-    "cc-collectors-vincent": "コレクション：ヴィンセント",
-    "cc-chain-reactions": "連鎖反応",
-    "cc-major-power-outage": "大停電",
-    "cc-back-to-replace-ics": "上書きの基礎",
-    "cc-replacement-test": "上書き応用テスト",
+    "cc-collectors-cloud": "クラウドチャレンジ",
+    "cc-collectors-barret": "バレットチャレンジ",
+    "cc-collectors-tifa": "ティファチャレンジ",
+    "cc-collectors-aerith": "エアリスチャレンジ",
+    "cc-collectors-red-xiii": "レッドⅩⅢチャレンジ",
+    "cc-collectors-yuffie": "ユフィチャレンジ",
+    "cc-collectors-cait-sith": "ケットシーチャレンジ",
+    "cc-collectors-cid": "シドチャレンジ",
+    "cc-collectors-vincent": "ヴィンセントチャレンジ",
+    "cc-chain-reactions": "スキルチェインを学ぼう",
+    "cc-major-power-outage": "パワーダウンスキルチェインを学ぼう",
+    "cc-back-to-replace-ics": "上書き配置スキルを学ぼう",
+    "cc-replacement-test": "上書き配置スキル応用編を学ぼう",
 }
 
 REGION_ORDER = [
@@ -3810,6 +3810,324 @@ def verify_wave7_outputs(
     )
 
 
+# ---------------------------------------------------------------------------
+# Official FF7 Rebirth Localization Calibration Overrides (zh-CN / zh-TW / ja / en)
+# Applied after export so re-running export_classic_data.py never reverts official names.
+# ---------------------------------------------------------------------------
+
+OFFICIAL_PUZZLE_CATEGORY_LABELS: dict[str, dict[str, str]] = {
+    "easy": {"en": "Basic", "zh-CN": "解谜初级", "zh-TW": "解謎初級", "ja": "パズル初級"},
+    "advanced": {"en": "Advanced", "zh-CN": "解谜高级", "zh-TW": "解謎高級", "ja": "パズル上級"},
+    "collection": {"en": "Collector's", "zh-CN": "角色挑战", "zh-TW": "角色挑戰", "ja": "メモリアル"},
+    "skill-drill": {"en": "Skill Drills", "zh-CN": "技能问题", "zh-TW": "技能問題", "ja": "スキルリドル"},
+}
+
+OFFICIAL_PUZZLE_HINT_TERM_FIXES_ZH: list[tuple[str, str]] = [
+    ("枪鹰", "针吻鸟"),
+    ("夺心魔", "精神吸取者"),
+    ("死轮", "公牛马达"),
+    ("火焰兵", "重火力兵"),
+    ("冬贝利王", "提灯怪王"),
+    ("始祖龙", "圣柜龙"),
+    ("结晶蟹", "响板蟹"),
+    ("毒气漂浮体", "漂浮豚鱼"),
+    ("基·纳塔克", "义·纳塔塔克"),
+    ("沙漠鱼人", "砂鱼人"),
+    ("毒鼠", "生化鼠"),
+    ("嵌合虫", "混成昆虫"),
+    ("裁判官", "审判者"),
+    ("基幽灵", "义族的亡灵"),
+    ("沙猪派", "南瓜幽鬼刺猬"),
+    ("双石像鬼", "双巨岩魔像"),
+    ("赤红十三", "赤红XIII"),
+    ("双面魔导光环", "双面相光环"),
+    ("双斯基斯基", "双奇奇奇亚秋"),
+    ("莫古力", "莫古利"),
+    ("无爱之诗", "LOVELESS"),
+    ("迪欧", "迪欧园长"),
+    ("双黑蝠", "双黑蝙蝠"),
+    ("加里安野兽", "迦瑞安野兽"),
+    ("里克图斯", "欢乐怪"),
+    ("两栖兽", "触返蛙"),
+    ("加吉甘迪", "石化蜥龙"),
+    ("巨钳兽", "星座蜗牛"),
+    ("死神尾蝎", "阿拉克兰"),
+    ("米德加尔特大蛇", "米德加尔特巨蛇"),
+]
+
+OFFICIAL_PUZZLE_HINT_TERM_FIXES_ZH_TW: list[tuple[str, str]] = [
+    ("槍鷹", "針吻鳥"),
+    ("奪心魔", "精神吸取者"),
+    ("死輪", "公牛馬達"),
+    ("火焰兵", "重火力兵"),
+    ("冬貝利王", "提燈怪王"),
+    ("始祖龍", "聖櫃龍"),
+    ("結晶蟹", "響板蟹"),
+    ("毒氣漂浮體", "漂浮豚魚"),
+    ("基·納塔克", "義．納塔塔克"),
+    ("沙漠魚人", "砂魚人"),
+    ("毒鼠", "生化鼠"),
+    ("嵌合蟲", "混成昆蟲"),
+    ("愛麗絲", "艾莉絲"),
+    ("裁判官", "審判者"),
+    ("基幽靈", "義族的亡靈"),
+    ("沙豬派", "南瓜幽鬼刺蝟"),
+    ("雙石像鬼", "雙巨岩魔像"),
+    ("赤紅十三", "赤紅XIII"),
+    ("雙面魔導光環", "雙面相光環"),
+    ("雙斯基斯基", "雙奇奇奇亞秋"),
+    ("莫古力", "莫古利"),
+    ("無愛之詩", "LOVELESS"),
+    ("迪歐", "迪歐園長"),
+    ("雙黑蝠", "雙黑蝙蝠"),
+    ("加里安野獸", "迦瑞安野獸"),
+    ("里克圖斯", "歡樂幽鬼"),
+    ("兩棲獸", "觸返蛙"),
+    ("加吉甘迪", "石化蜥龍"),
+    ("巨鉗獸", "星座蝸牛"),
+    ("死神尾蠍", "阿拉克蘭"),
+    ("米德加爾特大蛇", "米德加爾特巨蛇"),
+]
+
+OFFICIAL_GOLD_SAUCER_OVERRIDES: dict[str, dict[str, str]] = {
+    "gs-high-ground": {
+        "name_zh": "机关盘面：勇敢战争",
+        "name_zh_tw": "機關盤面：勇敢戰爭",
+        "name_ja": "トリックボード：ブレイブリーウォー",
+        "opponent_name_zh": "金碟挑战者 · 勇敢战争",
+        "opponent_name_zh_tw": "金碟挑戰者 · 勇敢戰爭",
+        "opponent_name_ja": "ゴールドソーサー挑戦者 · ブレイブリーウォー",
+    },
+    "gs-outflanked": {
+        "name_zh": "机关盘面：双面夹击",
+        "name_zh_tw": "機關盤面：雙面夾擊",
+        "name_ja": "トリックボード：はさみうち",
+        "opponent_name_zh": "金碟挑战者 · 双面夹击",
+        "opponent_name_zh_tw": "金碟挑戰者 · 雙面夾擊",
+        "opponent_name_ja": "ゴールドソーサー挑戦者 · はさみうち",
+    },
+    "gs-mais-here": {
+        "name_zh": "支援对战：MAI降临",
+        "name_zh_tw": "支援對戰：MAI降臨",
+        "name_ja": "サポートバウト：MAI降臨",
+        "opponent_name_zh": "金碟挑战者 · MAI降临",
+        "opponent_name_zh_tw": "金碟挑戰者 · MAI降臨",
+        "opponent_name_ja": "ゴールドソーサー挑戦者 · MAI降臨",
+    },
+    "gs-luxury-real-estate": {
+        "name_zh": "支援对战：阵地升级者",
+        "name_zh_tw": "支援對戰：陣地升級者",
+        "name_ja": "サポートバウト：ランドランカーズ",
+        "opponent_name_zh": "金碟挑战者 · 阵地升级者",
+        "opponent_name_zh_tw": "金碟挑戰者 · 陣地升級者",
+        "opponent_name_ja": "ゴールドソーサー挑戦者 · ランドランカーズ",
+    },
+    "gs-behind-enemy-lines": {
+        "name_zh": "机关盘面：背后攻击",
+        "name_zh_tw": "機關盤面：背後攻擊",
+        "name_ja": "トリックボード：バックアタック",
+        "opponent_name_zh": "金碟挑战者 · 背后攻击",
+        "opponent_name_zh_tw": "金碟挑戰者 · 背後攻擊",
+        "opponent_name_ja": "ゴールドソーサー挑戦者 · バックアタック",
+    },
+    "gs-chadley-callous": {
+        "name_zh": "支援对战：残忍无情的查德利",
+        "name_zh_tw": "支援對戰：殘忍無情的查德利",
+        "name_ja": "サポートバウト：無慈悲なるチャドリー",
+        "opponent_name_zh": "金碟挑战者 · 残忍无情的查德利",
+        "opponent_name_zh_tw": "金碟挑戰者 · 殘忍無情的查德利",
+        "opponent_name_ja": "ゴールドソーサー挑戦者 · 無慈悲なるチャドリー",
+    },
+}
+
+OFFICIAL_SURVIVAL_OVERRIDES: dict[str, dict[str, str]] = {
+    "survival-boot-camp": {
+        "name_zh": "生存战：初级",
+        "name_zh_tw": "生存戰：初級",
+        "name_ja": "サバイバルビギニング",
+    },
+    "survival-extreme": {
+        "name_zh": "极限生存",
+        "name_zh_tw": "極限生存",
+        "name_ja": "サバイバルエクストリーム",
+    },
+    "survival-nightmare": {
+        "name_zh": "终极生存",
+        "name_zh_tw": "終極生存",
+        "name_ja": "アルティメットサバイバル",
+    },
+}
+
+OFFICIAL_REGION_OVERRIDES: dict[str, dict[str, str]] = {
+    "nibel": {
+        "name_zh": "尼福尔",
+        "name_zh_tw": "尼福爾",
+        "name_ja": "ニブル",
+    },
+}
+
+OFFICIAL_CHALLENGER_NAME_OVERRIDES: dict[str, dict[str, str]] = {
+    "ned": {"name_zh": "榭德", "name_zh_tw": "榭德", "name_ja": "シェド"},
+    "zahira": {"name_zh": "芙莉", "name_zh_tw": "芙莉", "name_ja": "ジーヴル"},
+    "devin-moore": {
+        "name_zh": "穆尔双子（兄）",
+        "name_zh_tw": "穆爾雙子（兄）",
+        "name_ja": "ツインズのムーア（兄）",
+    },
+    "darren-moore": {
+        "name_zh": "穆尔双子（弟）",
+        "name_zh_tw": "穆爾雙子（弟）",
+        "name_ja": "ツインズのムーア（弟）",
+    },
+    "cameron": {"name_zh": "卡马洛", "name_zh_tw": "卡馬洛", "name_ja": "カマロ"},
+    "regina": {"name_zh": "蕾吉", "name_zh_tw": "蕾吉", "name_ja": "レジー"},
+    "regina-rematch": {
+        "name_zh": "蕾吉（再战）",
+        "name_zh_tw": "蕾吉（再戰）",
+        "name_ja": "レジー（再戦）",
+    },
+    "lidrehl": {"name_zh": "里德拉尔", "name_zh_tw": "里德拉爾", "name_ja": "リドラル"},
+    "navalan": {"name_zh": "纳瓦拉", "name_zh_tw": "納瓦拉", "name_ja": "ナバラ"},
+    "wize-3": {
+        "name_zh": "怀兹 Type III Ver.2.0",
+        "name_zh_tw": "懷茲 Type III Ver.2.0",
+        "name_ja": "ワイズ Type III Ver.2.0",
+    },
+}
+
+OFFICIAL_BLOOD_RANKS_OVERRIDES: dict[int, dict[str, str]] = {
+    1: {"title_en": "Blood Peasant", "title_zh": "战血奴隶", "title_zh_tw": "戰血奴隸", "title_ja": "戦血の奴隷"},
+    2: {"title_en": "Blood Servant", "title_zh": "战血贫民", "title_zh_tw": "戰血貧民", "title_ja": "戦血の貧民"},
+    3: {"title_en": "Blood Squire", "title_zh": "战血平民", "title_zh_tw": "戰血平民", "title_ja": "戦血の平民"},
+    4: {"title_en": "Blood Acolyte", "title_zh": "战血随从", "title_zh_tw": "戰血隨從", "title_ja": "戦血の従者"},
+    5: {"title_en": "Blood Knight", "title_zh": "战血骑士", "title_zh_tw": "戰血騎士", "title_ja": "戦血の騎士"},
+    6: {"title_en": "Blood Knight Second Class", "title_zh": "战血队长", "title_zh_tw": "戰血隊長", "title_ja": "戦血の隊長"},
+    7: {"title_en": "Blood Captain", "title_zh": "战血团长", "title_zh_tw": "戰血團長", "title_ja": "戦血の団長"},
+    8: {"title_en": "Blood Tactician", "title_zh": "战血军师", "title_zh_tw": "戰血軍師", "title_ja": "戦血の軍師"},
+    9: {"title_en": "Blood Marquis", "title_zh": "战血侯爵", "title_zh_tw": "戰血侯爵", "title_ja": "戦血の侯爵"},
+    10: {"title_en": "Blood Sovereign", "title_zh": "战血君主", "title_zh_tw": "戰血君主", "title_ja": "戦血の君主"},
+    11: {"title_en": "Blood Executioner", "title_zh": "战血处刑人", "title_zh_tw": "戰血處刑人", "title_ja": "戦血の処刑人"},
+    12: {"title_en": "Blood Champion", "title_zh": "战血英雄", "title_zh_tw": "戰血英雄", "title_ja": "戦血の英雄"},
+}
+
+OFFICIAL_TOURNAMENT_OPPONENT_OVERRIDES: dict[str, dict[str, str]] = {
+    "regina": {"opponent_name_zh": "蕾吉", "opponent_name_zh_tw": "蕾吉", "opponent_name_ja": "レジー"},
+    "red-xiii-overfang": {
+        "opponent_name_zh": "赤红XIII · 狂飙兽王",
+        "opponent_name_zh_tw": "赤紅XIII · 狂飆獸王",
+        "opponent_name_ja": "レッドⅩⅢ・ワイルドファング",
+    },
+}
+
+OFFICIAL_CARD_NAME_ZH_TW_OVERRIDES: dict[int, str] = {
+    1040: "冠帽搜索者的夥伴",
+    1961: "鑽石星塵 2",
+    1962: "鑽石星塵 4",
+    1963: "鑽石星塵 6",
+    1134: "強尼啦啦隊 I",
+    2134: "強尼啦啦隊 II",
+    3134: "強尼啦啦隊 III",
+}
+
+
+def apply_official_localization_overrides(output_root: Path) -> None:
+    """Apply verified official FF7 Rebirth localization calibrations to assets/data/*.v1.json."""
+    data_dir = output_root / "assets" / "data"
+
+    # 1. puzzles.v1.json
+    puzzles_path = data_dir / "puzzles.v1.json"
+    if puzzles_path.is_file():
+        pdoc = json.loads(puzzles_path.read_text(encoding="utf-8"))
+        pdoc["category_labels"] = OFFICIAL_PUZZLE_CATEGORY_LABELS
+        for p in pdoc["puzzles"]:
+            pid = p["id"]
+            if pid in PUZZLE_TITLES_ZH:
+                p["title_zh"] = PUZZLE_TITLES_ZH[pid]
+            if pid in PUZZLE_TITLES_ZH_TW:
+                p["title_zh_tw"] = PUZZLE_TITLES_ZH_TW[pid]
+            if pid in PUZZLE_TITLES_JA:
+                p["title_ja"] = PUZZLE_TITLES_JA[pid]
+            h_zh = p.get("hint_zh", "")
+            for old, new in OFFICIAL_PUZZLE_HINT_TERM_FIXES_ZH:
+                h_zh = h_zh.replace(old, new)
+            p["hint_zh"] = h_zh
+            h_tw = p.get("hint_zh_tw", "")
+            for old, new in OFFICIAL_PUZZLE_HINT_TERM_FIXES_ZH_TW:
+                h_tw = h_tw.replace(old, new)
+            p["hint_zh_tw"] = h_tw
+        write_json(puzzles_path, pdoc)
+
+    # 2. gold_saucer.v1.json
+    gs_path = data_dir / "gold_saucer.v1.json"
+    if gs_path.is_file():
+        gs = json.loads(gs_path.read_text(encoding="utf-8"))
+        for c in gs["challenges"]:
+            ov = OFFICIAL_GOLD_SAUCER_OVERRIDES.get(c["id"])
+            if ov:
+                c.update(ov)
+        for s in gs["survival"]:
+            ov = OFFICIAL_SURVIVAL_OVERRIDES.get(s["id"])
+            if ov:
+                s.update(ov)
+            for r in s["rounds"]:
+                strat = r.get("opponent_strategy")
+                cov = OFFICIAL_CHALLENGER_NAME_OVERRIDES.get(strat)
+                if cov:
+                    rnum = int(r["round"])
+                    r["opponent_name_zh"] = f"第 {rnum} 轮 · {cov['name_zh']}"
+                    r["opponent_name_zh_tw"] = f"第 {rnum} 輪 · {cov['name_zh_tw']}"
+                    r["opponent_name_ja"] = f"第 {rnum} 戦 · {cov['name_ja']}"
+        write_json(gs_path, gs)
+
+    # 3. tournament.v1.json
+    tourn_path = data_dir / "tournament.v1.json"
+    if tourn_path.is_file():
+        tourn = json.loads(tourn_path.read_text(encoding="utf-8"))
+        for r in tourn["rounds"]:
+            ov = OFFICIAL_TOURNAMENT_OPPONENT_OVERRIDES.get(r["opponent_id"])
+            if ov:
+                r.update(ov)
+        write_json(tourn_path, tourn)
+
+    # 4. challengers.v1.json
+    ch_path = data_dir / "challengers.v1.json"
+    if ch_path.is_file():
+        cdoc = json.loads(ch_path.read_text(encoding="utf-8"))
+        for reg in cdoc["regions"]:
+            ov = OFFICIAL_REGION_OVERRIDES.get(reg["id"])
+            if ov:
+                reg.update(ov)
+        for c in cdoc["challengers"]:
+            ov = OFFICIAL_CHALLENGER_NAME_OVERRIDES.get(c["npc_id"])
+            if ov:
+                c.update(ov)
+        write_json(ch_path, cdoc)
+
+    # 5. career.v1.json
+    career_path = data_dir / "career.v1.json"
+    if career_path.is_file():
+        cr = json.loads(career_path.read_text(encoding="utf-8"))
+        for rk in cr["blood_ranks"]:
+            ov = OFFICIAL_BLOOD_RANKS_OVERRIDES.get(int(rk["rank"]))
+            if ov:
+                rk.update(ov)
+        for step in cr["region_progression"]:
+            ov = OFFICIAL_REGION_OVERRIDES.get(step["id"])
+            if ov:
+                step.update(ov)
+        write_json(career_path, cr)
+
+    # 6. cards.v1.json (name_zh_tw typo & consistency fixes only)
+    cards_path = data_dir / "cards.v1.json"
+    if cards_path.is_file():
+        cards_doc = json.loads(cards_path.read_text(encoding="utf-8"))
+        for entry in cards_doc["cards"] + cards_doc["tokens"]:
+            cid = int(entry["id"])
+            if cid in OFFICIAL_CARD_NAME_ZH_TW_OVERRIDES:
+                entry["name_zh_tw"] = OFFICIAL_CARD_NAME_ZH_TW_OVERRIDES[cid]
+        write_json(cards_path, cards_doc)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Export and validate QBT card, puzzle, challenger, Gold Saucer, Tournament, Career & Banter data.")
     parser.add_argument(
@@ -3835,7 +4153,17 @@ def main() -> int:
         action="store_true",
         help="Only validate existing generated JSON artifacts offline (no Node.js / classic repo access).",
     )
+    parser.add_argument(
+        "--apply-official-i18n",
+        action="store_true",
+        help="Apply official FF7 Rebirth localization overrides to assets/data/*.v1.json offline and verify.",
+    )
     args = parser.parse_args()
+
+    if args.apply_official_i18n:
+        apply_official_localization_overrides(args.output_root)
+        verify_outputs(args.output_root)
+        return 0
 
     if args.verify_only:
         if args.scope == "wave3":
@@ -3864,6 +4192,7 @@ def main() -> int:
     if args.scope in ("all", "wave7"):
         export_wave7_data(args.classic_root, args.output_root)
 
+    apply_official_localization_overrides(args.output_root)
     assert_no_root_pollution(args.output_root)
 
     if args.scope == "wave3":

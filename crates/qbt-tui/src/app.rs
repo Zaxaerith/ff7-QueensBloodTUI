@@ -16,39 +16,45 @@ use crate::renderer::sprite_loader::SpriteRegistry;
 use crate::screens::{
     carnival::{CarnivalChapterFilter, CarnivalPlayState, CarnivalView},
     controls_modal::{CONTROLS_MODAL_ROWS, CONTROLS_MODAL_THEME_ROW},
+    daily::{shift_yyyymmdd, today_yyyymmdd},
     tour::{
         TourEntry, tour_entry, tour_find_by_npc_id, tour_tab_count, tour_tab_id, tour_total_entries,
     },
+    workshop::{WorkshopModal, WorkshopPickerTarget, WorkshopState, workshop_filtered_cards},
 };
 use crate::storage::{
     ActiveDeckRef, CUSTOM_DECK_SLOTS, MAX_DECK_NAME_CHARS, NamedDeck, SaveStore, SavedReplay,
+    WORKSHOP_DRAFT_SLOTS,
 };
 use crate::theme::ThemeId;
 use crate::widgets::{cost_label, format_osc52_clipboard, tr, tr4};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use qbt_ai::{
     AnalysisOptions, BotAction, BotDifficulty, BotOptions, BotStrategy, ReplayAnalysis,
-    ReplayCoachOptions, ReplayCoachReport, analyze_decision, decide_with_catalog,
-    historical_decision, public_seed_from_view, scan_replay_coach,
+    ReplayCoachOptions, ReplayCoachReport, SearchMode, TopMovesAnalysis, analyze_decision,
+    analyze_top_moves, decide_with_catalog, historical_decision, public_seed_from_view,
+    scan_replay_coach,
 };
 use qbt_core::{
     BanterCatalog, BloodRankInfo, BotView, COLS, CardCatalog, CardDef, CardId, CardUnlockDelta,
     CardUnlockSource, CareerCatalog, CareerCollection, CareerDeckValidation, CareerProgress,
-    CareerUnlockKind, ChallengerCatalog, ChallengerDifficulty, Command, DECK_SIZE, Game,
+    CareerUnlockKind, ChallengerCatalog, ChallengerDifficulty, Command, DECK_SIZE,
+    DEFAULT_PUZZLE_SOLVER_MAX_STATES, DailyMedal, DraftPhase, DraftSession, DraftStatus, Game,
     GoldSaucerCatalog, Locale, MovePreview, OPENING_HAND_SIZE, Phase, Placement, Player,
     PuzzleCatalog, PuzzleDefinition, PuzzleMove, PuzzleStatus, ROWS, Rarity, Replay,
     ReplayTimeline, RulesVersion, SHADOWBLOOD_QUEEN_CARD_ID, SurvivalMedal, SurvivalSession,
     SurvivalStatus, TimelineFrame, TournamentCatalog, TournamentSession, TournamentStatus,
-    blood_rank_info, card_by_id, compute_career_collection,
-    create_boss_opening_position_with_catalog, create_game_with_catalog,
-    create_gold_saucer_recorded_game_with_catalog, create_position_with_catalog,
-    decode_deck_code_with_catalog, decode_puzzle_code_with_catalog,
+    WorkshopDraft, WorkshopSolveStatus, blood_rank_info, card_by_id, compute_career_collection,
+    create_boss_opening_position_with_catalog, create_daily_recorded_game_with_catalog,
+    create_game_with_catalog, create_gold_saucer_recorded_game_with_catalog,
+    create_position_with_catalog, decode_deck_code_with_catalog, decode_puzzle_code_with_catalog,
     derived_tokens_for_card_with_catalog, diff_newly_unlocked_cards, encode_deck_code_with_catalog,
-    encode_puzzle_code_with_catalog, export_position, is_boss_unlocked, is_region_unlocked,
-    legal_moves_with_catalog, localized_card_name, mulligan, observe_game,
-    parent_cards_for_token_with_catalog, pass_with_catalog, play_with_catalog,
-    score_breakdown_with_catalog, simulate_move_preview_with_catalog, validate_career_deck,
-    validate_deck, verify_puzzle_solvable,
+    encode_puzzle_code_with_catalog, evaluate_daily_medal, export_position, format_daily_date,
+    generate_daily_challenge, is_boss_unlocked, is_region_unlocked, legal_moves_with_catalog,
+    localized_card_name, mulligan, observe_game, parent_cards_for_token_with_catalog,
+    pass_with_catalog, play_with_catalog, score_breakdown_with_catalog,
+    simulate_move_preview_with_catalog, validate_career_deck, validate_deck,
+    verify_puzzle_solvable,
 };
 use ratatui::layout::{Position, Rect};
 use std::collections::HashMap;
@@ -69,6 +75,9 @@ pub enum ScreenMode {
     Tournament,
     GoldSaucer,
     Honor,
+    Daily,
+    Draft,
+    Workshop,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +105,12 @@ pub struct MatchRewardSummary {
     pub tournament_can_retry: bool,
     pub tournament_can_advance: bool,
     pub tournament_can_exhibition: bool,
+    pub daily_date: Option<u32>,
+    pub daily_medal: Option<DailyMedal>,
+    pub daily_is_new_best: bool,
+    pub draft_record: Option<(usize, usize)>,
+    pub draft_status: Option<DraftStatus>,
+    pub draft_can_advance: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,6 +261,13 @@ pub enum MatchKind {
         challenge_id: String,
         round: usize,
     },
+    DailyChallenge {
+        date_yyyymmdd: u32,
+        use_shared_deck: bool,
+    },
+    MakoDraft {
+        match_index: usize,
+    },
 }
 
 pub fn to_challenger_difficulty(d: BotDifficulty) -> ChallengerDifficulty {
@@ -367,10 +389,13 @@ pub enum MenuItem {
     PixelGallery,
     Honor,
     Controls,
+    DailyChallenge,
+    MakoDraft,
+    PuzzleWorkshop,
 }
 
 impl MenuItem {
-    pub const ALL: [MenuItem; 10] = [
+    pub const ALL: [MenuItem; 13] = [
         MenuItem::WorldTour,
         MenuItem::Tournament,
         MenuItem::GoldSaucer,
@@ -381,6 +406,9 @@ impl MenuItem {
         MenuItem::PixelGallery,
         MenuItem::Honor,
         MenuItem::Controls,
+        MenuItem::DailyChallenge,
+        MenuItem::MakoDraft,
+        MenuItem::PuzzleWorkshop,
     ];
 }
 
@@ -407,6 +435,8 @@ pub struct ReplaySession {
     pub coach_enabled: bool,
     pub coach_report: Option<ReplayCoachReport>,
     pub step_analyses: HashMap<usize, Result<ReplayAnalysis, String>>,
+    pub multipv_enabled: bool,
+    pub step_multipv: HashMap<(usize, SearchMode), Result<TopMovesAnalysis, String>>,
 }
 
 impl ReplaySession {
@@ -440,6 +470,8 @@ impl ReplaySession {
             coach_enabled: false,
             coach_report: None,
             step_analyses: HashMap::new(),
+            multipv_enabled: false,
+            step_multipv: HashMap::new(),
         })
     }
 
@@ -512,6 +544,51 @@ impl ReplaySession {
         };
         self.step_analyses.insert(self.step, res);
     }
+
+    /// Compute and cache Top-5 Multi-PV candidates for `self.step` strictly through `&BotView`.
+    pub fn ensure_step_multipv(&mut self, catalog: &CardCatalog, mode: SearchMode) {
+        if !self.multipv_enabled || self.step_multipv.contains_key(&(self.step, mode)) {
+            return;
+        }
+        let res = if self.step == 0 {
+            let frame = self.current_frame();
+            if frame.game.phase == Phase::Playing {
+                let view = observe_game(&frame.game, frame.game.turn);
+                let strat = if view.player == Player::P2 {
+                    self.opponent_strategy
+                } else {
+                    BotStrategy::Neutral
+                };
+                let opts = BotOptions::for_view(&view, BotDifficulty::Normal)
+                    .with_max_nodes(160)
+                    .with_strategy(strat)
+                    .with_search_mode(mode);
+                Ok(analyze_top_moves(&view, catalog, opts, 5))
+            } else {
+                Err("Initial frame is not in Playing phase".into())
+            }
+        } else {
+            match self.build_timeline(catalog) {
+                Ok(timeline) => match historical_decision(&timeline, self.step) {
+                    Ok((view, _actual)) => {
+                        let strat = if view.player == Player::P2 {
+                            self.opponent_strategy
+                        } else {
+                            BotStrategy::Neutral
+                        };
+                        let opts = BotOptions::for_view(&view, BotDifficulty::Normal)
+                            .with_max_nodes(160)
+                            .with_strategy(strat)
+                            .with_search_mode(mode);
+                        Ok(analyze_top_moves(&view, catalog, opts, 5))
+                    }
+                    Err(err) => Err(err.to_string()),
+                },
+                Err(err) => Err(err),
+            }
+        };
+        self.step_multipv.insert((self.step, mode), res);
+    }
 }
 
 #[derive(Debug, Default, Clone)]
@@ -571,6 +648,22 @@ pub struct UiHitMap {
     pub honor_btn_reset: Option<Rect>,
     pub honor_reset_btn_cancel: Option<Rect>,
     pub honor_reset_btn_confirm: Option<Rect>,
+    pub daily_btn_prev_day: Option<Rect>,
+    pub daily_btn_today: Option<Rect>,
+    pub daily_btn_next_day: Option<Rect>,
+    pub daily_btn_deck_mode: Option<Rect>,
+    pub daily_btn_start: Option<Rect>,
+    pub draft_choice_cards: Vec<(usize, Rect)>,
+    pub draft_btn_primary: Option<Rect>,
+    pub draft_btn_abandon: Option<Rect>,
+    pub draft_confirm_cancel: Option<Rect>,
+    pub draft_confirm_ok: Option<Rect>,
+    pub workshop_btn_solve: Option<Rect>,
+    pub workshop_btn_test: Option<Rect>,
+    pub workshop_btn_export: Option<Rect>,
+    pub workshop_btn_import: Option<Rect>,
+    pub workshop_btn_clone: Option<Rect>,
+    pub workshop_btn_save: Option<Rect>,
 }
 
 pub struct App {
@@ -662,6 +755,7 @@ pub struct App {
     pub carnival_import_mode: bool,
     pub carnival_import_buf: String,
     pub carnival_play: Option<CarnivalPlayState>,
+    pub carnival_return_to_workshop: bool,
 
     // Career Mode progression & post-match reward banners
     pub career_mode: bool,
@@ -688,6 +782,24 @@ pub struct App {
     // Honor & Stats Hall safe career reset two-step guard
     pub honor_reset_confirm_open: bool,
     pub honor_reset_confirm_cursor: usize,
+
+    // Offline Daily Unified-Seed Challenge state
+    pub daily_selected_date: u32,
+    pub daily_use_shared_deck: bool,
+
+    // Mako Draft Arena (15-round 3-choice + 5W/2L gauntlet) state
+    pub draft_session: Option<DraftSession>,
+    pub draft_choice_cursor: usize,
+    pub draft_abandon_confirm_open: bool,
+    pub draft_abandon_confirm_cursor: usize,
+
+    // Optional fair Top-5 Multi-PV AI analysis panel (Practice Tabletop + Replay)
+    pub tabletop_multipv_open: bool,
+    pub multipv_search_mode: SearchMode,
+    pub tabletop_multipv_cache: Option<TopMovesAnalysis>,
+
+    // Interactive Puzzle Workshop state (W13-E2)
+    pub workshop: WorkshopState,
 
     pub status_line: String,
     pub should_quit: bool,
@@ -748,6 +860,11 @@ impl App {
             .active_survival
             .as_ref()
             .and_then(|s| SurvivalSession::from_saved_with_catalog(s, catalog).ok());
+        let draft_session = storage.data.active_draft.clone();
+        let mut workshop = WorkshopState::default();
+        if let Some(saved_draft) = storage.workshop_draft_slot(0) {
+            workshop.draft = saved_draft.clone();
+        }
 
         let mut custom_decks = storage.data.custom_decks.clone();
         if custom_decks.len() < CUSTOM_DECK_SLOTS {
@@ -893,6 +1010,7 @@ impl App {
             carnival_import_mode: false,
             carnival_import_buf: String::new(),
             carnival_play: None,
+            carnival_return_to_workshop: false,
             career_mode,
             career_progress,
             last_match_rewards: None,
@@ -907,6 +1025,16 @@ impl App {
             replay_session: None,
             honor_reset_confirm_open: false,
             honor_reset_confirm_cursor: 0,
+            daily_selected_date: today_yyyymmdd(),
+            daily_use_shared_deck: true,
+            draft_session,
+            draft_choice_cursor: 0,
+            draft_abandon_confirm_open: false,
+            draft_abandon_confirm_cursor: 0,
+            tabletop_multipv_open: false,
+            multipv_search_mode: SearchMode::Heuristic,
+            tabletop_multipv_cache: None,
+            workshop,
             status_line: init_status,
             should_quit: false,
             hit_map: UiHitMap::default(),
@@ -1120,6 +1248,9 @@ impl App {
             MenuItem::PixelGallery => self.open_gallery(),
             MenuItem::Honor => self.open_honor(),
             MenuItem::Controls => self.open_controls_modal(),
+            MenuItem::DailyChallenge => self.open_daily(),
+            MenuItem::MakoDraft => self.open_draft(),
+            MenuItem::PuzzleWorkshop => self.open_workshop(),
         }
     }
 
@@ -1419,6 +1550,7 @@ impl App {
     }
 
     fn exec_mulligan_player(&mut self, player: Player, indices: &[usize]) -> Result<(), String> {
+        self.tabletop_multipv_cache = None;
         if matches!(self.match_kind, MatchKind::Tournament { .. })
             && let Some(sess) = self.tournament_session.as_mut()
         {
@@ -1428,6 +1560,21 @@ impl App {
             self.active_replay = Some(sess.recorded_game().export_replay());
             let saved = sess.to_saved();
             self.storage.set_active_tournament(Some(saved));
+            return Ok(());
+        }
+        if matches!(self.match_kind, MatchKind::MakoDraft { .. })
+            && let Some(sess) = self.draft_session.as_mut()
+        {
+            sess.mulligan_player(player, indices)
+                .map_err(|e| e.to_string())?;
+            if let Some(g) = sess.game() {
+                self.game = g.clone();
+            }
+            if let Some(rec) = sess.recorded_game() {
+                self.active_replay = Some(rec.export_replay());
+            }
+            let saved = sess.clone();
+            self.storage.set_active_draft(Some(saved));
             return Ok(());
         }
         mulligan(&mut self.game, player, indices).map_err(|e| e.to_string())?;
@@ -1447,6 +1594,7 @@ impl App {
         row: usize,
         col: usize,
     ) -> Result<(), String> {
+        self.tabletop_multipv_cache = None;
         if matches!(self.match_kind, MatchKind::Tournament { .. })
             && let Some(sess) = self.tournament_session.as_mut()
         {
@@ -1467,6 +1615,21 @@ impl App {
             self.active_replay = Some(sess.recorded_game().export_replay());
             let saved = sess.to_saved();
             self.storage.set_active_survival(Some(saved));
+            return Ok(());
+        }
+        if matches!(self.match_kind, MatchKind::MakoDraft { .. })
+            && let Some(sess) = self.draft_session.as_mut()
+        {
+            sess.play_with_catalog(hand_index, row, col, self.catalog)
+                .map_err(|e| e.to_string())?;
+            if let Some(g) = sess.game() {
+                self.game = g.clone();
+            }
+            if let Some(rec) = sess.recorded_game() {
+                self.active_replay = Some(rec.export_replay());
+            }
+            let saved = sess.clone();
+            self.storage.set_active_draft(Some(saved));
             return Ok(());
         }
         play_with_catalog(&mut self.game, player, hand_index, row, col, self.catalog)
@@ -1483,6 +1646,7 @@ impl App {
     }
 
     fn exec_pass_move(&mut self, player: Player) -> Result<(), String> {
+        self.tabletop_multipv_cache = None;
         if matches!(self.match_kind, MatchKind::Tournament { .. })
             && let Some(sess) = self.tournament_session.as_mut()
         {
@@ -1503,6 +1667,21 @@ impl App {
             self.active_replay = Some(sess.recorded_game().export_replay());
             let saved = sess.to_saved();
             self.storage.set_active_survival(Some(saved));
+            return Ok(());
+        }
+        if matches!(self.match_kind, MatchKind::MakoDraft { .. })
+            && let Some(sess) = self.draft_session.as_mut()
+        {
+            sess.pass_with_catalog(self.catalog)
+                .map_err(|e| e.to_string())?;
+            if let Some(g) = sess.game() {
+                self.game = g.clone();
+            }
+            if let Some(rec) = sess.recorded_game() {
+                self.active_replay = Some(rec.export_replay());
+            }
+            let saved = sess.clone();
+            self.storage.set_active_draft(Some(saved));
             return Ok(());
         }
         pass_with_catalog(&mut self.game, player, self.catalog).map_err(|e| e.to_string())?;
@@ -2141,6 +2320,7 @@ impl App {
                         "Your turn [SelectCard]: Lt/Rt hand · Enter/1-9 lock · Tab/I inspect · P pass",
                     )
                     .into();
+                    self.refresh_tabletop_multipv();
                 }
             }
             PresenterCommand::CommitAutoPass(player) => {
@@ -2307,6 +2487,831 @@ impl App {
             "Gold Saucer: [Tab/Lt/Rt]Challenges/Survival [Up/Dn]Select [Enter]Play/Resume [D]Deck [Esc]Lobby",
         )
         .into();
+    }
+
+    pub fn open_daily(&mut self) {
+        if self.screen != ScreenMode::Daily {
+            self.prev_screen = self.screen;
+        }
+        self.menu_history_open = false;
+        self.deck_picker_open = false;
+        self.pause_menu_open = false;
+        self.draft_abandon_confirm_open = false;
+        self.screen = ScreenMode::Daily;
+        self.status_line = tr4(
+            self.locale,
+            "每日统一种子挑战：[←/→]切日期 [T]今日 [U]统一/自选牌组 [Enter]开始挑战 [Esc]大厅",
+            "每日統一種子挑戰：[←/→]切日期 [T]今日 [U]統一/自選牌組 [Enter]開始挑戰 [Esc]大廳",
+            "Daily Challenge: [Lt/Rt]Date [T]Today [U]Deck Mode [Enter]Start [Esc]Lobby",
+            "デイリー挑戦：[←/→]日付 [T]本日 [U]デッキ切替 [Enter]開始 [Esc]ロビー",
+        )
+        .into();
+    }
+
+    pub fn daily_shift_date(&mut self, delta_days: i64) {
+        self.daily_selected_date = shift_yyyymmdd(self.daily_selected_date, delta_days);
+        self.status_line = format!(
+            "{}: {}",
+            tr4(
+                self.locale,
+                "切换每日挑战日期",
+                "切換每日挑戰日期",
+                "Daily date",
+                "挑戦日付"
+            ),
+            format_daily_date(self.daily_selected_date)
+        );
+    }
+
+    pub fn daily_jump_today(&mut self) {
+        self.daily_selected_date = today_yyyymmdd();
+        self.status_line = format!(
+            "{}: {}",
+            tr4(
+                self.locale,
+                "已返回今日挑战",
+                "已返回今日挑戰",
+                "Returned to today",
+                "本日の挑戦へ"
+            ),
+            format_daily_date(self.daily_selected_date)
+        );
+    }
+
+    pub fn daily_toggle_deck_mode(&mut self) {
+        self.daily_use_shared_deck = !self.daily_use_shared_deck;
+        self.status_line = if self.daily_use_shared_deck {
+            tr4(
+                self.locale,
+                "已切换为：当日统一公共牌组（全球同题同序）",
+                "已切換為：當日統一公共牌組（全球同題同序）",
+                "Switched to: Unified Daily Shared Deck",
+                "切替：本日の共通デッキ（世界同一構成）",
+            )
+            .into()
+        } else {
+            tr4(
+                self.locale,
+                "已切换为：当前自选练习牌组",
+                "已切換為：目前自選練習牌組",
+                "Switched to: Active Practice Deck",
+                "切替：現在の練習デッキ",
+            )
+            .into()
+        };
+    }
+
+    pub fn start_daily_challenge(&mut self, date_yyyymmdd: u32, use_shared_deck: bool) {
+        let spec = match generate_daily_challenge(date_yyyymmdd) {
+            Ok(s) => s,
+            Err(err) => {
+                self.status_line = format!("Daily challenge error: {err}");
+                return;
+            }
+        };
+        let custom_deck = if use_shared_deck {
+            None
+        } else {
+            match self.validate_active_deck_structural() {
+                Ok(d) => Some(d),
+                Err(msg) => {
+                    self.status_line = msg;
+                    return;
+                }
+            }
+        };
+        match create_daily_recorded_game_with_catalog(
+            &spec,
+            custom_deck.as_deref(),
+            Player::P1,
+            RulesVersion::TurnDrawV1,
+            self.catalog,
+        ) {
+            Ok(recorded) => {
+                self.daily_selected_date = date_yyyymmdd;
+                self.daily_use_shared_deck = use_shared_deck;
+                self.match_kind = MatchKind::DailyChallenge {
+                    date_yyyymmdd,
+                    use_shared_deck,
+                };
+                self.match_seed = spec.seed;
+                self.active_opponent_npc_id = Some(spec.opponent_npc_id.clone());
+                self.active_bot_strategy = BotStrategy::parse_strict(&spec.opponent_strategy)
+                    .unwrap_or(BotStrategy::Neutral);
+                self.ai_difficulty = from_challenger_difficulty(spec.difficulty);
+                self.match_archived = false;
+                self.last_match_rewards = None;
+                self.tabletop_multipv_cache = None;
+                self.active_replay = Some(recorded.export_replay());
+                self.game = recorded.game().clone();
+                self.screen = ScreenMode::Tabletop;
+                self.play_state = PlayInputState::SelectCard;
+                self.pause_menu_open = false;
+                self.presenter.reset();
+                self.board_row = 1;
+                self.board_col = 0;
+                self.hand_cursor = 0;
+                self.selected_hand = None;
+                self.mulligan_marks = [false; OPENING_HAND_SIZE];
+                self.show_finished_overlay = false;
+                self.hotseat_curtain = None;
+                self.hotseat_last_revealed_player = None;
+                self.hotseat_mulligan_player = Player::P1;
+                self.presenter
+                    .start_opening_banner(self.game.turn, self.controls.anim_speed);
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!(
+                        "每日挑战 {}「{}」vs {} — Seed #{:08X}",
+                        spec.formatted_date(),
+                        spec.title(self.locale),
+                        spec.opponent_name(self.locale),
+                        spec.seed
+                    ),
+                    Locale::ZhTw => format!(
+                        "每日挑戰 {}「{}」vs {} — Seed #{:08X}",
+                        spec.formatted_date(),
+                        spec.title(self.locale),
+                        spec.opponent_name(self.locale),
+                        spec.seed
+                    ),
+                    Locale::En => format!(
+                        "Daily {} \"{}\" vs {} — Seed #{:08X}",
+                        spec.formatted_date(),
+                        spec.title(self.locale),
+                        spec.opponent_name(self.locale),
+                        spec.seed
+                    ),
+                    Locale::Ja => format!(
+                        "デイリー {}「{}」vs {} — Seed #{:08X}",
+                        spec.formatted_date(),
+                        spec.title(self.locale),
+                        spec.opponent_name(self.locale),
+                        spec.seed
+                    ),
+                };
+                self.drain_instant_presentation();
+            }
+            Err(err) => {
+                self.status_line = format!("Failed to start daily challenge: {err}");
+            }
+        }
+    }
+
+    pub fn open_draft(&mut self) {
+        if self.screen != ScreenMode::Draft {
+            self.prev_screen = self.screen;
+        }
+        self.menu_history_open = false;
+        self.deck_picker_open = false;
+        self.pause_menu_open = false;
+        self.draft_abandon_confirm_open = false;
+        self.draft_choice_cursor = self.draft_choice_cursor.min(2);
+        self.screen = ScreenMode::Draft;
+        self.status_line = tr4(
+            self.locale,
+            "魔晄轮抽竞技场：[1-3/←/→]选牌 [Enter]确认/出战 [X]放弃进度 [Esc]保留断点返回大厅",
+            "魔晄輪抽競技場：[1-3/←/→]選牌 [Enter]確認/出戰 [X]放棄進度 [Esc]保留斷點返回大廳",
+            "Mako Draft: [1-3/Lt/Rt]Pick [Enter]Confirm/Play [X]Abandon [Esc]Save & Lobby",
+            "魔晄ドラフト：[1-3/←/→]選択 [Enter]決定/対戦 [X]放棄 [Esc]保存して戻る",
+        )
+        .into();
+    }
+
+    pub fn start_new_draft(&mut self) {
+        self.match_seed = self.match_seed.wrapping_add(137).max(1);
+        let seed = self.match_seed ^ today_yyyymmdd();
+        match DraftSession::start_with_catalog(seed.max(1), self.catalog) {
+            Ok(sess) => {
+                self.storage.record_draft_run_started();
+                self.storage.set_active_draft(Some(sess.clone()));
+                self.draft_session = Some(sess);
+                self.draft_choice_cursor = 0;
+                self.draft_abandon_confirm_open = false;
+                self.status_line = tr4(
+                    self.locale,
+                    "已开启新一轮魔晄轮抽！第 1/15 轮选牌 — 按 [1-3] 或 [←/→]+[Enter] 选卡",
+                    "已開啟新一輪魔晄輪抽！第 1/15 輪選牌 — 按 [1-3] 或 [←/→]+[Enter] 選卡",
+                    "Started Mako Draft! Pick 1/15 — press [1-3] or [Lt/Rt]+[Enter]",
+                    "魔晄ドラフト開始！1/15 巡目 — [1-3] または [←/→]+[Enter] で選択",
+                )
+                .into();
+            }
+            Err(err) => {
+                self.status_line = format!("Failed to start Mako Draft: {err}");
+            }
+        }
+    }
+
+    pub fn draft_pick_choice(&mut self, choice_idx: usize) {
+        let Some(sess) = self.draft_session.as_mut() else {
+            return;
+        };
+        if sess.phase() != DraftPhase::Drafting {
+            return;
+        }
+        match sess.pick_with_catalog(choice_idx, self.catalog, ChallengerCatalog::embedded()) {
+            Ok(snap) => {
+                let saved = sess.clone();
+                self.storage.set_active_draft(Some(saved));
+                self.draft_choice_cursor = 0;
+                if snap.phase == DraftPhase::Battling {
+                    self.status_line = tr4(
+                        self.locale,
+                        "15 张轮抽牌组构筑完毕！自动进入第 1 场连胜对局！",
+                        "15 張輪抽牌組構築完畢！自動進入第 1 場連勝對局！",
+                        "15-card draft deck complete! Entering Match #1!",
+                        "15枚デッキ完成！第1戦へ突入します！",
+                    )
+                    .into();
+                    self.enter_draft_tabletop();
+                } else {
+                    self.status_line = match self.locale {
+                        Locale::ZhCn => format!(
+                            "已选 {}/{} 张 — 第 {} 轮三选一",
+                            snap.drafted_deck.len(),
+                            snap.total_picks,
+                            snap.pick_round
+                        ),
+                        Locale::ZhTw => format!(
+                            "已選 {}/{} 張 — 第 {} 輪三選一",
+                            snap.drafted_deck.len(),
+                            snap.total_picks,
+                            snap.pick_round
+                        ),
+                        Locale::En => format!(
+                            "Picked {}/{} — Round {} choices ready",
+                            snap.drafted_deck.len(),
+                            snap.total_picks,
+                            snap.pick_round
+                        ),
+                        Locale::Ja => format!(
+                            "選択済 {}/{} — 第 {} 巡の3択",
+                            snap.drafted_deck.len(),
+                            snap.total_picks,
+                            snap.pick_round
+                        ),
+                    };
+                }
+            }
+            Err(err) => {
+                self.status_line = format!("Draft pick failed: {err}");
+            }
+        }
+    }
+
+    pub fn draft_primary_action(&mut self) {
+        let Some(snap) = self.draft_session.as_ref().map(|s| s.snapshot()) else {
+            self.start_new_draft();
+            return;
+        };
+        match snap.phase {
+            DraftPhase::Drafting => self.draft_pick_choice(self.draft_choice_cursor),
+            DraftPhase::Finished => self.start_new_draft(),
+            DraftPhase::Battling => {
+                if snap.can_start_next_match {
+                    if let Some(sess) = self.draft_session.as_mut() {
+                        match sess.start_next_match_with_catalog(
+                            self.catalog,
+                            ChallengerCatalog::embedded(),
+                        ) {
+                            Ok(_) => {
+                                let saved = sess.clone();
+                                self.storage.set_active_draft(Some(saved));
+                                self.enter_draft_tabletop();
+                            }
+                            Err(err) => {
+                                self.status_line = format!("Next draft match failed: {err}");
+                            }
+                        }
+                    }
+                } else {
+                    self.enter_draft_tabletop();
+                }
+            }
+        }
+    }
+
+    fn enter_draft_tabletop(&mut self) {
+        let Some(sess) = self.draft_session.as_ref() else {
+            return;
+        };
+        let Some(opp) = sess.current_opponent().cloned() else {
+            return;
+        };
+        let Some(game) = sess.game().cloned() else {
+            return;
+        };
+        let replay = sess.recorded_game().map(|r| r.export_replay());
+        self.match_kind = MatchKind::MakoDraft {
+            match_index: opp.match_index,
+        };
+        self.match_seed = sess.seed();
+        self.active_opponent_npc_id = Some(opp.npc_id.clone());
+        self.active_bot_strategy =
+            BotStrategy::parse_strict(&opp.strategy).unwrap_or(BotStrategy::Neutral);
+        self.ai_difficulty = from_challenger_difficulty(opp.difficulty);
+        self.match_archived = false;
+        self.last_match_rewards = None;
+        self.tabletop_multipv_cache = None;
+        self.active_replay = replay;
+        self.game = game;
+        self.screen = ScreenMode::Tabletop;
+        self.play_state = PlayInputState::SelectCard;
+        self.pause_menu_open = false;
+        self.presenter.reset();
+        self.board_row = 1;
+        self.board_col = 0;
+        self.hand_cursor = 0;
+        self.selected_hand = None;
+        self.mulligan_marks = [false; OPENING_HAND_SIZE];
+        self.show_finished_overlay = false;
+        self.hotseat_curtain = None;
+        self.hotseat_last_revealed_player = None;
+        self.hotseat_mulligan_player = Player::P1;
+        if self.game.phase == Phase::Playing {
+            self.presenter
+                .start_opening_banner(self.game.turn, self.controls.anim_speed);
+        }
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!(
+                "魔晄轮抽 第 {} 战 vs {} ({})",
+                opp.match_index,
+                opp.name(self.locale),
+                difficulty_label(self.ai_difficulty, self.locale)
+            ),
+            Locale::ZhTw => format!(
+                "魔晄輪抽 第 {} 戰 vs {} ({})",
+                opp.match_index,
+                opp.name(self.locale),
+                difficulty_label(self.ai_difficulty, self.locale)
+            ),
+            Locale::En => format!(
+                "Mako Draft Match #{} vs {} ({})",
+                opp.match_index,
+                opp.name(self.locale),
+                difficulty_label(self.ai_difficulty, self.locale)
+            ),
+            Locale::Ja => format!(
+                "魔晄ドラフト 第{}戦 vs {} ({})",
+                opp.match_index,
+                opp.name(self.locale),
+                difficulty_label(self.ai_difficulty, self.locale)
+            ),
+        };
+        self.drain_instant_presentation();
+    }
+
+    pub fn open_draft_abandon_confirm(&mut self) {
+        if self.draft_session.is_none() {
+            return;
+        }
+        self.draft_abandon_confirm_open = true;
+        self.draft_abandon_confirm_cursor = 0;
+    }
+
+    pub fn confirm_abandon_draft(&mut self) {
+        self.draft_session = None;
+        self.draft_abandon_confirm_open = false;
+        self.draft_abandon_confirm_cursor = 0;
+        self.draft_choice_cursor = 0;
+        self.storage.set_active_draft(None);
+        self.status_line = tr4(
+            self.locale,
+            "已清除当前魔晄轮抽断点存档，随时可开启新一轮轮抽",
+            "已清除當前魔晄輪抽斷點存檔，隨時可開啟新一輪輪抽",
+            "Cleared active Mako Draft checkpoint; ready for a fresh run",
+            "進行中のドラフトデータを消去しました。新規開始できます",
+        )
+        .into();
+    }
+
+    /// Practice-mode Multi-PV availability guard: never peeks in Hotseat 2P or competitive modes.
+    pub fn tabletop_multipv_allowed(&self) -> bool {
+        !self.is_hotseat()
+            && self.hotseat_curtain.is_none()
+            && matches!(
+                self.match_kind,
+                MatchKind::FullPreset | MatchKind::CustomDeck | MatchKind::DemoShowcase
+            )
+    }
+
+    pub fn refresh_tabletop_multipv(&mut self) {
+        if !self.tabletop_multipv_open
+            || !self.tabletop_multipv_allowed()
+            || self.game.phase != Phase::Playing
+            || self.game.turn != Player::P1
+        {
+            self.tabletop_multipv_cache = None;
+            return;
+        }
+        // Strict BotView fairness boundary: opponent hand/deck/seed are physically excluded.
+        let view: BotView = observe_game(&self.game, Player::P1);
+        let opts = BotOptions::for_view(&view, self.ai_difficulty)
+            .with_max_nodes(160)
+            .with_search_mode(self.multipv_search_mode);
+        self.tabletop_multipv_cache = Some(analyze_top_moves(&view, self.catalog, opts, 5));
+    }
+
+    pub fn toggle_tabletop_multipv(&mut self) {
+        if !self.tabletop_multipv_allowed() {
+            self.status_line = tr4(
+                self.locale,
+                "Top-5 AI 分析面板仅在自由对战 / 样张练习模式可用（热座双人自动禁用防偷看）",
+                "Top-5 AI 分析面板僅在自由對戰 / 樣張練習模式可用（熱座雙人自動停用防偷看）",
+                "Top-5 Multi-PV panel is available in Free Battle / Demo practice only",
+                "Top-5 AI解析はフリー対戦・デモ練習時のみ利用可能です",
+            )
+            .into();
+            return;
+        }
+        self.tabletop_multipv_open = !self.tabletop_multipv_open;
+        if self.tabletop_multipv_open {
+            self.refresh_tabletop_multipv();
+            self.status_line = tr4(
+                self.locale,
+                "已开启 Top-5 Multi-PV 公平分析（BotView 隔离 · [F]切换启发式/IS-MCTS）",
+                "已開啟 Top-5 Multi-PV 公平分析（BotView 隔離 · [F]切換啟發式/IS-MCTS）",
+                "Top-5 Multi-PV ON (fair BotView · press [F] for Heuristic/IS-MCTS)",
+                "Top-5 Multi-PV 有効（公正BotView · [F]で探索方式切替）",
+            )
+            .into();
+        } else {
+            self.tabletop_multipv_cache = None;
+            self.status_line = tr4(
+                self.locale,
+                "已关闭 Top-5 Multi-PV 分析面板",
+                "已關閉 Top-5 Multi-PV 分析面板",
+                "Top-5 Multi-PV panel closed",
+                "Top-5 Multi-PV パネルを閉じました",
+            )
+            .into();
+        }
+    }
+
+    pub fn toggle_multipv_search_mode(&mut self) {
+        self.multipv_search_mode = match self.multipv_search_mode {
+            SearchMode::Heuristic => SearchMode::IsMcts,
+            SearchMode::IsMcts => SearchMode::Heuristic,
+        };
+        if self.screen == ScreenMode::Tabletop {
+            self.refresh_tabletop_multipv();
+        } else if self.screen == ScreenMode::Replay
+            && let Some(session) = self.replay_session.as_mut()
+            && session.multipv_enabled
+        {
+            session.ensure_step_multipv(self.catalog, self.multipv_search_mode);
+        }
+        let label =
+            crate::widgets::multipv::search_mode_label(self.multipv_search_mode, self.locale);
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("Multi-PV 分析引擎切换为：{label}"),
+            Locale::ZhTw => format!("Multi-PV 分析引擎切換為：{label}"),
+            Locale::En => format!("Multi-PV engine: {label}"),
+            Locale::Ja => format!("Multi-PV 探索方式：{label}"),
+        };
+    }
+
+    pub fn toggle_replay_multipv(&mut self) {
+        let Some(session) = self.replay_session.as_mut() else {
+            return;
+        };
+        session.multipv_enabled = !session.multipv_enabled;
+        if session.multipv_enabled {
+            session.ensure_step_multipv(self.catalog, self.multipv_search_mode);
+            self.status_line = tr4(
+                self.locale,
+                "回放 Top-5 Multi-PV 已开启（BotView 公平视角 · [S]切换启发式/IS-MCTS）",
+                "回放 Top-5 Multi-PV 已開啟（BotView 公平視角 · [S]切換啟發式/IS-MCTS）",
+                "Replay Top-5 Multi-PV ON (fair BotView · [S] toggle Heuristic/IS-MCTS)",
+                "リプレイ Top-5 Multi-PV 有効（公正BotView · [S]で方式切替）",
+            )
+            .into();
+        } else {
+            self.status_line = tr4(
+                self.locale,
+                "已关闭回放 Top-5 Multi-PV 面板",
+                "已關閉回放 Top-5 Multi-PV 面板",
+                "Replay Top-5 Multi-PV OFF",
+                "リプレイ Top-5 Multi-PV 無効",
+            )
+            .into();
+        }
+    }
+
+    pub fn open_workshop(&mut self) {
+        if self.screen != ScreenMode::Workshop {
+            self.prev_screen = self.screen;
+        }
+        self.menu_history_open = false;
+        self.deck_picker_open = false;
+        self.pause_menu_open = false;
+        self.carnival_return_to_workshop = false;
+        self.workshop.modal = WorkshopModal::None;
+        self.screen = ScreenMode::Workshop;
+        self.status_line = tr4(
+            self.locale,
+            "残局工坊：[方向键]选格 [1-3]棋子 [P]放卡 [A]手牌 [F]切P1/P2 [+/-]地形 [V]求解 [T]试玩 [E/I]QBP1",
+            "殘局工坊：[方向鍵]選格 [1-3]棋子 [P]放卡 [A]手牌 [F]切P1/P2 [+/-]地形 [V]求解 [T]試玩 [E/I]QBP1",
+            "Workshop: [Arrows]Cell [1-3]Pawn [P]Card [A]Hand [F]Side [+/-]Bonus [V]Solve [T]Test [E/I]QBP1",
+            "工房：[矢印]移動 [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [V]解析 [T]試遊 [E/I]QBP1",
+        )
+        .into();
+    }
+
+    pub fn workshop_solve(&mut self) {
+        match self
+            .workshop
+            .draft
+            .solve_with_catalog(self.catalog, DEFAULT_PUZZLE_SOLVER_MAX_STATES)
+        {
+            Ok(report) => {
+                self.status_line = match report.status {
+                    WorkshopSolveStatus::Solved => match self.locale {
+                        Locale::ZhCn => format!(
+                            "DFS 求解成功！共 {} 步（探索 {} 态）",
+                            report.winning_moves.as_ref().map_or(0, Vec::len),
+                            report.explored_states
+                        ),
+                        Locale::ZhTw => format!(
+                            "DFS 求解成功！共 {} 步（探索 {} 態）",
+                            report.winning_moves.as_ref().map_or(0, Vec::len),
+                            report.explored_states
+                        ),
+                        Locale::En => format!(
+                            "DFS Solved in {} move(s) ({} states)",
+                            report.winning_moves.as_ref().map_or(0, Vec::len),
+                            report.explored_states
+                        ),
+                        Locale::Ja => format!(
+                            "DFS 解あり：{}手（{}状態）",
+                            report.winning_moves.as_ref().map_or(0, Vec::len),
+                            report.explored_states
+                        ),
+                    },
+                    WorkshopSolveStatus::Unsolvable => match self.locale {
+                        Locale::ZhCn => {
+                            format!(
+                                "DFS 结论：当前残局无解（穷举 {} 态）",
+                                report.explored_states
+                            )
+                        }
+                        Locale::ZhTw => {
+                            format!(
+                                "DFS 結論：目前殘局無解（窮舉 {} 態）",
+                                report.explored_states
+                            )
+                        }
+                        Locale::En => format!(
+                            "DFS Result: Unsolvable ({} states exhausted)",
+                            report.explored_states
+                        ),
+                        Locale::Ja => {
+                            format!("DFS 結果：解なし（{}状態探索）", report.explored_states)
+                        }
+                    },
+                    WorkshopSolveStatus::BudgetExhausted => match self.locale {
+                        Locale::ZhCn => format!(
+                            "DFS 搜索预算耗尽（{}/{} 态），未证明有无解",
+                            report.explored_states, report.max_states
+                        ),
+                        Locale::ZhTw => format!(
+                            "DFS 搜尋預算耗盡（{}/{} 態），未證明有無解",
+                            report.explored_states, report.max_states
+                        ),
+                        Locale::En => format!(
+                            "DFS Budget Exhausted ({}/{} states)",
+                            report.explored_states, report.max_states
+                        ),
+                        Locale::Ja => format!(
+                            "DFS 探索上限到達（{}/{}状態）",
+                            report.explored_states, report.max_states
+                        ),
+                    },
+                };
+                self.workshop.last_solve = Some(report);
+            }
+            Err(err) => {
+                self.workshop.last_solve = None;
+                self.status_line = format!(
+                    "{}{err}",
+                    tr4(
+                        self.locale,
+                        "无法求解：",
+                        "無法求解：",
+                        "Cannot solve: ",
+                        "解析不可："
+                    )
+                );
+            }
+        }
+    }
+
+    /// Launch an isolated test-play `PuzzleSession` from a validated clone without mutating draft.
+    pub fn workshop_test_play(&mut self) {
+        match self
+            .workshop
+            .draft
+            .validate_puzzle_with_catalog(self.catalog)
+        {
+            Ok(validated) => {
+                let def = validated.definition().clone();
+                self.carnival_return_to_workshop = true;
+                self.screen = ScreenMode::Carnival;
+                self.carnival_start_puzzle(def, true);
+                self.status_line = tr4(
+                    self.locale,
+                    "残局工坊试玩中（原始草稿已保护，按 [Esc] 返回工坊继续编辑）",
+                    "殘局工坊試玩中（原始草稿已保護，按 [Esc] 返回工坊繼續編輯）",
+                    "Workshop Test Play (original draft preserved; [Esc] returns to editor)",
+                    "パズル工房試遊中（下書きは保持されます・[Esc]で工房へ戻る）",
+                )
+                .into();
+            }
+            Err(err) => {
+                self.status_line = format!(
+                    "{}{err}",
+                    tr4(
+                        self.locale,
+                        "草稿尚不可试玩：",
+                        "草稿尚不可試玩：",
+                        "Cannot test-play draft yet: ",
+                        "まだ試遊できません："
+                    )
+                );
+            }
+        }
+    }
+
+    pub fn workshop_export_qbp1(&mut self) {
+        match self
+            .workshop
+            .draft
+            .export_qbp1_code_with_catalog(self.catalog)
+        {
+            Ok(code) => {
+                #[cfg(not(test))]
+                {
+                    let osc = format_osc52_clipboard(&code);
+                    let mut out = std::io::stdout();
+                    let _ = out.write_all(osc.as_bytes());
+                    let _ = out.flush();
+                }
+                #[cfg(test)]
+                {
+                    let _ = format_osc52_clipboard(&code);
+                }
+                self.last_copied_code = Some(code.clone());
+                self.workshop.last_export_code = Some(code.clone());
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!("已导出 QBP1- 分享码（已写入剪贴板）：{code}"),
+                    Locale::ZhTw => format!("已匯出 QBP1- 分享碼（已寫入剪貼簿）：{code}"),
+                    Locale::En => format!("Exported QBP1- share code (copied): {code}"),
+                    Locale::Ja => format!("QBP1- コード出力済（コピー済）：{code}"),
+                };
+            }
+            Err(err) => {
+                self.workshop.last_export_code = None;
+                self.status_line = format!(
+                    "{}{err}",
+                    tr4(
+                        self.locale,
+                        "无法导出 QBP1-：",
+                        "無法匯出 QBP1-：",
+                        "QBP1- export blocked: ",
+                        "QBP1- 出力不可："
+                    )
+                );
+            }
+        }
+    }
+
+    pub fn workshop_import_qbp1(&mut self, raw: &str) {
+        match WorkshopDraft::from_qbp1_code_with_catalog(raw, self.catalog) {
+            Ok(draft) => {
+                self.workshop.push_undo();
+                let title = draft.title.clone();
+                self.workshop.draft = draft;
+                self.workshop.clamp_hand_cursor();
+                self.status_line = match self.locale {
+                    Locale::ZhCn => {
+                        format!("已导入 QBP1- 草稿「{title}」（可自由编辑或 [Z] 撤销）")
+                    }
+                    Locale::ZhTw => {
+                        format!("已匯入 QBP1- 草稿「{title}」（可自由編輯或 [Z] 復原）")
+                    }
+                    Locale::En => format!("Imported QBP1- draft \"{title}\" ([Z] to undo)"),
+                    Locale::Ja => format!("QBP1- 下書き「{title}」を読込済（[Z]で戻す）"),
+                };
+            }
+            Err(err) => {
+                self.status_line = format!("QBP1- import failed: {err}");
+            }
+        }
+    }
+
+    pub fn workshop_clone_official(&mut self, official_idx: usize) {
+        let puz_cat = PuzzleCatalog::embedded();
+        let Some(def) = puz_cat.all().get(official_idx) else {
+            return;
+        };
+        match WorkshopDraft::from_official_puzzle_with_catalogs(&def.id, self.locale, puz_cat) {
+            Ok(draft) => {
+                self.workshop.push_undo();
+                let title = draft.title.clone();
+                self.workshop.draft = draft;
+                self.workshop.clamp_hand_cursor();
+                self.status_line = match self.locale {
+                    Locale::ZhCn => {
+                        format!("已克隆官方残局「{title}」为独立草稿（不影响官方 22 关）")
+                    }
+                    Locale::ZhTw => {
+                        format!("已複製官方殘局「{title}」為獨立草稿（不影響官方 22 關）")
+                    }
+                    Locale::En => format!("Cloned official stage \"{title}\" as editable draft"),
+                    Locale::Ja => format!("公式問題「{title}」を独立下書きへ複製しました"),
+                };
+            }
+            Err(err) => {
+                self.status_line = format!("Clone failed: {err}");
+            }
+        }
+    }
+
+    pub fn workshop_save_slot(&mut self, slot: usize) {
+        if slot >= WORKSHOP_DRAFT_SLOTS {
+            return;
+        }
+        self.workshop.slot = slot;
+        self.storage
+            .save_workshop_draft_slot(slot, self.workshop.draft.clone());
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!(
+                "已保存草稿「{}」至本地槽位 #{}",
+                self.workshop.draft.title,
+                slot + 1
+            ),
+            Locale::ZhTw => format!(
+                "已儲存草稿「{}」至本機槽位 #{}",
+                self.workshop.draft.title,
+                slot + 1
+            ),
+            Locale::En => format!(
+                "Saved draft \"{}\" to slot #{}",
+                self.workshop.draft.title,
+                slot + 1
+            ),
+            Locale::Ja => format!(
+                "下書き「{}」をスロット #{} へ保存しました",
+                self.workshop.draft.title,
+                slot + 1
+            ),
+        };
+    }
+
+    pub fn workshop_load_slot(&mut self, slot: usize) {
+        if slot >= WORKSHOP_DRAFT_SLOTS {
+            return;
+        }
+        self.workshop.slot = slot;
+        if let Some(saved) = self.storage.workshop_draft_slot(slot).cloned() {
+            self.workshop.push_undo();
+            let title = saved.title.clone();
+            self.workshop.draft = saved;
+            self.workshop.clamp_hand_cursor();
+            self.status_line = match self.locale {
+                Locale::ZhCn => format!("已从槽位 #{} 加载草稿「{title}」", slot + 1),
+                Locale::ZhTw => format!("已從槽位 #{} 載入草稿「{title}」", slot + 1),
+                Locale::En => format!("Loaded draft \"{title}\" from slot #{}", slot + 1),
+                Locale::Ja => format!("スロット #{} の下書き「{title}」を読み込みました", slot + 1),
+            };
+        } else {
+            self.workshop.push_undo();
+            self.workshop.draft = WorkshopDraft::new(format!("Draft {}", slot + 1));
+            self.workshop.clamp_hand_cursor();
+            self.status_line = match self.locale {
+                Locale::ZhCn => format!("槽位 #{} 为空，已新建空白草稿", slot + 1),
+                Locale::ZhTw => format!("槽位 #{} 為空，已新建空白草稿", slot + 1),
+                Locale::En => format!("Slot #{} empty — created new blank draft", slot + 1),
+                Locale::Ja => format!("スロット #{} は空のため新規下書きを作成", slot + 1),
+            };
+        }
+    }
+
+    fn exit_carnival_play(&mut self) {
+        if self.carnival_return_to_workshop {
+            self.carnival_return_to_workshop = false;
+            self.screen = ScreenMode::Workshop;
+            self.status_line = tr4(
+                self.locale,
+                "已从试玩返回残局工坊（原始编辑草稿完整保留）",
+                "已從試玩返回殘局工坊（原始編輯草稿完整保留）",
+                "Returned to Puzzle Workshop (original draft intact)",
+                "パズル工房へ戻りました（下書きはそのまま保持）",
+            )
+            .into();
+        } else {
+            self.carnival_view = CarnivalView::Select;
+        }
     }
 
     pub fn start_new_tournament(&mut self) {
@@ -2998,10 +4003,11 @@ impl App {
         self.show_finished_overlay = false;
         self.status_line = tr(
             self.locale,
-            "8 卡样张残局 [选牌态]：←/→选手牌，Enter/1-5锁定落子，Tab/I检视棋盘，Esc对局菜单",
-            "Demo [SelectCard]: Lt/Rt hand, Enter/1-5 lock card, Tab/I inspect, Esc match menu",
+            "8 卡样张残局 [选牌态]：←/→选手牌，Enter/1-5锁定落子，Tab/I检视棋盘，[X]AI分析，Esc对局菜单",
+            "Demo [SelectCard]: Lt/Rt hand, Enter/1-5 lock card, Tab/I inspect, [X]AI, Esc match menu",
         )
         .into();
+        self.refresh_tabletop_multipv();
     }
 
     #[cfg(test)]
@@ -3435,6 +4441,20 @@ impl App {
                     return spec.opponent_name(self.locale).to_string();
                 }
             }
+            MatchKind::DailyChallenge { date_yyyymmdd, .. } => {
+                if let Ok(spec) = generate_daily_challenge(*date_yyyymmdd) {
+                    return spec.opponent_name(self.locale).to_string();
+                }
+            }
+            MatchKind::MakoDraft { .. } => {
+                if let Some(opp) = self
+                    .draft_session
+                    .as_ref()
+                    .and_then(|s| s.current_opponent())
+                {
+                    return opp.name(self.locale).to_string();
+                }
+            }
             _ => {}
         }
         if let Some(ref npc_id) = self.active_opponent_npc_id
@@ -3539,6 +4559,14 @@ impl App {
                     )
                 }
             }
+            MatchKind::DailyChallenge { date_yyyymmdd, .. } => {
+                let d = format_daily_date(*date_yyyymmdd);
+                (format!("每日挑战 {d}"), format!("Daily Challenge {d}"))
+            }
+            MatchKind::MakoDraft { match_index } => (
+                format!("魔晄轮抽 第{match_index}战"),
+                format!("Mako Draft Match #{match_index}"),
+            ),
         }
     }
 
@@ -3629,6 +4657,55 @@ impl App {
                         rewards.survival_can_advance = snap.can_advance;
                     }
                 }
+                MatchKind::DailyChallenge { date_yyyymmdd, .. } => {
+                    let medal = generate_daily_challenge(date_yyyymmdd)
+                        .ok()
+                        .and_then(|spec| {
+                            evaluate_daily_medal(p1_won, score.scores[0], spec.targets)
+                        });
+                    let (_rec, is_new_best) = self.storage.record_daily_attempt(
+                        date_yyyymmdd,
+                        p1_won,
+                        score.scores[0],
+                        score.scores[1],
+                        medal,
+                    );
+                    rewards.daily_date = Some(date_yyyymmdd);
+                    rewards.daily_medal = medal;
+                    rewards.daily_is_new_best = is_new_best;
+                    if p1_won {
+                        extra_zh = " ★每日挑战通关！".into();
+                        extra_en = " ★Daily cleared!".into();
+                    }
+                }
+                MatchKind::MakoDraft { .. } => {
+                    if let Some(sess) = self.draft_session.as_mut() {
+                        if !sess.snapshot().match_settled {
+                            let _ = sess.record_external_match_result(
+                                score.scores[0],
+                                score.scores[1],
+                                score.winner,
+                            );
+                        }
+                        let snap = sess.snapshot();
+                        let saved = sess.clone();
+                        self.storage.set_active_draft(Some(saved));
+                        if snap.status.is_finished() {
+                            self.storage.record_draft_run_finished(
+                                snap.status == DraftStatus::Cleared,
+                                snap.wins,
+                                snap.best_score,
+                            );
+                        }
+                        rewards.draft_record = Some((snap.wins, snap.losses));
+                        rewards.draft_status = Some(snap.status);
+                        rewards.draft_can_advance = snap.can_start_next_match;
+                        if snap.status == DraftStatus::Cleared {
+                            extra_zh = " ★魔晄轮抽 5 胜制霸！".into();
+                            extra_en = " ★Mako Draft 5-Win Clear!".into();
+                        }
+                    }
+                }
                 _ => {}
             }
 
@@ -3704,6 +4781,21 @@ impl App {
                 self.start_gold_saucer_challenge(&challenge_id, increment_seed)
             }
             MatchKind::GoldSaucerSurvival { .. } => self.resume_or_advance_survival(),
+            MatchKind::DailyChallenge {
+                date_yyyymmdd,
+                use_shared_deck,
+            } => self.start_daily_challenge(date_yyyymmdd, use_shared_deck),
+            MatchKind::MakoDraft { .. } => {
+                if self
+                    .draft_session
+                    .as_ref()
+                    .is_some_and(|s| s.snapshot().can_start_next_match)
+                {
+                    self.draft_primary_action();
+                } else {
+                    self.open_draft();
+                }
+            }
         }
     }
 
@@ -4474,6 +5566,24 @@ impl App {
     pub fn inspected_card_id(&self) -> Option<CardId> {
         match self.screen {
             ScreenMode::Menu | ScreenMode::Honor => self.active_deck_cards().first().copied(),
+            ScreenMode::Daily => generate_daily_challenge(self.daily_selected_date)
+                .ok()
+                .and_then(|spec| spec.shared_deck.first().copied()),
+            ScreenMode::Draft => self.draft_session.as_ref().and_then(|s| {
+                s.current_choices()
+                    .get(self.draft_choice_cursor)
+                    .copied()
+                    .or_else(|| s.drafted_deck().last().copied())
+            }),
+            ScreenMode::Workshop => self.workshop.draft.board[self.workshop.row][self.workshop.col]
+                .card_id
+                .or_else(|| {
+                    self.workshop
+                        .draft
+                        .hand(self.workshop.edit_owner)
+                        .first()
+                        .copied()
+                }),
             ScreenMode::Gallery => {
                 let ids = self.gallery_card_ids();
                 ids.get(self.gallery_index).copied()
@@ -4659,6 +5769,10 @@ impl App {
             self.on_honor_reset_confirm_action(action);
             return;
         }
+        if self.draft_abandon_confirm_open {
+            self.on_draft_abandon_confirm_action(action);
+            return;
+        }
         if action == InputAction::OpenControls {
             self.open_controls_modal();
             return;
@@ -4751,6 +5865,34 @@ impl App {
                     self.open_menu();
                 }
             }
+            ScreenMode::Daily => match action {
+                InputAction::MoveLeft => self.on_daily_key(KeyCode::Left),
+                InputAction::MoveRight => self.on_daily_key(KeyCode::Right),
+                InputAction::Confirm => self.on_daily_key(KeyCode::Enter),
+                InputAction::Cancel => self.on_daily_key(KeyCode::Esc),
+                _ => {}
+            },
+            ScreenMode::Draft => match action {
+                InputAction::MoveLeft => self.on_draft_key(KeyCode::Left),
+                InputAction::MoveRight => self.on_draft_key(KeyCode::Right),
+                InputAction::Confirm => self.on_draft_key(KeyCode::Enter),
+                InputAction::Cancel => self.on_draft_key(KeyCode::Esc),
+                InputAction::SelectSlot(idx) if idx < 3 => {
+                    self.draft_choice_cursor = idx;
+                    self.draft_pick_choice(idx);
+                }
+                _ => {}
+            },
+            ScreenMode::Workshop => match action {
+                InputAction::MoveUp => self.on_workshop_key(KeyCode::Up),
+                InputAction::MoveDown => self.on_workshop_key(KeyCode::Down),
+                InputAction::MoveLeft => self.on_workshop_key(KeyCode::Left),
+                InputAction::MoveRight => self.on_workshop_key(KeyCode::Right),
+                InputAction::Confirm => self.on_workshop_key(KeyCode::Enter),
+                InputAction::Cancel => self.on_workshop_key(KeyCode::Esc),
+                InputAction::InspectBoard => self.on_workshop_key(KeyCode::Tab),
+                _ => {}
+            },
         }
     }
 
@@ -4784,6 +5926,10 @@ impl App {
             self.on_carnival_import_input_key(key.code);
             return;
         }
+        if self.screen == ScreenMode::Workshop && self.workshop.is_text_input_modal() {
+            self.on_workshop_modal_key(key.code);
+            return;
+        }
 
         // 3. Match pause confirmation menu
         if self.pause_menu_open {
@@ -4800,6 +5946,11 @@ impl App {
         // 3c. Honor Hall two-step Career Reset confirmation modal
         if self.honor_reset_confirm_open {
             self.on_honor_reset_confirm_key(key.code);
+            return;
+        }
+        // 3d. Mako Draft two-step Abandon Run confirmation modal
+        if self.draft_abandon_confirm_open {
+            self.on_draft_abandon_confirm_key(key.code);
             return;
         }
 
@@ -4864,6 +6015,9 @@ impl App {
             ScreenMode::Tournament => self.on_tournament_key(key.code),
             ScreenMode::GoldSaucer => self.on_gold_saucer_key(key.code),
             ScreenMode::Honor => self.on_honor_key(key),
+            ScreenMode::Daily => self.on_daily_key(key.code),
+            ScreenMode::Draft => self.on_draft_key(key.code),
+            ScreenMode::Workshop => self.on_workshop_key(key.code),
         }
     }
 
@@ -5068,7 +6222,11 @@ impl App {
                     }
                     PauseMenuOption::ReturnToMenu => {
                         if self.screen == ScreenMode::Carnival {
-                            self.carnival_view = CarnivalView::Select;
+                            self.exit_carnival_play();
+                        } else if matches!(self.match_kind, MatchKind::DailyChallenge { .. }) {
+                            self.open_daily();
+                        } else if matches!(self.match_kind, MatchKind::MakoDraft { .. }) {
+                            self.open_draft();
                         } else {
                             self.open_menu();
                         }
@@ -5249,6 +6407,15 @@ impl App {
             KeyCode::Char('h') | KeyCode::Char('H') => {
                 self.open_honor();
             }
+            KeyCode::Char('y') | KeyCode::Char('Y') => {
+                self.open_daily();
+            }
+            KeyCode::Char('u') | KeyCode::Char('U') => {
+                self.open_draft();
+            }
+            KeyCode::Char('n') | KeyCode::Char('N') => {
+                self.open_workshop();
+            }
             KeyCode::Enter | KeyCode::Char(' ') => {
                 let item = self.current_menu_item();
                 self.activate_menu_item(item);
@@ -5330,7 +6497,7 @@ impl App {
                     self.carnival_export_qbp1();
                 }
                 KeyCode::Esc => {
-                    self.carnival_view = CarnivalView::Select;
+                    self.exit_carnival_play();
                 }
                 _ => {}
             }
@@ -5363,7 +6530,7 @@ impl App {
             match action {
                 InputAction::Confirm | InputAction::Rematch => self.carnival_retry(),
                 InputAction::Cancel => {
-                    self.carnival_view = CarnivalView::Select;
+                    self.exit_carnival_play();
                 }
                 _ => {}
             }
@@ -5758,6 +6925,510 @@ impl App {
         }
     }
 
+    fn on_daily_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc => self.open_menu(),
+            KeyCode::Left => self.daily_shift_date(-1),
+            KeyCode::Right => self.daily_shift_date(1),
+            KeyCode::Char('t') | KeyCode::Char('T') => self.daily_jump_today(),
+            KeyCode::Char('u') | KeyCode::Char('U') | KeyCode::Tab => self.daily_toggle_deck_mode(),
+            KeyCode::Char('d') | KeyCode::Char('D') => self.open_deck_picker(),
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                self.start_daily_challenge(self.daily_selected_date, self.daily_use_shared_deck);
+            }
+            _ => {}
+        }
+    }
+
+    fn on_draft_key(&mut self, code: KeyCode) {
+        let is_drafting = self
+            .draft_session
+            .as_ref()
+            .is_some_and(|s| s.phase() == DraftPhase::Drafting);
+        match code {
+            KeyCode::Esc => self.open_menu(),
+            KeyCode::Left if is_drafting => {
+                self.draft_choice_cursor = (self.draft_choice_cursor + 2) % 3;
+            }
+            KeyCode::Right if is_drafting => {
+                self.draft_choice_cursor = (self.draft_choice_cursor + 1) % 3;
+            }
+            KeyCode::Char('1') if is_drafting => {
+                self.draft_choice_cursor = 0;
+                self.draft_pick_choice(0);
+            }
+            KeyCode::Char('2') if is_drafting => {
+                self.draft_choice_cursor = 1;
+                self.draft_pick_choice(1);
+            }
+            KeyCode::Char('3') if is_drafting => {
+                self.draft_choice_cursor = 2;
+                self.draft_pick_choice(2);
+            }
+            KeyCode::Char('x') | KeyCode::Char('X') => {
+                self.open_draft_abandon_confirm();
+            }
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                self.draft_primary_action();
+            }
+            _ => {}
+        }
+    }
+
+    fn on_draft_abandon_confirm_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc | KeyCode::Backspace => {
+                self.draft_abandon_confirm_open = false;
+                self.draft_abandon_confirm_cursor = 0;
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Tab => {
+                self.draft_abandon_confirm_cursor = 1 - self.draft_abandon_confirm_cursor;
+            }
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                if self.draft_abandon_confirm_cursor == 1 {
+                    self.confirm_abandon_draft();
+                } else {
+                    self.draft_abandon_confirm_open = false;
+                    self.draft_abandon_confirm_cursor = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn on_draft_abandon_confirm_action(&mut self, action: InputAction) {
+        match action {
+            InputAction::MoveLeft | InputAction::MoveRight => {
+                self.draft_abandon_confirm_cursor = 1 - self.draft_abandon_confirm_cursor;
+            }
+            InputAction::Confirm => self.on_draft_abandon_confirm_key(KeyCode::Enter),
+            InputAction::Cancel => self.on_draft_abandon_confirm_key(KeyCode::Esc),
+            _ => {}
+        }
+    }
+
+    fn on_workshop_key(&mut self, code: KeyCode) {
+        if self.workshop.modal != WorkshopModal::None {
+            self.on_workshop_modal_key(code);
+            return;
+        }
+        let r = self.workshop.row;
+        let c = self.workshop.col;
+        let owner = self.workshop.edit_owner;
+
+        match code {
+            KeyCode::Esc => self.open_menu(),
+            KeyCode::Up => self.workshop.row = r.saturating_sub(1),
+            KeyCode::Down => {
+                if r + 1 < ROWS {
+                    self.workshop.row = r + 1;
+                }
+            }
+            KeyCode::Left => self.workshop.col = c.saturating_sub(1),
+            KeyCode::Right => {
+                if c + 1 < COLS {
+                    self.workshop.col = c + 1;
+                }
+            }
+            KeyCode::Char('f') | KeyCode::Char('F') | KeyCode::Tab => {
+                self.workshop.edit_owner = owner.opponent();
+                self.workshop.clamp_hand_cursor();
+                let side = if self.workshop.edit_owner == Player::P1 {
+                    "P1"
+                } else {
+                    "P2"
+                };
+                self.status_line = format!(
+                    "{}{side}",
+                    tr4(
+                        self.locale,
+                        "当前编辑阵营切换为：",
+                        "目前編輯陣營切換為：",
+                        "Workshop active side: ",
+                        "編集陣営を切替："
+                    )
+                );
+            }
+            KeyCode::Char('1') => {
+                self.workshop.push_undo();
+                let _ = self.workshop.draft.set_pawn(r, c, owner, 1);
+            }
+            KeyCode::Char('2') => {
+                self.workshop.push_undo();
+                let _ = self.workshop.draft.set_pawn(r, c, owner, 2);
+            }
+            KeyCode::Char('3') => {
+                self.workshop.push_undo();
+                let _ = self.workshop.draft.set_pawn(r, c, owner, 3);
+            }
+            KeyCode::Char('0') | KeyCode::Backspace => {
+                self.workshop.push_undo();
+                let _ = self.workshop.draft.clear_tile(r, c);
+            }
+            KeyCode::Delete => {
+                let len = self.workshop.draft.hand(owner).len();
+                if len > 0 {
+                    self.workshop.push_undo();
+                    let _ = self.workshop.draft.remove_hand_card(owner, len - 1);
+                    self.workshop.clamp_hand_cursor();
+                }
+            }
+            KeyCode::Char('c') | KeyCode::Char('C') => {
+                self.workshop.push_undo();
+                self.workshop.draft.clear_board();
+                self.status_line = tr4(
+                    self.locale,
+                    "已清空 3×5 棋盘（可按 [Z] 撤销）",
+                    "已清空 3×5 棋盤（可按 [Z] 復原）",
+                    "Cleared 3x5 board ([Z] to undo)",
+                    "3×5盤面を消去しました（[Z]で戻す）",
+                )
+                .into();
+            }
+            KeyCode::Char('+') | KeyCode::Char('=') => {
+                let cur = self.workshop.draft.board[r][c].tile_bonus;
+                let next = (cur + 1).clamp(
+                    qbt_core::MIN_WORKSHOP_TILE_BONUS,
+                    qbt_core::MAX_WORKSHOP_TILE_BONUS,
+                );
+                if next != cur {
+                    self.workshop.push_undo();
+                    let _ = self.workshop.draft.set_tile_bonus(r, c, next);
+                }
+            }
+            KeyCode::Char('-') | KeyCode::Char('_') => {
+                let cur = self.workshop.draft.board[r][c].tile_bonus;
+                let next = (cur - 1).clamp(
+                    qbt_core::MIN_WORKSHOP_TILE_BONUS,
+                    qbt_core::MAX_WORKSHOP_TILE_BONUS,
+                );
+                if next != cur {
+                    self.workshop.push_undo();
+                    let _ = self.workshop.draft.set_tile_bonus(r, c, next);
+                }
+            }
+            KeyCode::Char(']') => {
+                if self.workshop.draft.board[r][c].card_id.is_some() {
+                    self.workshop.push_undo();
+                    let _ = self.workshop.draft.adjust_card_permanent_delta(r, c, 1);
+                }
+            }
+            KeyCode::Char('[') => {
+                if self.workshop.draft.board[r][c].card_id.is_some() {
+                    self.workshop.push_undo();
+                    let _ = self.workshop.draft.adjust_card_permanent_delta(r, c, -1);
+                }
+            }
+            KeyCode::Char('d') | KeyCode::Char('D') => {
+                self.workshop.push_undo();
+                let next = !self.workshop.draft.no_turn_draw;
+                self.workshop.draft.set_no_turn_draw(next);
+            }
+            KeyCode::Char('p') | KeyCode::Char('P') | KeyCode::Enter => {
+                self.workshop.modal = WorkshopModal::CardPicker {
+                    target: WorkshopPickerTarget::BoardCell,
+                    filter: CodexFilter::All,
+                    search: String::new(),
+                    search_typing: false,
+                    cursor: 0,
+                };
+            }
+            KeyCode::Char('a') | KeyCode::Char('A') => {
+                self.workshop.modal = WorkshopModal::CardPicker {
+                    target: WorkshopPickerTarget::Hand(owner),
+                    filter: CodexFilter::All,
+                    search: String::new(),
+                    search_typing: false,
+                    cursor: 0,
+                };
+            }
+            KeyCode::Char('z') | KeyCode::Char('Z') => {
+                if self.workshop.undo() {
+                    self.status_line = tr4(
+                        self.locale,
+                        "已撤销上一步残局编辑",
+                        "已復原上一步殘局編輯",
+                        "Undid last workshop edit",
+                        "直前の編集を取り消しました",
+                    )
+                    .into();
+                } else {
+                    self.status_line = tr4(
+                        self.locale,
+                        "无可撤销的历史步骤",
+                        "無可復原的歷史步驟",
+                        "Nothing to undo",
+                        "取り消せる履歴がありません",
+                    )
+                    .into();
+                }
+            }
+            KeyCode::Char('v') | KeyCode::Char('V') => self.workshop_solve(),
+            KeyCode::Char('t') | KeyCode::Char('T') => self.workshop_test_play(),
+            KeyCode::Char('e') | KeyCode::Char('E') => self.workshop_export_qbp1(),
+            KeyCode::Char('i') | KeyCode::Char('I') => {
+                self.workshop.modal = WorkshopModal::ImportQbp1 { buf: String::new() };
+            }
+            KeyCode::Char('o') | KeyCode::Char('O') => {
+                self.workshop.modal = WorkshopModal::OfficialClone { cursor: 0 };
+            }
+            KeyCode::Char('n') | KeyCode::Char('N') => {
+                let buf = self.workshop.draft.title.clone();
+                self.workshop.modal = WorkshopModal::RenameTitle { buf };
+            }
+            KeyCode::Char('w') | KeyCode::Char('W') => {
+                let slot = self.workshop.slot;
+                self.workshop_save_slot(slot);
+            }
+            KeyCode::Char('s') | KeyCode::Char('S') => {
+                self.workshop.modal = WorkshopModal::SlotManager {
+                    cursor: self.workshop.slot,
+                };
+            }
+            KeyCode::Char('x') | KeyCode::Char('X') => {
+                self.workshop.push_undo();
+                self.workshop.draft =
+                    WorkshopDraft::new(format!("Draft {}", self.workshop.slot + 1));
+                self.workshop.clamp_hand_cursor();
+                self.status_line = tr4(
+                    self.locale,
+                    "已新建空白残局草稿（可按 [Z] 恢复旧草稿）",
+                    "已新建空白殘局草稿（可按 [Z] 恢復舊草稿）",
+                    "Created fresh blank draft ([Z] to undo)",
+                    "新規下書きを作成しました（[Z]で戻す）",
+                )
+                .into();
+            }
+            _ => {}
+        }
+    }
+
+    fn on_workshop_modal_key(&mut self, code: KeyCode) {
+        let modal = self.workshop.modal.clone();
+        match modal {
+            WorkshopModal::None => {}
+            WorkshopModal::CardPicker {
+                target,
+                mut filter,
+                mut search,
+                mut search_typing,
+                mut cursor,
+            } => {
+                if search_typing {
+                    match code {
+                        KeyCode::Esc | KeyCode::Enter => {
+                            search_typing = false;
+                        }
+                        KeyCode::Backspace => {
+                            search.pop();
+                            cursor = 0;
+                        }
+                        KeyCode::Char(ch) if search.len() < 32 => {
+                            search.push(ch);
+                            cursor = 0;
+                        }
+                        _ => {}
+                    }
+                    self.workshop.modal = WorkshopModal::CardPicker {
+                        target,
+                        filter,
+                        search,
+                        search_typing,
+                        cursor,
+                    };
+                    return;
+                }
+
+                let ids = workshop_filtered_cards(self.catalog, filter, &search, self.locale);
+                let count = ids.len();
+                match code {
+                    KeyCode::Esc => {
+                        self.workshop.modal = WorkshopModal::None;
+                    }
+                    KeyCode::Char('/') => {
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: true,
+                            cursor: 0,
+                        };
+                    }
+                    KeyCode::Tab | KeyCode::Right => {
+                        filter = filter.next();
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: false,
+                            cursor: 0,
+                        };
+                    }
+                    KeyCode::Left => {
+                        filter = filter.prev();
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: false,
+                            cursor: 0,
+                        };
+                    }
+                    KeyCode::Up if count > 0 => {
+                        cursor = cursor.saturating_sub(1);
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: false,
+                            cursor,
+                        };
+                    }
+                    KeyCode::Down | KeyCode::Char('j') if count > 0 => {
+                        if cursor + 1 < count {
+                            cursor += 1;
+                        }
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: false,
+                            cursor,
+                        };
+                    }
+                    KeyCode::PageUp if count > 0 => {
+                        cursor = cursor.saturating_sub(8);
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: false,
+                            cursor,
+                        };
+                    }
+                    KeyCode::PageDown if count > 0 => {
+                        cursor = (cursor + 8).min(count - 1);
+                        self.workshop.modal = WorkshopModal::CardPicker {
+                            target,
+                            filter,
+                            search,
+                            search_typing: false,
+                            cursor,
+                        };
+                    }
+                    KeyCode::Enter | KeyCode::Char(' ') if count > 0 => {
+                        let cid = ids[cursor.min(count - 1)];
+                        self.workshop.push_undo();
+                        match target {
+                            WorkshopPickerTarget::BoardCell => {
+                                let r = self.workshop.row;
+                                let c = self.workshop.col;
+                                let owner = self.workshop.edit_owner;
+                                let _ = self.workshop.draft.place_card_with_catalog(
+                                    r,
+                                    c,
+                                    owner,
+                                    cid,
+                                    self.catalog,
+                                );
+                                self.workshop.modal = WorkshopModal::None;
+                            }
+                            WorkshopPickerTarget::Hand(p) => {
+                                if let Err(err) = self.workshop.draft.add_hand_card_with_catalog(
+                                    p,
+                                    cid,
+                                    self.catalog,
+                                ) {
+                                    self.status_line = format!("Cannot add card: {err}");
+                                } else {
+                                    self.workshop.clamp_hand_cursor();
+                                }
+                                self.workshop.modal = WorkshopModal::None;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            WorkshopModal::OfficialClone { mut cursor } => {
+                let count = PuzzleCatalog::embedded().len();
+                match code {
+                    KeyCode::Esc => self.workshop.modal = WorkshopModal::None,
+                    KeyCode::Up if count > 0 => {
+                        cursor = cursor.saturating_sub(1);
+                        self.workshop.modal = WorkshopModal::OfficialClone { cursor };
+                    }
+                    KeyCode::Down | KeyCode::Char('j') if count > 0 => {
+                        if cursor + 1 < count {
+                            cursor += 1;
+                        }
+                        self.workshop.modal = WorkshopModal::OfficialClone { cursor };
+                    }
+                    KeyCode::Enter | KeyCode::Char(' ') if count > 0 => {
+                        self.workshop.modal = WorkshopModal::None;
+                        self.workshop_clone_official(cursor.min(count - 1));
+                    }
+                    _ => {}
+                }
+            }
+            WorkshopModal::ImportQbp1 { mut buf } => match code {
+                KeyCode::Esc => self.workshop.modal = WorkshopModal::None,
+                KeyCode::Enter => {
+                    self.workshop.modal = WorkshopModal::None;
+                    self.workshop_import_qbp1(&buf);
+                }
+                KeyCode::Backspace => {
+                    buf.pop();
+                    self.workshop.modal = WorkshopModal::ImportQbp1 { buf };
+                }
+                KeyCode::Char(ch) if buf.len() < 180 => {
+                    buf.push(ch);
+                    self.workshop.modal = WorkshopModal::ImportQbp1 { buf };
+                }
+                _ => {}
+            },
+            WorkshopModal::RenameTitle { mut buf } => match code {
+                KeyCode::Esc => self.workshop.modal = WorkshopModal::None,
+                KeyCode::Enter => {
+                    self.workshop.modal = WorkshopModal::None;
+                    self.workshop.push_undo();
+                    self.workshop.draft.set_title(buf.trim());
+                }
+                KeyCode::Backspace => {
+                    buf.pop();
+                    self.workshop.modal = WorkshopModal::RenameTitle { buf };
+                }
+                KeyCode::Char(ch) if buf.chars().count() < 40 => {
+                    buf.push(ch);
+                    self.workshop.modal = WorkshopModal::RenameTitle { buf };
+                }
+                _ => {}
+            },
+            WorkshopModal::SlotManager { mut cursor } => match code {
+                KeyCode::Esc => self.workshop.modal = WorkshopModal::None,
+                KeyCode::Up => {
+                    cursor = cursor.saturating_sub(1);
+                    self.workshop.modal = WorkshopModal::SlotManager { cursor };
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    if cursor + 1 < WORKSHOP_DRAFT_SLOTS {
+                        cursor += 1;
+                    }
+                    self.workshop.modal = WorkshopModal::SlotManager { cursor };
+                }
+                KeyCode::Enter | KeyCode::Char(' ') => {
+                    self.workshop.modal = WorkshopModal::None;
+                    self.workshop_load_slot(cursor);
+                }
+                KeyCode::Char('w') | KeyCode::Char('W') => {
+                    self.workshop.modal = WorkshopModal::None;
+                    self.workshop_save_slot(cursor);
+                }
+                _ => {}
+            },
+        }
+    }
+
     fn on_codex_text_input_key(&mut self, code: KeyCode) {
         match self.codex_input_mode {
             CodexInputMode::Search => match code {
@@ -5990,6 +7661,15 @@ impl App {
             self.toggle_replay_coach();
             return;
         }
+        if matches!(code, KeyCode::Char('t') | KeyCode::Char('T')) {
+            self.toggle_replay_multipv();
+            return;
+        }
+        if matches!(code, KeyCode::Char('s') | KeyCode::Char('S')) {
+            self.toggle_multipv_search_mode();
+            return;
+        }
+        let mpv_mode = self.multipv_search_mode;
         let Some(session) = self.replay_session.as_mut() else {
             self.open_menu();
             return;
@@ -6001,23 +7681,27 @@ impl App {
                 session.step = session.step.saturating_sub(1);
                 session.event_scroll = 0;
                 session.ensure_step_analysis(self.catalog);
+                session.ensure_step_multipv(self.catalog, mpv_mode);
             }
             KeyCode::Right | KeyCode::Char(' ') => {
                 if session.step < max_step {
                     session.step += 1;
                     session.event_scroll = 0;
                     session.ensure_step_analysis(self.catalog);
+                    session.ensure_step_multipv(self.catalog, mpv_mode);
                 }
             }
             KeyCode::Home | KeyCode::Char('0') => {
                 session.step = 0;
                 session.event_scroll = 0;
                 session.ensure_step_analysis(self.catalog);
+                session.ensure_step_multipv(self.catalog, mpv_mode);
             }
             KeyCode::End => {
                 session.step = max_step;
                 session.event_scroll = 0;
                 session.ensure_step_analysis(self.catalog);
+                session.ensure_step_multipv(self.catalog, mpv_mode);
             }
             KeyCode::Char(c) if ('1'..='3').contains(&c) => {
                 let idx = (c as usize) - ('1' as usize);
@@ -6031,6 +7715,7 @@ impl App {
                     session.event_scroll = 0;
                     session.coach_enabled = true;
                     session.ensure_step_analysis(self.catalog);
+                    session.ensure_step_multipv(self.catalog, mpv_mode);
                     self.status_line = match self.locale {
                         Locale::ZhCn => {
                             format!("已直跳 AI Coach 关键点 #{}: 第 {} 步", idx + 1, target_step)
@@ -6164,6 +7849,10 @@ impl App {
         }
 
         match code {
+            KeyCode::Char('x') | KeyCode::Char('X') => self.toggle_tabletop_multipv(),
+            KeyCode::Char('f') | KeyCode::Char('F') if self.tabletop_multipv_open => {
+                self.toggle_multipv_search_mode();
+            }
             KeyCode::Char('r') | KeyCode::Char('R') => self.rematch_current_kind(false),
             KeyCode::Char('n') | KeyCode::Char('N') => self.rematch_current_kind(true),
             KeyCode::Char('H') => {
@@ -6621,6 +8310,8 @@ impl App {
                 MatchKind::GoldSaucerChallenge { .. } | MatchKind::GoldSaucerSurvival { .. } => {
                     self.open_gold_saucer()
                 }
+                MatchKind::DailyChallenge { .. } => self.open_daily(),
+                MatchKind::MakoDraft { .. } => self.open_draft(),
                 _ => self.open_menu(),
             },
             KeyCode::Char('v') | KeyCode::Char('V') => {
@@ -6660,6 +8351,31 @@ impl App {
             } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                 self.honor_reset_confirm_open = false;
                 self.honor_reset_confirm_cursor = 0;
+            }
+            return;
+        }
+        if self.draft_abandon_confirm_open {
+            if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+                if self
+                    .hit_map
+                    .draft_confirm_cancel
+                    .is_some_and(|r| r.contains(pos))
+                {
+                    self.draft_abandon_confirm_open = false;
+                    self.draft_abandon_confirm_cursor = 0;
+                    return;
+                }
+                if self
+                    .hit_map
+                    .draft_confirm_ok
+                    .is_some_and(|r| r.contains(pos))
+                {
+                    self.confirm_abandon_draft();
+                    return;
+                }
+            } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
+                self.draft_abandon_confirm_open = false;
+                self.draft_abandon_confirm_cursor = 0;
             }
             return;
         }
@@ -7089,6 +8805,7 @@ impl App {
                 }
             }
             ScreenMode::Replay => {
+                let mpv_mode = self.multipv_search_mode;
                 if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left))
                     && let Some(session) = self.replay_session.as_mut()
                 {
@@ -7098,6 +8815,7 @@ impl App {
                             session.step = step.min(max_step);
                             session.event_scroll = 0;
                             session.ensure_step_analysis(self.catalog);
+                            session.ensure_step_multipv(self.catalog, mpv_mode);
                             return;
                         }
                     }
@@ -7109,6 +8827,148 @@ impl App {
                                 return;
                             }
                         }
+                    }
+                }
+            }
+            ScreenMode::Daily => {
+                if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+                    if self
+                        .hit_map
+                        .daily_btn_prev_day
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.daily_shift_date(-1);
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .daily_btn_today
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.daily_jump_today();
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .daily_btn_next_day
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.daily_shift_date(1);
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .daily_btn_deck_mode
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.daily_toggle_deck_mode();
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .daily_btn_start
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.start_daily_challenge(
+                            self.daily_selected_date,
+                            self.daily_use_shared_deck,
+                        );
+                    }
+                }
+            }
+            ScreenMode::Draft => {
+                if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+                    for &(idx, rect) in &self.hit_map.draft_choice_cards {
+                        if rect.contains(pos) {
+                            if self.draft_choice_cursor == idx {
+                                self.draft_pick_choice(idx);
+                            } else {
+                                self.draft_choice_cursor = idx;
+                            }
+                            return;
+                        }
+                    }
+                    if self
+                        .hit_map
+                        .draft_btn_primary
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.draft_primary_action();
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .draft_btn_abandon
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.open_draft_abandon_confirm();
+                    }
+                }
+            }
+            ScreenMode::Workshop => {
+                if self.workshop.modal != WorkshopModal::None {
+                    if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
+                        self.workshop.modal = WorkshopModal::None;
+                    }
+                    return;
+                }
+                if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+                    for (r, row_cells) in self.hit_map.board_cells.iter().enumerate() {
+                        for (c, cell) in row_cells.iter().enumerate() {
+                            if cell.contains(pos) {
+                                self.workshop.row = r;
+                                self.workshop.col = c;
+                                return;
+                            }
+                        }
+                    }
+                    if self
+                        .hit_map
+                        .workshop_btn_solve
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.workshop_solve();
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .workshop_btn_test
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.workshop_test_play();
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .workshop_btn_export
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.workshop_export_qbp1();
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .workshop_btn_import
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.workshop.modal = WorkshopModal::ImportQbp1 { buf: String::new() };
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .workshop_btn_clone
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.workshop.modal = WorkshopModal::OfficialClone { cursor: 0 };
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .workshop_btn_save
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        let slot = self.workshop.slot;
+                        self.workshop_save_slot(slot);
                     }
                 }
             }
@@ -7184,7 +9044,14 @@ impl App {
                             .finished_btn_menu
                             .is_some_and(|r| r.contains(pos))
                         {
-                            self.open_menu();
+                            match self.match_kind {
+                                MatchKind::Tournament { .. } => self.open_tournament(),
+                                MatchKind::GoldSaucerChallenge { .. }
+                                | MatchKind::GoldSaucerSurvival { .. } => self.open_gold_saucer(),
+                                MatchKind::DailyChallenge { .. } => self.open_daily(),
+                                MatchKind::MakoDraft { .. } => self.open_draft(),
+                                _ => self.open_menu(),
+                            }
                             return;
                         }
                         if self

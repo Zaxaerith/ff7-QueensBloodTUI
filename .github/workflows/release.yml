@@ -37,14 +37,17 @@ jobs:
           - os: windows-latest
             target_name: windows-x86_64
             bin_name: qbt.exe
+            engine_bin_name: qbt-engine.exe
             archive_ext: zip
           - os: ubuntu-latest
             target_name: linux-x86_64
             bin_name: qbt
+            engine_bin_name: qbt-engine
             archive_ext: tar.gz
           - os: macos-latest
             target_name: macos-aarch64
             bin_name: qbt
+            engine_bin_name: qbt-engine
             archive_ext: tar.gz
     runs-on: ${{ matrix.os }}
     steps:
@@ -67,8 +70,10 @@ jobs:
           $stage = "dist/qbt-${{ matrix.target_name }}"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/release/${{ matrix.bin_name }}" "$stage/"
+          Copy-Item "target/release/${{ matrix.engine_bin_name }}" "$stage/"
           Copy-Item "LICENSE" "$stage/"
           Copy-Item "README.md" "$stage/"
+          if (Test-Path "CHANGELOG.md") { Copy-Item "CHANGELOG.md" "$stage/" }
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/qbt-${{ matrix.target_name }}.zip" -Force
       - name: Package archive (Unix)
         if: runner.os != 'Windows'
@@ -77,7 +82,9 @@ jobs:
           stage="dist/qbt-${{ matrix.target_name }}"
           mkdir -p "$stage"
           cp "target/release/${{ matrix.bin_name }}" "$stage/"
+          cp "target/release/${{ matrix.engine_bin_name }}" "$stage/"
           cp LICENSE README.md "$stage/"
+          [ -f CHANGELOG.md ] && cp CHANGELOG.md "$stage/" || true
           tar -czf "dist/qbt-${{ matrix.target_name }}.tar.gz" -C dist "qbt-${{ matrix.target_name }}"
       - uses: actions/upload-artifact@v4
         with:

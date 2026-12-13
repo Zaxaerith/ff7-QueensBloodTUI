@@ -11,7 +11,9 @@ use crate::renderer::halfblock::{SpriteSize, render_sprite};
 use crate::ui::render_status_bar;
 use crate::widgets::{
     board::{compute_board_geometry, render_replay_board_cell, render_replay_lane_score},
-    card_ability_inline, cost_label, draw_centered_text, tr, truncate_ellipsis,
+    card_ability_inline, cost_label, draw_centered_text,
+    multipv::{render_multipv_panel, search_mode_label},
+    tr, tr4, truncate_ellipsis,
 };
 use qbt_ai::{BotAction, CoachMomentGrade, ReplayAnalysis, ReplayCoachReport};
 use qbt_core::{
@@ -150,6 +152,23 @@ fn render_replay_header(
         )
     };
 
+    let mpv_badge = if session.multipv_enabled {
+        Span::styled(
+            format!(
+                " [T:Top5 {}]",
+                search_mode_label(app.multipv_search_mode, app.locale)
+            ),
+            Style::default()
+                .fg(Color::LightCyan)
+                .add_modifier(Modifier::BOLD),
+        )
+    } else {
+        Span::styled(
+            tr4(app.locale, " [T]Top5", " [T]Top5", " [T]Top5", " [T]Top5"),
+            Style::default().fg(Color::DarkGray),
+        )
+    };
+
     let line = Line::from(vec![
         Span::styled(
             format!(" {} {step}/{max_step} ", tr(app.locale, "步", "S")),
@@ -174,6 +193,7 @@ fn render_replay_header(
         ),
         Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
         coach_badge,
+        mpv_badge,
         Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
         Span::styled(cmd_text, Style::default().fg(Color::White)),
     ]);
@@ -366,6 +386,41 @@ fn render_replay_sidebar(
     frame.render_widget(outer, area);
 
     if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    if session.multipv_enabled {
+        let mpv_h = inner.height.min(if compact { 7 } else { 9 });
+        let chunks = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Min(5), Constraint::Length(mpv_h)])
+            .split(inner);
+
+        if session.coach_enabled {
+            render_ai_coach_panel(frame, app, chunks[0], session);
+        } else {
+            render_card_or_events_compact(
+                frame,
+                app,
+                chunks[0],
+                game,
+                events,
+                played_cell,
+                (session.board_row, session.board_col),
+            );
+        }
+        let mpv_analysis = session
+            .step_multipv
+            .get(&(session.step, app.multipv_search_mode))
+            .and_then(|r| r.as_ref().ok());
+        let hotkey_hint = tr4(
+            app.locale,
+            "T关·S引擎",
+            "T關·S引擎",
+            "T Off·S Mode",
+            "T閉·S切替",
+        );
+        render_multipv_panel(frame, app, chunks[1], mpv_analysis, hotkey_hint);
         return;
     }
 

@@ -6,6 +6,8 @@ use crate::screens::{
     carnival::{CarnivalView, render_carnival},
     codex::render_codex,
     controls_modal::{render_controls_modal, render_pause_menu_modal},
+    daily::render_daily,
+    draft::render_draft,
     gallery::render_gallery,
     gold_saucer::render_gold_saucer,
     honor::render_honor,
@@ -14,6 +16,7 @@ use crate::screens::{
     tabletop::render_tabletop,
     tour::render_tour,
     tournament::render_tournament,
+    workshop::render_workshop,
 };
 use crate::widgets::{tr4, truncate_width};
 use qbt_core::Phase;
@@ -81,6 +84,9 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         ScreenMode::Tournament => render_tournament(frame, app, area),
         ScreenMode::GoldSaucer => render_gold_saucer(frame, app, area),
         ScreenMode::Honor => render_honor(frame, app, area),
+        ScreenMode::Daily => render_daily(frame, app, area),
+        ScreenMode::Draft => render_draft(frame, app, area),
+        ScreenMode::Workshop => render_workshop(frame, app, area),
     }
 
     if app.deck_picker_open {
@@ -102,10 +108,10 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
     let hotkeys = match app.screen {
         ScreenMode::Menu => tr4(
             app.locale,
-            " │ [↑/↓]模式 [Enter]进 [Tab]生涯↔自由 [D]换牌 [T]锦标 [S]金碟 [H]荣誉 [L]语言 [Q]退",
-            " │ [↑/↓]模式 [Enter]進 [Tab]生涯↔自由 [D]換牌 [T]錦標 [S]金碟 [H]榮譽 [L]語言 [Q]退",
-            " │ [Up/Dn]Mode [Enter]Go [Tab]Career/Free [D]Deck [T]Trny [S]GS [H]Honor [L]Lang [Q]Quit",
-            " │ [↑/↓]選択 [Enter]決定 [Tab]キャリア↔フリー [D]デッキ [H]戦績 [L]言語 [Q]終了",
+            " │ [↑/↓]模式 [Enter]进 [Tab]生涯↔自由 [D]换牌 [Y]每日 [U]轮抽 [N]工坊 [L]语言 [Q]退",
+            " │ [↑/↓]模式 [Enter]進 [Tab]生涯↔自由 [D]換牌 [Y]每日 [U]輪抽 [N]工坊 [L]語言 [Q]退",
+            " │ [Up/Dn]Mode [Enter]Go [Tab]Pool [D]Deck [Y]Daily [U]Draft [N]Shop [L]Lang [Q]Quit",
+            " │ [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [Y]日替 [U]ドラフト [N]工房 [L]言語 [Q]終了",
         ),
         ScreenMode::Codex => tr4(
             app.locale,
@@ -179,12 +185,33 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             " │ [Shift+R]Reset Career [L]Lang [M]Gfx [B]Backdrop [K]Ctrl [Esc]Lobby [Q]Quit",
             " │ [Shift+R]キャリア初期化 [L]言語 [M]表示 [B]背景 [K]設定 [Esc]ロビー [Q]終了",
         ),
+        ScreenMode::Daily => tr4(
+            app.locale,
+            " │ [←/→]切日期 [T]今日 [U]统一/自选牌组 [Enter]开始挑战 [L]语言 [Esc]大厅",
+            " │ [←/→]切日期 [T]今日 [U]統一/自選牌組 [Enter]開始挑戰 [L]語言 [Esc]大廳",
+            " │ [Lt/Rt]Date [T]Today [U]Deck Mode [Enter]Start [L]Lang [Esc]Lobby",
+            " │ [←/→]日付 [T]本日 [U]デッキ切替 [Enter]開始 [L]言語 [Esc]ロビー",
+        ),
+        ScreenMode::Draft => tr4(
+            app.locale,
+            " │ [←/→/1-3]三选一 [Enter]确认/出战 [X]放弃进度 [L]语言 [Esc]保留断点返回",
+            " │ [←/→/1-3]三選一 [Enter]確認/出戰 [X]放棄進度 [L]語言 [Esc]保留斷點返回",
+            " │ [Lt/Rt/1-3]Pick [Enter]Confirm/Play [X]Abandon [L]Lang [Esc]Save & Lobby",
+            " │ [←/→/1-3]3択 [Enter]決定/対戦 [X]放棄 [L]言語 [Esc]保存して戻る",
+        ),
+        ScreenMode::Workshop => tr4(
+            app.locale,
+            " │ [1-3]棋子 [P]放卡 [A]手牌 [F]P1/P2 [+/-]地形 [Z]撤销 [V]求解 [T]试玩 [E/I]QBP1 [O]克隆 [W/S]存取",
+            " │ [1-3]棋子 [P]放卡 [A]手牌 [F]P1/P2 [+/-]地形 [Z]復原 [V]求解 [T]試玩 [E/I]QBP1 [O]複製 [W/S]存取",
+            " │ [1-3]Pawn [P]Card [A]Hand [F]Side [+/-]Bonus [Z]Undo [V]Solve [T]Test [E/I]QBP1 [O]Clone [W/S]Slot",
+            " │ [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [Z]戻す [V]解析 [T]試遊 [E/I]QBP1 [O]複製 [W/S]保存",
+        ),
         ScreenMode::Replay => tr4(
             app.locale,
-            " │ [←/→]步进 [A]AI复盘 [1-3]跳失误 [Home/End]首尾 [K]设置 [L]语言 [Esc]返回",
-            " │ [←/→]步進 [A]AI複盤 [1-3]跳失誤 [Home/End]首尾 [K]設定 [L]語言 [Esc]返回",
-            " │ [Lt/Rt]Step [A]Coach [1-3]Jump [Home/End]Bounds [K]Ctrl [L]Lang [Esc]Back",
-            " │ [←/→]コマ送 [A]コーチ [1-3]移動 [Home/End]端 [K]設定 [L]言語 [Esc]戻る",
+            " │ [←/→]步进 [A]Coach [T]Top5分析 [S]引擎 [1-3]失误 [Home/End]首尾 [Esc]返回",
+            " │ [←/→]步進 [A]Coach [T]Top5分析 [S]引擎 [1-3]失誤 [Home/End]首尾 [Esc]返回",
+            " │ [Lt/Rt]Step [A]Coach [T]Top5 [S]Mode [1-3]Jump [Home/End]Bounds [Esc]Back",
+            " │ [←/→]コマ送 [A]コーチ [T]Top5 [S]方式 [1-3]移動 [Home/End]端 [Esc]戻る",
         ),
         ScreenMode::Tabletop => {
             if app.hotseat_curtain.is_some() {
@@ -222,13 +249,25 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                             )
                         } else {
                             match app.play_state {
-                                PlayInputState::SelectCard => tr4(
-                                    app.locale,
-                                    " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [K]设置 [Esc]对局菜单",
-                                    " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [K]設定 [Esc]對局選單",
-                                    " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Inspect [P]Pass [K]Ctrl [Esc]Menu",
-                                    " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [K]設定 [Esc]メニュー",
-                                ),
+                                PlayInputState::SelectCard => {
+                                    if app.tabletop_multipv_allowed() {
+                                        tr4(
+                                            app.locale,
+                                            " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [X]Top5分析 [K]设置 [Esc]菜单",
+                                            " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [X]Top5分析 [K]設定 [Esc]選單",
+                                            " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Insp [P]Pass [X]Top5 [K]Ctrl [Esc]Menu",
+                                            " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [X]Top5 [K]設定 [Esc]メニュー",
+                                        )
+                                    } else {
+                                        tr4(
+                                            app.locale,
+                                            " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [K]设置 [Esc]对局菜单",
+                                            " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [K]設定 [Esc]對局選單",
+                                            " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Inspect [P]Pass [K]Ctrl [Esc]Menu",
+                                            " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [K]設定 [Esc]メニュー",
+                                        )
+                                    }
+                                }
                                 PlayInputState::PlaceCard => tr4(
                                     app.locale,
                                     " │ [方向键]棋盘选格 [Enter]落牌 [Esc/右键]退回选牌 [K]设置 [L]语言",
@@ -715,7 +754,10 @@ mod tests {
             terminal.draw(|f| render(f, &mut app)).unwrap();
             let menu_snap = buffer_to_string(terminal.backend());
             assert_no_banned_symbols(&menu_snap, &format!("Menu at ({w},{h})"));
-            assert_eq!(app.hit_map.menu_items.len(), 10);
+            assert_eq!(
+                app.hit_map.menu_items.len(),
+                crate::app::MenuItem::ALL.len()
+            );
             assert!(app.hit_map.menu_btn_start.is_some());
             assert!(app.hit_map.menu_btn_deck_pick.is_some());
             assert!(app.hit_map.menu_btn_deck_edit.is_some());
@@ -3053,10 +3095,26 @@ mod tests {
         assert_eq!(loaded_cloud.detail_dims(), (32, 32));
         assert_eq!(loaded_cloud.mini_dims(), (16, 16));
         assert!(loaded_cloud.has_custom_palette);
-        // Existing legacy `.px v1` cards remain 100% compatible alongside `.px v2`
-        let loaded_v1 = app.sprites.get_px(1).expect("Security Officer #1 loaded");
-        assert_eq!(loaded_v1.detail_dims(), (24, 24));
-        assert_eq!(loaded_v1.mini_dims(), (12, 12));
+        // Embedded cards may be either `.px v1` (24x24/12x12) or upgraded `.px v2` (32x32/16x16)
+        let loaded_card1 = app.sprites.get_px(1).expect("Security Officer #1 loaded");
+        assert!(matches!(loaded_card1.detail_dims(), (24, 24) | (32, 32)));
+        assert!(matches!(loaded_card1.mini_dims(), (12, 12) | (16, 16)));
+        // Explicitly verify legacy `.px v1` (24x24 + 12x12 + global palette) still parses cleanly
+        let mut px_v1 = String::from(
+            "# SPDX-License-Identifier: GPL-3.0-only\nid: 1\nslug: legacy_v1_test\nstyle: FFRK\n---24x24---\n",
+        );
+        for _ in 0..24 {
+            px_v1.push_str("..KKKKKKKKKKKKKKKKKKKK..\n");
+        }
+        px_v1.push_str("---12x12---\n");
+        for _ in 0..12 {
+            px_v1.push_str(".KKKKKKKKKK.\n");
+        }
+        let spr_v1 = parse_px_str(&px_v1, &global_palette, SpriteOrigin::DiskPx)
+            .expect("legacy .px v1 must remain 100% compatible");
+        assert_eq!(spr_v1.detail_dims(), (24, 24));
+        assert_eq!(spr_v1.mini_dims(), (12, 12));
+        assert!(!spr_v1.has_custom_palette);
 
         let sizes = [(160, 50), (120, 40), (100, 30), (80, 24)];
 
@@ -3101,5 +3159,262 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(&temp_assets);
+    }
+
+    #[test]
+    fn daily_challenge_screen_launch_and_local_record_across_sizes() {
+        let mut app = App::new();
+        app.controls.anim_speed = crate::input::AnimSpeed::Instant;
+
+        // Open Daily Challenge via Menu hotkey [Y]
+        app.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Daily);
+        let initial_date = app.daily_selected_date;
+
+        // Date navigation & shared/practice deck toggle
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        assert_ne!(app.daily_selected_date, initial_date);
+        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        assert_eq!(app.daily_selected_date, initial_date);
+        assert!(app.daily_use_shared_deck);
+        app.on_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+        assert!(!app.daily_use_shared_deck);
+        app.on_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+        assert!(app.daily_use_shared_deck);
+
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Daily at ({w},{h})"));
+            assert!(app.hit_map.daily_btn_start.is_some());
+        }
+
+        // Launch Daily Challenge into Tabletop
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+        assert!(matches!(
+            app.match_kind,
+            crate::app::MatchKind::DailyChallenge { .. }
+        ));
+        let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        assert_uniform_board(&app, 100, 30);
+    }
+
+    #[test]
+    fn mako_draft_15_round_picking_gauntlet_and_abandon_confirm_flow() {
+        let mut app = App::new();
+        app.controls.anim_speed = crate::input::AnimSpeed::Instant;
+
+        // Open Mako Draft via Menu hotkey [U]
+        app.on_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Draft);
+        assert!(app.draft_session.is_none());
+
+        // Start a fresh 15-round draft run
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.draft_session.is_some());
+
+        // Render picking screen across 80x24 and 120x40
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Draft Pick at ({w},{h})"));
+            assert_eq!(app.hit_map.draft_choice_cards.len(), 3);
+        }
+
+        // Test 2-step abandon confirmation cancel preserves active draft
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        assert!(app.draft_abandon_confirm_open);
+        {
+            let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert!(app.hit_map.draft_confirm_cancel.is_some());
+            assert!(app.hit_map.draft_confirm_ok.is_some());
+        }
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(!app.draft_abandon_confirm_open);
+        assert!(app.draft_session.is_some());
+
+        // Complete all 15 picks -> builds legal 15-card deck and enters Match #1!
+        for round in 0..qbt_core::DRAFT_DECK_SIZE {
+            let key = match round % 3 {
+                0 => KeyCode::Char('1'),
+                1 => KeyCode::Char('2'),
+                _ => KeyCode::Char('3'),
+            };
+            app.on_key(KeyEvent::new(key, KeyModifiers::NONE));
+        }
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+        assert!(matches!(
+            app.match_kind,
+            crate::app::MatchKind::MakoDraft { match_index: 1 }
+        ));
+        assert_eq!(
+            app.draft_session.as_ref().unwrap().drafted_deck().len(),
+            qbt_core::DRAFT_DECK_SIZE
+        );
+
+        // Return to Draft Hub and confirm abandon clears run
+        app.open_draft();
+        {
+            let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Draft Gauntlet Hub");
+        }
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.draft_session.is_none());
+    }
+
+    #[test]
+    fn multipv_panel_works_in_practice_and_replay_with_strict_bot_view_isolation() {
+        let mut app = App::new_demo();
+        app.controls.anim_speed = crate::input::AnimSpeed::Instant;
+        assert!(app.tabletop_multipv_allowed());
+
+        // Toggle Multi-PV ON via [X]
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        assert!(app.tabletop_multipv_open);
+        let first_report = app
+            .tabletop_multipv_cache
+            .clone()
+            .expect("Multi-PV report computed on P1 turn");
+        assert!(!first_report.candidates.is_empty());
+        assert!(first_report.candidates.len() <= 5);
+
+        // BotView fairness isolation: mutating P2's hidden hand MUST NOT alter P1 Multi-PV output
+        if !app.game.hands[1].is_empty() {
+            app.game.hands[1][0] = 143;
+        }
+        app.refresh_tabletop_multipv();
+        let after_secret_change = app.tabletop_multipv_cache.clone().unwrap();
+        assert_eq!(first_report.candidates, after_secret_change.candidates);
+
+        // Switch Heuristic <-> IS-MCTS via [F] and render at 80x24 and 120x40
+        app.on_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE));
+        assert_eq!(app.multipv_search_mode, qbt_ai::SearchMode::IsMcts);
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Tabletop Multi-PV ({w},{h})"));
+            assert_uniform_board(&app, w, h);
+        }
+
+        // Open Replay screen and toggle [T] Multi-PV + [S] engine switch
+        app.open_replay();
+        assert_eq!(app.screen, ScreenMode::Replay);
+        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        assert!(app.replay_session.as_ref().unwrap().multipv_enabled);
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Replay Multi-PV ({w},{h})"));
+        }
+
+        // Hotseat 2P must disallow Tabletop Multi-PV to protect hidden hands
+        app.open_menu();
+        app.menu_hotseat_2p = true;
+        app.start_hotseat_match(false);
+        assert!(!app.tabletop_multipv_allowed());
+    }
+
+    #[test]
+    fn puzzle_workshop_edit_solve_non_destructive_test_play_clone_and_qbp1_flow() {
+        let mut app = App::new();
+
+        // Open Puzzle Workshop via Menu hotkey [N]
+        app.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Workshop);
+
+        // Render uniform 3x5 board across 80x24 and 120x40 with zero banned symbols
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, w, h);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Workshop at ({w},{h})"));
+        }
+
+        // Clear board, set P1 rank-1 pawn at (1,0), add card #1 to P1 hand, test undo
+        app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
+        assert_eq!(app.workshop.draft.board[1][0].pawns, 1);
+        assert_eq!(app.workshop.draft.board[1][0].owner, Some(Player::P1));
+
+        // Add terrain bonus +2 then undo back to 0
+        app.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::NONE));
+        assert_eq!(app.workshop.draft.board[1][0].tile_bonus, 1);
+        app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE));
+        assert_eq!(app.workshop.draft.board[1][0].tile_bonus, 0);
+
+        // Add #1 Security Officer to P1 fixed hand via Card Picker modal
+        app.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE));
+        {
+            let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Workshop Card Picker");
+        }
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.workshop.draft.hands[0], vec![1]);
+
+        // Run DFS solver -> Solved!
+        app.on_key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE));
+        let solve = app.workshop.last_solve.as_ref().expect("solver ran");
+        assert_eq!(solve.status, qbt_core::WorkshopSolveStatus::Solved);
+
+        // Export QBP1- code & snapshot original draft before Test Play
+        app.on_key(KeyEvent::new(KeyCode::Char('e'), KeyModifiers::NONE));
+        let exported = app
+            .workshop
+            .last_export_code
+            .clone()
+            .expect("shareable draft exported QBP1-");
+        assert!(exported.starts_with(qbt_core::PUZZLE_CODE_PREFIX));
+        let draft_before_play = app.workshop.draft.clone();
+
+        // Enter 1-key Test Play, play a card in the isolated session, return -> draft untouched!
+        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Carnival);
+        assert!(app.carnival_return_to_workshop);
+        app.carnival_play
+            .as_mut()
+            .unwrap()
+            .session
+            .play(qbt_core::PuzzleMove::new(0, 1, 1, 0))
+            .unwrap();
+        let _ = app.carnival_play.as_mut().unwrap().session.finish();
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Workshop);
+        assert_eq!(app.workshop.draft, draft_before_play);
+
+        // Save to local slot #1 & clone official puzzle #1 without altering official catalog
+        app.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE));
+        assert_eq!(app.storage.workshop_draft_slot(0), Some(&draft_before_play));
+
+        let official_before = qbt_core::PuzzleCatalog::embedded().all()[0].clone();
+        app.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.workshop.draft.source_puzzle_id.as_deref(),
+            Some(official_before.id.as_str())
+        );
+        app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE));
+        assert_eq!(
+            qbt_core::PuzzleCatalog::embedded().all()[0],
+            official_before
+        );
+
+        // Re-import exported QBP1- code cleanly
+        app.workshop_import_qbp1(&exported);
+        assert_eq!(app.workshop.draft.hands[0], vec![1]);
+        assert_eq!(app.workshop.draft.board[1][0].pawns, 1);
     }
 }

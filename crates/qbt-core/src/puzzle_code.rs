@@ -525,6 +525,131 @@ pub fn decode_puzzle_code(raw: &str) -> Result<DecodedPuzzle, PuzzleCodeError> {
     decode_puzzle_code_with_catalog(raw, CardCatalog::embedded())
 }
 
+/// Convert a `PuzzleDefinition` into a lossless `CustomPuzzleSpec` if representable in the
+/// `QBP1-` v1 binary protocol (single P1 hand of 1..=7 cards, empty opponent hand/decks/discard,
+/// `TurnDrawV1`, `Phase::Playing`, `turn == P1`, `passes == 0`, and no `tile_bonus` or custom
+/// card power/status overrides).
+pub fn puzzle_definition_to_custom_spec_with_catalog(
+    def: &PuzzleDefinition,
+    title_override: Option<&str>,
+    catalog: &CardCatalog,
+) -> Result<CustomPuzzleSpec, PuzzleCodeError> {
+    if def.rules_version != RulesVersion::TurnDrawV1 {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 only supports TurnDrawV1 rules".into(),
+        ));
+    }
+    if def.action_mode != PuzzleActionMode::FixedHandSolo
+        || def.win_condition != PuzzleWinCondition::ScoreWin
+    {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 only supports fixed-hand-solo score-win puzzles".into(),
+        ));
+    }
+    if def.initial.phase.unwrap_or(crate::engine::Phase::Playing) != crate::engine::Phase::Playing {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 requires initial phase Playing".into(),
+        ));
+    }
+    if def.initial.turn.unwrap_or(Player::P1) != Player::P1 {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 requires P1 to act first".into(),
+        ));
+    }
+    if def.initial.passes.unwrap_or(0) != 0 {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 requires initial passes == 0".into(),
+        ));
+    }
+    if !def.initial.hands[1].is_empty() {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 does not encode opponent hand cards".into(),
+        ));
+    }
+    if let Some(ref decks) = def.initial.decks
+        && (!decks[0].is_empty() || !decks[1].is_empty())
+    {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 requires empty decks".into(),
+        ));
+    }
+    if let Some(ref discard) = def.initial.discard
+        && (!discard[0].is_empty() || !discard[1].is_empty())
+    {
+        return Err(PuzzleCodeError::InvalidSpec(
+            "QBP1- v1 does not encode discard piles".into(),
+        ));
+    }
+
+    let raw_title = title_override
+        .or(def.english_title.as_deref())
+        .or(def.title_en.as_deref())
+        .unwrap_or(&def.id);
+    let title: String = raw_title
+        .trim()
+        .chars()
+        .take(MAX_PUZZLE_TITLE_CHARS)
+        .collect();
+
+    let mut board = Vec::new();
+    if let Some(ref tiles) = def.initial.board {
+        for tile in tiles {
+            if tile.tile_bonus.unwrap_or(0) != 0 {
+                return Err(PuzzleCodeError::InvalidSpec(format!(
+                    "QBP1- v1 does not encode tile_bonus at ({},{})",
+                    tile.row, tile.col
+                )));
+            }
+            if tile.permanent_delta.unwrap_or(0) != 0
+                || tile.enhanced_once.unwrap_or(false)
+                || tile.enfeebled_once.unwrap_or(false)
+                || tile.thresholds.as_ref().is_some_and(|ts| !ts.is_empty())
+            {
+                return Err(PuzzleCodeError::InvalidSpec(format!(
+                    "QBP1- v1 does not encode custom card power/status overrides at ({},{})",
+                    tile.row, tile.col
+                )));
+            }
+            if let Some(card_id) = tile.card_id {
+                let Some(owner) = tile.owner else {
+                    return Err(PuzzleCodeError::InvalidSpec(format!(
+                        "Card tile ({},{}) is missing owner",
+                        tile.row, tile.col
+                    )));
+                };
+                board.push(CustomBoardTile::card(tile.row, tile.col, owner, card_id));
+            } else if let Some(pawns) = tile.pawns
+                && pawns > 0
+            {
+                let Some(owner) = tile.owner else {
+                    return Err(PuzzleCodeError::InvalidSpec(format!(
+                        "Pawn tile ({},{}) is missing owner",
+                        tile.row, tile.col
+                    )));
+                };
+                board.push(CustomBoardTile::pawn(tile.row, tile.col, owner, pawns));
+            }
+        }
+    }
+
+    validate_and_normalize_spec(
+        &CustomPuzzleSpec {
+            title,
+            hand: def.initial.hands[0].clone(),
+            board,
+        },
+        catalog,
+    )
+}
+
+/// Convert a `PuzzleDefinition` into a lossless `CustomPuzzleSpec` using the embedded catalog.
+pub fn puzzle_definition_to_custom_spec(
+    def: &PuzzleDefinition,
+    title_override: Option<&str>,
+) -> Result<CustomPuzzleSpec, PuzzleCodeError> {
+    puzzle_definition_to_custom_spec_with_catalog(def, title_override, CardCatalog::embedded())
+}
+
 /// Convenience wrapper to verify solvability of a `CustomPuzzleSpec` directly.
 pub fn verify_custom_puzzle_solvable(
     spec: &CustomPuzzleSpec,

@@ -13,11 +13,11 @@ use crate::input::ControlConfig;
 use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
 use crate::theme::ThemeId;
 use qbt_core::{
-    CardId, CareerProgress, ChallengerDifficulty, Locale, Player, Replay, SavedSurvival,
-    SavedTournament,
+    CardId, CareerProgress, ChallengerDifficulty, DailyMedal, DraftSession, Locale, Player, Replay,
+    SavedSurvival, SavedTournament, WorkshopDraft,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 #[cfg(test)]
@@ -29,6 +29,7 @@ pub const SAVE_SCHEMA_VERSION: u32 = 1;
 pub const SAVE_FILE_NAME: &str = "save.v1.json";
 pub const MAX_SAVED_REPLAYS: usize = 20;
 pub const CUSTOM_DECK_SLOTS: usize = 8;
+pub const WORKSHOP_DRAFT_SLOTS: usize = 8;
 pub const MAX_DECK_NAME_CHARS: usize = 24;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +83,28 @@ pub struct SavedReplay {
     pub replay: Replay,
 }
 
+/// Local offline completion & best-score record for one Daily Challenge date (`YYYYMMDD`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DailyRecord {
+    pub date_yyyymmdd: u32,
+    pub attempts: u32,
+    pub wins: u32,
+    pub best_player_score: i64,
+    pub best_opponent_score: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_medal: Option<DailyMedal>,
+    pub cleared: bool,
+}
+
+/// Local aggregate stats across Mako Draft Arena runs.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftStats {
+    pub runs_started: u32,
+    pub runs_cleared: u32,
+    pub best_wins: usize,
+    pub best_score: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveData {
     #[serde(default = "default_schema_version")]
@@ -128,6 +151,18 @@ pub struct SaveData {
     /// Persisted retro terminal color theme (`--theme` / `[K]` settings).
     #[serde(default)]
     pub theme: ThemeId,
+    /// Local offline Daily Challenge completion records keyed by `YYYYMMDD`.
+    #[serde(default)]
+    pub daily_records: BTreeMap<u32, DailyRecord>,
+    /// Active Mako Draft Arena resume checkpoint (`DraftSession`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_draft: Option<DraftSession>,
+    /// Aggregate local Mako Draft Arena stats.
+    #[serde(default)]
+    pub draft_stats: DraftStats,
+    /// Local Puzzle Workshop editable draft slots (up to 8 slots, backward compatible).
+    #[serde(default)]
+    pub workshop_drafts: Vec<WorkshopDraft>,
 }
 
 fn default_schema_version() -> u32 {
@@ -227,6 +262,10 @@ impl Default for SaveData {
             graphics: GraphicsMode::default(),
             backdrop: BackdropMode::default(),
             theme: ThemeId::default(),
+            daily_records: BTreeMap::new(),
+            active_draft: None,
+            draft_stats: DraftStats::default(),
+            workshop_drafts: Vec::new(),
         }
     }
 }
@@ -458,6 +497,96 @@ impl SaveStore {
     pub fn set_theme(&mut self, theme: ThemeId) {
         self.data.theme = theme;
         let _ = self.save();
+    }
+
+    pub fn daily_record(&self, date_yyyymmdd: u32) -> Option<&DailyRecord> {
+        self.data.daily_records.get(&date_yyyymmdd)
+    }
+
+    /// Record a completed offline Daily Challenge match and return `(record, is_new_best_score)`.
+    pub fn record_daily_attempt(
+        &mut self,
+        date_yyyymmdd: u32,
+        player_won: bool,
+        player_score: i64,
+        opponent_score: i64,
+        medal: Option<DailyMedal>,
+    ) -> (DailyRecord, bool) {
+        let entry = self
+            .data
+            .daily_records
+            .entry(date_yyyymmdd)
+            .or_insert(DailyRecord {
+                date_yyyymmdd,
+                attempts: 0,
+                wins: 0,
+                best_player_score: 0,
+                best_opponent_score: 0,
+                best_medal: None,
+                cleared: false,
+            });
+        entry.attempts = entry.attempts.saturating_add(1);
+        let mut is_new_best = false;
+        if player_won {
+            entry.wins = entry.wins.saturating_add(1);
+            entry.cleared = true;
+            if entry.wins == 1 || player_score > entry.best_player_score {
+                entry.best_player_score = player_score;
+                entry.best_opponent_score = opponent_score;
+                is_new_best = true;
+            }
+            if let Some(m) = medal
+                && entry.best_medal.is_none_or(|prev| m > prev)
+            {
+                entry.best_medal = Some(m);
+            }
+        } else if !entry.cleared && (entry.attempts == 1 || player_score > entry.best_player_score)
+        {
+            entry.best_player_score = player_score;
+            entry.best_opponent_score = opponent_score;
+        }
+        let snapshot = entry.clone();
+        let _ = self.save();
+        (snapshot, is_new_best)
+    }
+
+    pub fn set_active_draft(&mut self, session: Option<DraftSession>) {
+        self.data.active_draft = session;
+        let _ = self.save();
+    }
+
+    pub fn record_draft_run_started(&mut self) {
+        self.data.draft_stats.runs_started = self.data.draft_stats.runs_started.saturating_add(1);
+        let _ = self.save();
+    }
+
+    pub fn record_draft_run_finished(&mut self, cleared: bool, wins: usize, best_score: i64) {
+        if cleared {
+            self.data.draft_stats.runs_cleared =
+                self.data.draft_stats.runs_cleared.saturating_add(1);
+        }
+        self.data.draft_stats.best_wins = self.data.draft_stats.best_wins.max(wins);
+        self.data.draft_stats.best_score = self.data.draft_stats.best_score.max(best_score);
+        let _ = self.save();
+    }
+
+    /// Save a `WorkshopDraft` into local slot `slot` (`0..WORKSHOP_DRAFT_SLOTS`).
+    pub fn save_workshop_draft_slot(&mut self, slot: usize, draft: WorkshopDraft) {
+        if slot >= WORKSHOP_DRAFT_SLOTS {
+            return;
+        }
+        while self.data.workshop_drafts.len() <= slot {
+            let idx = self.data.workshop_drafts.len();
+            self.data
+                .workshop_drafts
+                .push(WorkshopDraft::new(format!("Draft {}", idx + 1)));
+        }
+        self.data.workshop_drafts[slot] = draft;
+        let _ = self.save();
+    }
+
+    pub fn workshop_draft_slot(&self, slot: usize) -> Option<&WorkshopDraft> {
+        self.data.workshop_drafts.get(slot)
     }
 
     /// Reset Career progression, legacy defeat/clear flags, and active Tournament/Survival
@@ -809,6 +938,81 @@ mod tests {
             assert!(reloaded.last_error.is_none());
             assert_eq!(reloaded.data.theme, theme);
         }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn storage_persists_daily_and_draft_compat_with_legacy_save() {
+        let dir = unique_temp_dir("daily_draft");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let legacy_json = serde_json::json!({
+            "schema_version": 1,
+            "custom_deck": [],
+            "cleared_puzzles": [],
+            "defeated_challengers": [],
+            "recent_replays": []
+        });
+        fs::write(
+            dir.join(SAVE_FILE_NAME),
+            serde_json::to_string_pretty(&legacy_json).unwrap(),
+        )
+        .unwrap();
+
+        let mut store = SaveStore::load(Some(dir.clone()));
+        assert!(store.last_error.is_none());
+        assert!(store.data.daily_records.is_empty());
+        assert!(store.data.active_draft.is_none());
+        assert_eq!(store.data.draft_stats, DraftStats::default());
+
+        let (rec, new_best) =
+            store.record_daily_attempt(20261212, true, 32, 14, Some(DailyMedal::Silver));
+        assert!(new_best);
+        assert!(rec.cleared);
+        assert_eq!(rec.best_medal, Some(DailyMedal::Silver));
+
+        let mut sess = DraftSession::start(20261212).unwrap();
+        sess.pick(0).unwrap();
+        store.record_draft_run_started();
+        store.set_active_draft(Some(sess.clone()));
+        store.record_draft_run_finished(true, 5, 42);
+
+        let reloaded = SaveStore::load(Some(dir.clone()));
+        assert!(reloaded.last_error.is_none());
+        let daily = reloaded.daily_record(20261212).unwrap();
+        assert_eq!(daily.best_player_score, 32);
+        assert_eq!(daily.best_medal, Some(DailyMedal::Silver));
+        assert_eq!(
+            reloaded.data.active_draft.as_ref().unwrap().seed(),
+            20261212
+        );
+        assert_eq!(
+            reloaded
+                .data
+                .active_draft
+                .as_ref()
+                .unwrap()
+                .drafted_deck()
+                .len(),
+            1
+        );
+        assert_eq!(reloaded.data.draft_stats.runs_started, 1);
+        assert_eq!(reloaded.data.draft_stats.runs_cleared, 1);
+        assert_eq!(reloaded.data.draft_stats.best_wins, 5);
+        assert_eq!(reloaded.data.draft_stats.best_score, 42);
+
+        // Puzzle Workshop draft slot persistence + legacy save backward compatibility
+        let mut draft = WorkshopDraft::new("My Custom Stage");
+        draft.set_pawn(0, 0, Player::P1, 2).unwrap();
+        draft.set_tile_bonus(1, 2, 3).unwrap();
+        draft.add_hand_card(Player::P1, 1).unwrap();
+        store.save_workshop_draft_slot(0, draft.clone());
+
+        let reloaded2 = SaveStore::load(Some(dir.clone()));
+        assert!(reloaded2.last_error.is_none());
+        assert_eq!(reloaded2.workshop_draft_slot(0), Some(&draft));
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -2,6 +2,9 @@
 /target-qbt-*
 /target-worker-*
 /local_art_scratch/
+/docs
+/AGENTS.md
+__pycache__/
 *.pdb
 .DS_Store
 Thumbs.db
