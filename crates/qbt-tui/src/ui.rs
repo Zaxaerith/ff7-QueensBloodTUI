@@ -16,6 +16,7 @@ use crate::screens::{
     tabletop::render_tabletop,
     tour::render_tour,
     tournament::render_tournament,
+    tutorial::render_tutorial,
     workshop::render_workshop,
 };
 use crate::widgets::{tr4, truncate_width};
@@ -87,6 +88,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         ScreenMode::Daily => render_daily(frame, app, area),
         ScreenMode::Draft => render_draft(frame, app, area),
         ScreenMode::Workshop => render_workshop(frame, app, area),
+        ScreenMode::Tutorial => render_tutorial(frame, app, area),
     }
 
     if app.deck_picker_open {
@@ -108,10 +110,10 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
     let hotkeys = match app.screen {
         ScreenMode::Menu => tr4(
             app.locale,
-            " │ [↑/↓]模式 [Enter]进 [Tab]生涯↔自由 [D]换牌 [Y]每日 [U]轮抽 [N]工坊 [L]语言 [Q]退",
-            " │ [↑/↓]模式 [Enter]進 [Tab]生涯↔自由 [D]換牌 [Y]每日 [U]輪抽 [N]工坊 [L]語言 [Q]退",
-            " │ [Up/Dn]Mode [Enter]Go [Tab]Pool [D]Deck [Y]Daily [U]Draft [N]Shop [L]Lang [Q]Quit",
-            " │ [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [Y]日替 [U]ドラフト [N]工房 [L]言語 [Q]終了",
+            " │ [↑/↓]模式 [Enter]进 [Tab]生涯↔自由 [D]换牌 [?]教学 [Y]每日 [U]轮抽 [N]工坊 [L]语 [Q]退",
+            " │ [↑/↓]模式 [Enter]進 [Tab]生涯↔自由 [D]換牌 [?]教學 [Y]每日 [U]輪抽 [N]工坊 [L]語 [Q]退",
+            " │ [Up/Dn]Mode [Enter]Go [Tab]Pool [D]Deck [?]Tut [Y]Daily [U]Draft [N]Shop [L]Lang [Q]Quit",
+            " │ [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [?]入門 [Y]日替 [U]ドラフト [N]工房 [L]語 [Q]終了",
         ),
         ScreenMode::Codex => tr4(
             app.locale,
@@ -206,6 +208,45 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             " │ [1-3]Pawn [P]Card [A]Hand [F]Side [+/-]Bonus [Z]Undo [V]Solve [T]Test [E/I]QBP1 [O]Clone [W/S]Slot",
             " │ [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [Z]戻す [V]解析 [T]試遊 [E/I]QBP1 [O]複製 [W/S]保存",
         ),
+        ScreenMode::Tutorial => {
+            let play = app.tutorial_play.as_ref();
+            if play.is_some_and(|p| p.session.is_lesson_complete()) {
+                tr4(
+                    app.locale,
+                    " │ [Enter]下一课/卡姆首战 [R]重练本课 [1-5]切课 [L]语言 [Esc]大厅",
+                    " │ [Enter]下一課/卡姆首戰 [R]重練本課 [1-5]切課 [L]語言 [Esc]大廳",
+                    " │ [Enter]Next/Kalm Debut [R]Retry [1-5]Lesson [L]Lang [Esc]Lobby",
+                    " │ [Enter]次へ/カーム初戦 [R]再挑戦 [1-5]課切替 [L]言語 [Esc]ロビー",
+                )
+            } else {
+                match play
+                    .map(|p| p.play_state)
+                    .unwrap_or(PlayInputState::SelectCard)
+                {
+                    PlayInputState::SelectCard => tr4(
+                        app.locale,
+                        " │ [←/→]选牌 [Enter/1-5]锁牌 [P]过牌 [Tab]检视 [R]重开 [[/]]切课 [Esc]大厅",
+                        " │ [←/→]選牌 [Enter/1-5]鎖牌 [P]過牌 [Tab]檢視 [R]重開 [[/]]切課 [Esc]大廳",
+                        " │ [Lt/Rt]Hand [Enter/1-5]Lock [P]Pass [Tab]Insp [R]Retry [[/]]Lesson [Esc]Lobby",
+                        " │ [←/→]手札 [Enter/1-5]選択 [P]パス [Tab]確認 [R]再挑戦 [[/]]課 [Esc]ロビー",
+                    ),
+                    PlayInputState::PlaceCard => tr4(
+                        app.locale,
+                        " │ [方向键]移至★目标格 [Enter]落牌 [Esc/右键]退回选牌 [R]重开 [K]设置",
+                        " │ [方向鍵]移至★目標格 [Enter]落牌 [Esc/右鍵]退回選牌 [R]重開 [K]設定",
+                        " │ [Arrows]Aim ★Cell [Enter]Play [Esc/RClick]Back [R]Retry [K]Ctrl",
+                        " │ [矢印]★マス移動 [Enter]配置 [Esc/右クリック]戻る [R]再挑戦 [K]設定",
+                    ),
+                    PlayInputState::InspectBoard => tr4(
+                        app.locale,
+                        " │ [检视棋盘 · Esc/Tab 返回选牌] [方向键]查看卡牌 [R]重开 [K]设置",
+                        " │ [檢視棋盤 · Esc/Tab 返回選牌] [方向鍵]檢視卡牌 [R]重開 [K]設定",
+                        " │ [InspectBoard · Esc/Tab Return] [Arrows]Inspect [R]Retry [K]Ctrl",
+                        " │ [盤面確認 · Esc/Tab で戻る] [矢印]詳細確認 [R]再挑戦 [K]設定",
+                    ),
+                }
+            }
+        }
         ScreenMode::Replay => tr4(
             app.locale,
             " │ [←/→]步进 [A]Coach [T]Top5分析 [S]引擎 [1-3]失误 [Home/End]首尾 [Esc]返回",
@@ -3416,5 +3457,310 @@ mod tests {
         app.workshop_import_qbp1(&exported);
         assert_eq!(app.workshop.draft.hands[0], vec![1]);
         assert_eq!(app.workshop.draft.board[1][0].pawns, 1);
+    }
+
+    #[test]
+    fn qbi_cli_flag_lobby_selector_and_graceful_fallback_to_builtin_ai() {
+        use crate::app::{FirstPlayerChoice, MenuItem, P2EngineBackend};
+        use crate::input::AnimSpeed;
+        use crate::parse_cli_args;
+        use qbt_core::Player;
+
+        // 1. CLI --engine-p2 parsing (both space and '=' forms, rejecting empty values)
+        let o1 = parse_cli_args(["--engine-p2", "python tools/sample_qbi_bot.py"]).unwrap();
+        assert_eq!(
+            o1.engine_p2.as_deref(),
+            Some("python tools/sample_qbi_bot.py")
+        );
+        let o2 = parse_cli_args(["--engine-p2=target/release/qbt-engine.exe qbi"]).unwrap();
+        assert_eq!(
+            o2.engine_p2.as_deref(),
+            Some("target/release/qbt-engine.exe qbi")
+        );
+        assert!(parse_cli_args(["--engine-p2"]).is_err());
+        assert!(parse_cli_args(["--engine-p2="]).is_err());
+
+        // 2. App initialized with custom --engine-p2 defaults to CustomQbi & renders cleanly in 4 locales
+        let mut app = App::new_with_cli_opts(
+            None,
+            None,
+            Some(Locale::ZhCn),
+            None,
+            Some("nonexistent_qbi_bot_binary_xyz_999 qbi".into()),
+        );
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.local_qbt_engine_cmd = Some("mock-local-qbt-engine qbi".into());
+        assert!(matches!(
+            app.p2_engine_backend,
+            P2EngineBackend::CustomQbi { .. }
+        ));
+
+        app.menu_cursor = MenuItem::ALL
+            .iter()
+            .position(|&m| m == MenuItem::FreeBattle)
+            .unwrap();
+
+        for locale in Locale::ALL {
+            app.locale = locale;
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("QBI Menu {locale:?} ({w},{h})"));
+                assert!(app.hit_map.menu_btn_p2_engine.is_some());
+            }
+        }
+        app.locale = Locale::ZhCn;
+
+        // 3. [I] cycles cleanly: CustomQbi -> BuiltInAi -> LocalQbtEngine -> CustomQbi
+        app.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
+        assert_eq!(app.p2_engine_backend, P2EngineBackend::BuiltInAi);
+        app.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
+        assert!(matches!(
+            app.p2_engine_backend,
+            P2EngineBackend::LocalQbtEngine { .. }
+        ));
+        app.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
+        assert!(matches!(
+            app.p2_engine_backend,
+            P2EngineBackend::CustomQbi { .. }
+        ));
+
+        // 4. Launching Free Battle against nonexistent QBI binary must NOT panic or hang:
+        //    automatically falls back to built-in fair AI with a clear status warning!
+        app.menu_first_player = FirstPlayerChoice::Ai;
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+        assert!(!app.active_match_uses_qbi);
+        assert!(app.qbi_client.is_none());
+        assert!(app.status_line.contains("回退内置 AI"));
+
+        // Commit Mulligan -> P2 (built-in AI fallback) takes turn cleanly without hanging!
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.game.phase, Phase::Playing);
+        assert_eq!(app.game.turn, Player::P1);
+
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        assert_uniform_board(&app, 120, 40);
+        let snap = buffer_to_string(term.backend());
+        assert_no_banned_symbols(&snap, "QBI Fallback Tabletop");
+    }
+
+    #[test]
+    fn kalm_tutorial_five_lessons_guided_lock_hint_persistence_and_uniform_grid() {
+        use crate::app::{MenuItem, PlayInputState};
+        use crate::storage::SaveStore;
+        use crate::theme::ThemeId;
+        use qbt_core::{TUTORIAL_LESSON_COUNT, TutorialExpectedAction};
+        use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let data_dir = std::env::temp_dir().join(format!(
+            "qbt_tui_kalm_tutorial_{}_{}",
+            std::process::id(),
+            nanos
+        ));
+        let _ = std::fs::remove_dir_all(&data_dir);
+        std::fs::create_dir_all(&data_dir).unwrap();
+
+        let mut app =
+            App::new_with_cli_opts(None, Some(data_dir.clone()), Some(Locale::ZhCn), None, None);
+
+        // 1. Lobby menu briefing for KalmTutorial renders cleanly across sizes & 4 locales
+        app.menu_cursor = MenuItem::ALL
+            .iter()
+            .position(|&m| m == MenuItem::KalmTutorial)
+            .unwrap();
+        for locale in Locale::ALL {
+            app.locale = locale;
+            let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Tutorial Lobby {locale:?}"));
+        }
+        app.locale = Locale::ZhCn;
+
+        // 2. Press '?' from lobby to enter Lesson 1/5
+        app.on_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Tutorial);
+        assert_eq!(
+            app.tutorial_play.as_ref().unwrap().session.lesson_index(),
+            0
+        );
+
+        // 3. Deviating from guided action triggers a gentle TutorialHint WITHOUT mutating Game state
+        let game_before_deviation = app.tutorial_play.as_ref().unwrap().session.game().clone();
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
+        {
+            let play = app.tutorial_play.as_ref().unwrap();
+            assert!(
+                play.last_hint.is_some(),
+                "Passing during Lesson 1 step 1 must yield a gentle TutorialHint"
+            );
+            assert_eq!(
+                play.session.game(),
+                &game_before_deviation,
+                "Deviation must not mutate underlying tutorial Game"
+            );
+            assert_eq!(play.session.step_index(), 0);
+        }
+
+        // Render with active hint banner and verify zero banned symbols & uniform board
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, 120, 40);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Tutorial Active Hint");
+        }
+
+        // Also test Rebirth two-stage input lock: in SelectCard, Up/Down never jumps into board
+        assert_eq!(
+            app.tutorial_play.as_ref().unwrap().play_state,
+            PlayInputState::SelectCard
+        );
+        app.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(
+            app.tutorial_play.as_ref().unwrap().play_state,
+            PlayInputState::SelectCard
+        );
+
+        // 4. Play through ALL 5 official Kalm Tutorial lessons strictly via keyboard interaction
+        for expected_lesson in 0..TUTORIAL_LESSON_COUNT {
+            assert_eq!(app.screen, ScreenMode::Tutorial);
+            assert_eq!(
+                app.tutorial_play.as_ref().unwrap().session.lesson_index(),
+                expected_lesson
+            );
+
+            // Multi-size (including 80x24 & odd 121x41) uniform board + zero banned symbols check
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50), (121, 41)] {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                assert_uniform_board(&app, w, h);
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(
+                    &snap,
+                    &format!("Tutorial L{} ({w},{h})", expected_lesson + 1),
+                );
+            }
+
+            // Execute each guided step in this lesson
+            while !app
+                .tutorial_play
+                .as_ref()
+                .unwrap()
+                .session
+                .is_lesson_complete()
+            {
+                let expected = app
+                    .tutorial_play
+                    .as_ref()
+                    .unwrap()
+                    .session
+                    .current_step()
+                    .unwrap()
+                    .expected;
+                match expected {
+                    TutorialExpectedAction::Play {
+                        hand_index,
+                        row,
+                        col,
+                    } => {
+                        // Select the guided hand slot and lock into PlaceCard
+                        app.tutorial_play.as_mut().unwrap().hand_cursor = hand_index;
+                        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+                        assert_eq!(
+                            app.tutorial_play.as_ref().unwrap().play_state,
+                            PlayInputState::PlaceCard
+                        );
+                        // Verify PlaceCard bottom-row Down lock never drops back to SelectCard
+                        app.tutorial_play.as_mut().unwrap().board_row = 2;
+                        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+                        assert_eq!(
+                            app.tutorial_play.as_ref().unwrap().play_state,
+                            PlayInputState::PlaceCard
+                        );
+                        // Aim at target cell and confirm play
+                        {
+                            let play = app.tutorial_play.as_mut().unwrap();
+                            play.board_row = row;
+                            play.board_col = col;
+                        }
+                        app.tick(Duration::from_millis(500));
+                        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+                        assert!(
+                            app.tutorial_play.as_ref().unwrap().last_hint.is_none(),
+                            "Guided play in lesson {} should succeed cleanly",
+                            expected_lesson + 1
+                        );
+                    }
+                    TutorialExpectedAction::Pass => {
+                        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
+                    }
+                }
+            }
+
+            // Lesson clear overlay renders cleanly across all 4 locales & 6 themes
+            assert!(
+                app.storage.is_tutorial_lesson_completed(expected_lesson),
+                "Lesson {} completion must persist immediately",
+                expected_lesson + 1
+            );
+            for locale in Locale::ALL {
+                app.locale = locale;
+                let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(
+                    &snap,
+                    &format!("Tutorial Clear L{} {locale:?}", expected_lesson + 1),
+                );
+            }
+            app.locale = Locale::ZhCn;
+
+            if expected_lesson == TUTORIAL_LESSON_COUNT - 1 {
+                // Lesson 5 final score matches spec (P1 8 vs P2 5)
+                let score = app.tutorial_play.as_ref().unwrap().session.score();
+                assert_eq!(score.scores, [8, 5]);
+                // Check all 6 retro themes on the graduation overlay
+                for theme in ThemeId::ALL {
+                    app.theme = theme;
+                    let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+                    term.draw(|f| render(f, &mut app)).unwrap();
+                    let snap = buffer_to_string(term.backend());
+                    assert_no_banned_symbols(&snap, &format!("Tutorial Grad {theme:?}"));
+                }
+                app.theme = ThemeId::Wireframe;
+            }
+
+            // Press Enter: Lessons 1..4 advance to next lesson; Lesson 5 jumps to Kalm opener vs Nene!
+            app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        }
+
+        // 5. After graduating Lesson 5, Enter launched the Kalm World Tour debut match vs Nene
+        assert_eq!(
+            app.storage.tutorial_completed_count(),
+            TUTORIAL_LESSON_COUNT
+        );
+        assert!(app.storage.is_tutorial_all_completed());
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+        assert_eq!(
+            app.active_opponent_npc_id.as_deref(),
+            Some("nene"),
+            "Graduation CTA must launch Kalm World Tour debut match against Nene"
+        );
+
+        // 6. Reload save.v1.json from disk and verify 5/5 completion persisted
+        let reloaded = SaveStore::load(Some(data_dir.clone()));
+        assert!(reloaded.last_error.is_none());
+        assert_eq!(reloaded.tutorial_completed_count(), TUTORIAL_LESSON_COUNT);
+        assert!(reloaded.is_tutorial_all_completed());
+
+        let _ = std::fs::remove_dir_all(&data_dir);
     }
 }

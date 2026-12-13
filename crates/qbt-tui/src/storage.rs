@@ -14,7 +14,7 @@ use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
 use crate::theme::ThemeId;
 use qbt_core::{
     CardId, CareerProgress, ChallengerDifficulty, DailyMedal, DraftSession, Locale, Player, Replay,
-    SavedSurvival, SavedTournament, WorkshopDraft,
+    SavedSurvival, SavedTournament, TUTORIAL_LESSON_COUNT, WorkshopDraft,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -163,6 +163,9 @@ pub struct SaveData {
     /// Local Puzzle Workshop editable draft slots (up to 8 slots, backward compatible).
     #[serde(default)]
     pub workshop_drafts: Vec<WorkshopDraft>,
+    /// Persisted Kalm Town 5-lesson official tutorial completion flags (`0..5`).
+    #[serde(default)]
+    pub tutorial_completed_lessons: [bool; TUTORIAL_LESSON_COUNT],
 }
 
 fn default_schema_version() -> u32 {
@@ -266,6 +269,7 @@ impl Default for SaveData {
             active_draft: None,
             draft_stats: DraftStats::default(),
             workshop_drafts: Vec::new(),
+            tutorial_completed_lessons: [false; TUTORIAL_LESSON_COUNT],
         }
     }
 }
@@ -611,6 +615,43 @@ impl SaveStore {
 
     pub fn is_puzzle_cleared(&self, puzzle_id: &str) -> bool {
         self.data.cleared_puzzles.contains(puzzle_id)
+    }
+
+    pub fn is_tutorial_lesson_completed(&self, lesson_index: usize) -> bool {
+        self.data
+            .tutorial_completed_lessons
+            .get(lesson_index)
+            .copied()
+            .unwrap_or(false)
+    }
+
+    pub fn tutorial_completed_count(&self) -> usize {
+        self.data
+            .tutorial_completed_lessons
+            .iter()
+            .filter(|&&done| done)
+            .count()
+    }
+
+    pub fn is_tutorial_all_completed(&self) -> bool {
+        self.data
+            .tutorial_completed_lessons
+            .iter()
+            .all(|&done| done)
+    }
+
+    /// Record completion of a Kalm Town tutorial lesson (`0..5`) and persist to disk.
+    /// Returns `true` on first-time completion of this lesson.
+    pub fn mark_tutorial_lesson_completed(&mut self, lesson_index: usize) -> bool {
+        let Some(slot) = self.data.tutorial_completed_lessons.get_mut(lesson_index) else {
+            return false;
+        };
+        if *slot {
+            return false;
+        }
+        *slot = true;
+        let _ = self.save();
+        true
     }
 
     pub fn mark_challenger_defeated(&mut self, npc_id: &str) -> bool {
@@ -1013,6 +1054,62 @@ mod tests {
         let reloaded2 = SaveStore::load(Some(dir.clone()));
         assert!(reloaded2.last_error.is_none());
         assert_eq!(reloaded2.workshop_draft_slot(0), Some(&draft));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn storage_persists_tutorial_progress_and_compat_with_legacy_save() {
+        let dir = unique_temp_dir("tutorial_progress");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // 1. Legacy save.v1.json without `tutorial_completed_lessons` loads cleanly as all-false
+        let legacy_json = serde_json::json!({
+            "schema_version": 1,
+            "custom_deck": [],
+            "cleared_puzzles": [],
+            "defeated_challengers": [],
+            "recent_replays": []
+        });
+        fs::write(
+            dir.join(SAVE_FILE_NAME),
+            serde_json::to_string_pretty(&legacy_json).unwrap(),
+        )
+        .unwrap();
+
+        let mut store = SaveStore::load(Some(dir.clone()));
+        assert!(store.last_error.is_none());
+        assert_eq!(store.tutorial_completed_count(), 0);
+        assert!(!store.is_tutorial_all_completed());
+
+        // 2. Mark individual lessons completed and verify idempotent first-clear flag + reload
+        assert!(store.mark_tutorial_lesson_completed(0));
+        assert!(!store.mark_tutorial_lesson_completed(0));
+        assert!(store.mark_tutorial_lesson_completed(2));
+        assert_eq!(store.tutorial_completed_count(), 2);
+        assert!(store.is_tutorial_lesson_completed(0));
+        assert!(!store.is_tutorial_lesson_completed(1));
+        assert!(store.is_tutorial_lesson_completed(2));
+
+        let mut reloaded = SaveStore::load(Some(dir.clone()));
+        assert!(reloaded.last_error.is_none());
+        assert_eq!(reloaded.tutorial_completed_count(), 2);
+        assert!(reloaded.is_tutorial_lesson_completed(0));
+        assert!(reloaded.is_tutorial_lesson_completed(2));
+        assert!(!reloaded.is_tutorial_all_completed());
+
+        // 3. Complete all remaining lessons and verify graduation persists
+        for idx in 0..TUTORIAL_LESSON_COUNT {
+            reloaded.mark_tutorial_lesson_completed(idx);
+        }
+        assert_eq!(reloaded.tutorial_completed_count(), TUTORIAL_LESSON_COUNT);
+        assert!(reloaded.is_tutorial_all_completed());
+
+        let reloaded2 = SaveStore::load(Some(dir.clone()));
+        assert!(reloaded2.last_error.is_none());
+        assert_eq!(reloaded2.tutorial_completed_count(), TUTORIAL_LESSON_COUNT);
+        assert!(reloaded2.is_tutorial_all_completed());
 
         let _ = fs::remove_dir_all(&dir);
     }

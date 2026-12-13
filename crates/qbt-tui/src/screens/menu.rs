@@ -6,16 +6,18 @@
 //! - Right bottom pane: Global Active Battle Deck Card (8 Custom Slots + 8 Official Presets)
 //!   with `[D]` Deck Picker Modal and `[E]` Edit in Workshop.
 
-use crate::app::{App, MenuItem, difficulty_label};
+use crate::app::{App, MenuItem, P2EngineBackend, difficulty_label};
 use crate::renderer::halfblock::{SpriteSize, render_sprite};
 use crate::screens::daily::{daily_medal_badge, today_yyyymmdd};
 use crate::screens::tour::{tour_entry, tour_region_label, tour_total_entries};
+use crate::screens::tutorial::tutorial_lessons;
 use crate::storage::{ActiveDeckRef, CUSTOM_DECK_SLOTS};
 use crate::ui::render_status_bar;
 use crate::widgets::{draw_centered_text, tr, tr4, truncate_ellipsis, truncate_width};
 use qbt_core::{
     DECK_SIZE, DraftPhase, DraftStatus, GoldSaucerCatalog, Locale, Player, PuzzleCatalog, Rarity,
-    TournamentStatus, analyze_deck_curve_with_catalog, format_daily_date, generate_daily_challenge,
+    TUTORIAL_LESSON_COUNT, TournamentStatus, analyze_deck_curve_with_catalog, format_daily_date,
+    generate_daily_challenge,
 };
 use ratatui::{
     Frame,
@@ -143,6 +145,7 @@ pub fn render_menu(frame: &mut Frame, app: &mut App, area: Rect) {
     app.hit_map.menu_btn_start = None;
     app.hit_map.menu_btn_first = None;
     app.hit_map.menu_btn_vs_mode = None;
+    app.hit_map.menu_btn_p2_engine = None;
     app.hit_map.menu_btn_ai_deck = None;
     app.hit_map.menu_btn_ai_diff = None;
     app.hit_map.menu_btn_deck_pick = None;
@@ -548,6 +551,8 @@ fn render_mode_nav(
                 },
                 if app.menu_hotseat_2p {
                     format!("    2P vs {} · [V]切AI", app.p2_deck_label())
+                } else if app.p2_engine_backend != P2EngineBackend::BuiltInAi {
+                    format!("    {} · [I]切引擎", app.p2_engine_label())
                 } else {
                     format!(
                         "    vs {} ({}) · [V]2P",
@@ -803,6 +808,47 @@ fn render_mode_nav(
                 };
                 (title, sub, Color::LightYellow)
             }
+            MenuItem::KalmTutorial => {
+                let tut_done = app.storage.tutorial_completed_count();
+                let title = match app.locale {
+                    Locale::ZhCn => {
+                        format!("卡姆新手教学 ({tut_done}/{TUTORIAL_LESSON_COUNT})")
+                    }
+                    Locale::ZhTw => {
+                        format!("卡姆新手教學 ({tut_done}/{TUTORIAL_LESSON_COUNT})")
+                    }
+                    Locale::En => format!("Kalm Tutorial ({tut_done}/{TUTORIAL_LESSON_COUNT})"),
+                    Locale::Ja => {
+                        format!("カーム入門チュートリアル ({tut_done}/{TUTORIAL_LESSON_COUNT})")
+                    }
+                };
+                let sub = if app.storage.is_tutorial_all_completed() {
+                    tr4(
+                        app.locale,
+                        "    ★ 5课已毕业 · 随时重温 · [?]直达",
+                        "    ★ 5課已畢業 · 隨時重溫 · [?]直達",
+                        "    ★ All 5 Cleared · Replay · [?]",
+                        "    ★ 全5課クリア済 · 復習 · [?]",
+                    )
+                    .to_string()
+                } else {
+                    match app.locale {
+                        Locale::ZhCn => {
+                            format!(
+                                "    5步官方微课 · {tut_done}/{TUTORIAL_LESSON_COUNT} · [?]直达"
+                            )
+                        }
+                        Locale::ZhTw => {
+                            format!(
+                                "    5步官方微課 · {tut_done}/{TUTORIAL_LESSON_COUNT} · [?]直達"
+                            )
+                        }
+                        Locale::En => "    5-Lesson Interactive Guide · [?]".to_string(),
+                        Locale::Ja => "    5ステップ実践ガイド · [?]".to_string(),
+                    }
+                };
+                (title, sub, Color::LightCyan)
+            }
         };
 
         let key_badge = match item {
@@ -810,6 +856,7 @@ fn render_mode_nav(
             MenuItem::DailyChallenge => "Y".to_string(),
             MenuItem::MakoDraft => "U".to_string(),
             MenuItem::PuzzleWorkshop => "N".to_string(),
+            MenuItem::KalmTutorial => "?".to_string(),
             _ => format!("{}", idx + 1),
         };
         let title_str = format!("{marker}[{key_badge}] {title}");
@@ -998,6 +1045,16 @@ fn render_mode_briefing(
             ),
             Color::LightYellow,
         ),
+        MenuItem::KalmTutorial => (
+            tr4(
+                app.locale,
+                " 模式简报 · 卡姆镇官方5步教学 ",
+                " 模式簡報 · 卡姆鎮官方5步教學 ",
+                " Briefing · Kalm Town Tutorial (5 Lessons) ",
+                " モード案内 · カーム公式5ステップ入門 ",
+            ),
+            Color::LightCyan,
+        ),
     };
 
     let th = app.theme.palette();
@@ -1012,8 +1069,11 @@ fn render_mode_briefing(
         return;
     }
 
+    let show_qbi_row =
+        item == MenuItem::FreeBattle && !app.menu_hotseat_2p && app.has_any_qbi_engine();
     let action_h: u16 = if item == MenuItem::FreeBattle {
-        if compact { 3 } else { 5 }
+        let base = if compact { 3 } else { 5 };
+        if show_qbi_row { base + 1 } else { base }
     } else if compact {
         2
     } else {
@@ -1347,6 +1407,40 @@ fn render_mode_briefing(
                         ),
                         Span::styled(
                             preset_summary(&p2.id, app.locale),
+                            Style::default().fg(th.text_dim),
+                        ),
+                    ]));
+                }
+                if app.has_any_qbi_engine() {
+                    lines.push(Line::from(vec![
+                        Span::styled(
+                            tr4(
+                                app.locale,
+                                "QBI 外部陪练：",
+                                "QBI 外部陪練：",
+                                "QBI Bot Mount: ",
+                                "QBI 外部Bot：",
+                            ),
+                            Style::default().fg(th.text_dim),
+                        ),
+                        Span::styled(
+                            app.p2_engine_label(),
+                            Style::default()
+                                .fg(if app.p2_engine_backend != P2EngineBackend::BuiltInAi {
+                                    th.positive
+                                } else {
+                                    th.border_focus
+                                })
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        Span::styled(
+                            tr4(
+                                app.locale,
+                                "（仅传脱敏 BotView · 异常自动回退内置 AI）",
+                                "（僅傳脫敏 BotView · 異常自動回退內建 AI）",
+                                " (BotView-only · auto-fallback to built-in AI)",
+                                "（BotView のみ送信・異常時自動フォールバック）",
+                            ),
                             Style::default().fg(th.text_dim),
                         ),
                     ]));
@@ -1713,19 +1807,75 @@ fn render_mode_briefing(
                 Style::default().fg(th.accent),
             )));
         }
+        MenuItem::KalmTutorial => {
+            let tut_done = app.storage.tutorial_completed_count();
+            lines.push(Line::from(Span::styled(
+                match app.locale {
+                    Locale::ZhCn => {
+                        format!("【卡姆新手教学 · 5步官方互动微课 ({tut_done}/{TUTORIAL_LESSON_COUNT})】")
+                    }
+                    Locale::ZhTw => {
+                        format!("【卡姆新手教學 · 5步官方互動微課 ({tut_done}/{TUTORIAL_LESSON_COUNT})】")
+                    }
+                    Locale::En => {
+                        format!("[Kalm Tutorial · 5 Interactive Official Lessons ({tut_done}/{TUTORIAL_LESSON_COUNT})]")
+                    }
+                    Locale::Ja => {
+                        format!("【カーム入門 · 公式5ステップ実践ガイド ({tut_done}/{TUTORIAL_LESSON_COUNT})】")
+                    }
+                },
+                Style::default().fg(accent).add_modifier(Modifier::BOLD),
+            )));
+            lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "在卡姆旅馆门口与宁宁一起手把手体验女王之血 5 大核心规则，零压力步进引导，毕业直达卡姆首战！",
+                    "在卡姆旅館門口與寧寧一起手把手體驗女王之血 5 大核心規則，零壓力步進引導，畢業直達卡姆首戰！",
+                    "Learn all 5 core Queen's Blood rules step-by-step outside the Kalm Inn with Nene, then jump straight into your Kalm debut match!",
+                    "カーム宿屋前でネネと一緒にクイーンズ・ブラッドの5大基本ルールを実践習得。卒業後はそのままカーム初戦へ！",
+                ),
+                Style::default().fg(Color::White),
+            )));
+            for (i, lesson) in tutorial_lessons().iter().enumerate() {
+                let cleared = app.storage.is_tutorial_lesson_completed(i);
+                let mark = if cleared { "[★]" } else { "[ ]" };
+                let color = if cleared { th.positive } else { Color::Gray };
+                lines.push(Line::from(Span::styled(
+                    format!(
+                        "{mark} {}. {} — {}",
+                        i + 1,
+                        lesson.title(app.locale),
+                        lesson.overview(app.locale)
+                    ),
+                    Style::default().fg(color),
+                )));
+            }
+        }
     }
 
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), rows[0]);
 
     // Bottom action row inside Mode Briefing
     if item == MenuItem::FreeBattle {
-        let sub = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(1),
-                Constraint::Min(if compact { 1 } else { 3 }),
-            ])
-            .split(rows[1]);
+        let sub = if show_qbi_row {
+            Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(1),
+                    Constraint::Length(1),
+                    Constraint::Min(if compact { 1 } else { 3 }),
+                ])
+                .split(rows[1])
+        } else {
+            Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(1),
+                    Constraint::Min(if compact { 1 } else { 3 }),
+                ])
+                .split(rows[1])
+        };
+        let btn_area = if show_qbi_row { sub[2] } else { sub[1] };
 
         let seg_w = sub[0].width / 4;
         let r_vs = Rect::new(sub[0].x, sub[0].y, seg_w, 1);
@@ -1847,13 +1997,46 @@ fn render_mode_briefing(
             );
         }
 
-        let btn_h = sub[1].height.min(3);
-        let play_w = (sub[1].width * 2) / 3;
-        let r_start = Rect::new(sub[1].x, sub[1].y, play_w.saturating_sub(1), btn_h);
+        if show_qbi_row {
+            let r_qbi = sub[1];
+            app.hit_map.menu_btn_p2_engine = Some(r_qbi);
+            let active_qbi = app.p2_engine_backend != P2EngineBackend::BuiltInAi;
+            let prefix = tr4(
+                app.locale,
+                "[I] P2引擎: ",
+                "[I] P2引擎: ",
+                "[I] P2 Engine: ",
+                "[I] P2エンジン: ",
+            );
+            let lbl = app.p2_engine_label();
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled(prefix, Style::default().fg(th.text_dim)),
+                    Span::styled(
+                        truncate_width(
+                            &lbl,
+                            r_qbi.width.saturating_sub(prefix.width() as u16) as usize,
+                        ),
+                        Style::default()
+                            .fg(if active_qbi {
+                                th.positive
+                            } else {
+                                th.border_focus
+                            })
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                ])),
+                r_qbi,
+            );
+        }
+
+        let btn_h = btn_area.height.min(3);
+        let play_w = (btn_area.width * 2) / 3;
+        let r_start = Rect::new(btn_area.x, btn_area.y, play_w.saturating_sub(1), btn_h);
         let r_demo = Rect::new(
-            sub[1].x + play_w,
-            sub[1].y,
-            sub[1].width.saturating_sub(play_w),
+            btn_area.x + play_w,
+            btn_area.y,
+            btn_area.width.saturating_sub(play_w),
             btn_h,
         );
         app.hit_map.menu_btn_start = Some(r_start);
@@ -1866,6 +2049,14 @@ fn render_mode_briefing(
                 "[Enter] 開始本地雙人 2P",
                 "[Enter] Start Hotseat 2P",
                 "[Enter] ローカル 2P 開始",
+            )
+        } else if app.p2_engine_backend != P2EngineBackend::BuiltInAi {
+            tr4(
+                app.locale,
+                "[Enter] 开始 QBI 外部引擎对战",
+                "[Enter] 開始 QBI 外部引擎對戰",
+                "[Enter] Start vs QBI Bot",
+                "[Enter] 外部 QBI Bot と対戦",
             )
         } else {
             tr4(
@@ -1964,6 +2155,25 @@ fn render_mode_briefing(
                 "[Enter] Open Puzzle Workshop",
                 "[Enter] パズル工房を開く",
             ),
+            MenuItem::KalmTutorial => {
+                if app.storage.is_tutorial_all_completed() {
+                    tr4(
+                        app.locale,
+                        "[Enter] 重温卡姆新手教学",
+                        "[Enter] 重溫卡姆新手教學",
+                        "[Enter] Replay Kalm Tutorial",
+                        "[Enter] カーム入門を復習する",
+                    )
+                } else {
+                    tr4(
+                        app.locale,
+                        "[Enter] 开始卡姆新手教学",
+                        "[Enter] 開始卡姆新手教學",
+                        "[Enter] Start Kalm Tutorial",
+                        "[Enter] カーム入門を開始",
+                    )
+                }
+            }
             MenuItem::FreeBattle => tr(app.locale, "[Enter] 开始自由对战", "[Enter] Start Battle"),
         };
         render_menu_button(frame, r_start, start_lbl, BorderType::Double, accent, true);

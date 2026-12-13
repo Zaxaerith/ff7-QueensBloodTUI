@@ -20,6 +20,7 @@ pub mod replay;
 pub mod rng;
 pub mod survival;
 pub mod tournament;
+pub mod tutorial;
 pub mod workshop;
 
 #[cfg(test)]
@@ -135,6 +136,11 @@ pub use tournament::{
     TOURNAMENT_TOTAL_ROUNDS, TournamentCatalog, TournamentError, TournamentRoundResult,
     TournamentRoundSpec, TournamentSession, TournamentSnapshot, TournamentStage, TournamentStatus,
     tournament_match_seed,
+};
+pub use tutorial::{
+    LocalizedText, TUTORIAL_LESSON_COUNT, TutorialCatalog, TutorialError, TutorialExpectedAction,
+    TutorialHint, TutorialLessonSpec, TutorialOpponentAction, TutorialSession, TutorialStepOutcome,
+    TutorialStepSpec,
 };
 pub use workshop::{
     MAX_WORKSHOP_HAND_SIZE, MAX_WORKSHOP_TILE_BONUS, MIN_WORKSHOP_TILE_BONUS,

@@ -15,4 +15,5 @@ pub mod replay;
 pub mod tabletop;
 pub mod tour;
 pub mod tournament;
+pub mod tutorial;
 pub mod workshop;

@@ -74,6 +74,7 @@ impl GamepadManager {
     pub fn poll_buttons(&mut self, dt: Duration) -> Vec<GamepadButtonToken> {
         let mut buttons = Vec::new();
         let dt_ms = dt.as_millis() as u64;
+        #[cfg(windows)]
         let mut xinput_active = false;
 
         if let Some(ref mut gilrs) = self.gilrs {
@@ -106,6 +107,7 @@ impl GamepadManager {
                 }
             }
 
+            #[cfg(windows)]
             for (_, pad) in gilrs.gamepads() {
                 if pad.is_connected() {
                     xinput_active = true;

@@ -5,6 +5,7 @@
 mod app;
 mod input;
 mod presenter;
+mod qbi_client;
 mod renderer;
 mod screens;
 mod storage;
@@ -48,6 +49,7 @@ fn print_help() {
          OPTIONS:\n\
          \t--lang <CODE>       Override startup language (zh-CN | zh-TW | en | ja)\n\
          \t--theme <NAME>      Override retro theme (wireframe | ff7 | mako | gold-saucer | amber | mono)\n\
+         \t--engine-p2 <CMD>   Mount external QBI stdio bot as P2 in Free Battle (e.g. \"python tools/sample_qbi_bot.py\")\n\
          \t--assets-dir <DIR>  Load/hot-reload .px sprites & palette.json from external assets dir\n\
          \t--data-dir <DIR>    Override local save directory (save.v1.json: deck/progress/replays)\n\
          \t--gallery           Start directly in the pixel art gallery (all loaded .px)\n\
@@ -65,6 +67,7 @@ pub(crate) struct CliOptions {
     pub data_dir: Option<PathBuf>,
     pub lang: Option<Locale>,
     pub theme: Option<ThemeId>,
+    pub engine_p2: Option<String>,
     pub show_version: bool,
     pub show_help: bool,
 }
@@ -93,6 +96,14 @@ where
                 ));
             };
             opts.theme = Some(th);
+            continue;
+        }
+        if let Some(val) = arg.strip_prefix("--engine-p2=") {
+            let trimmed = val.trim();
+            if trimmed.is_empty() {
+                return Err("Missing command for --engine-p2\nRun `qbt --help` for usage.".into());
+            }
+            opts.engine_p2 = Some(trimmed.to_string());
             continue;
         }
         match arg.as_str() {
@@ -139,6 +150,20 @@ where
                     return Err("Missing value for --data-dir\nRun `qbt --help` for usage.".into());
                 };
                 opts.data_dir = Some(PathBuf::from(val));
+            }
+            "--engine-p2" => {
+                let Some(val) = iter.next() else {
+                    return Err(
+                        "Missing command for --engine-p2\nRun `qbt --help` for usage.".into(),
+                    );
+                };
+                let trimmed = val.trim();
+                if trimmed.is_empty() {
+                    return Err(
+                        "Missing command for --engine-p2\nRun `qbt --help` for usage.".into(),
+                    );
+                }
+                opts.engine_p2 = Some(trimmed.to_string());
             }
             "-V" | "--version" => opts.show_version = true,
             "-h" | "--help" => opts.show_help = true,
@@ -192,8 +217,13 @@ fn main() -> io::Result<()> {
 
     install_panic_hook();
     let mut terminal = setup_terminal()?;
-    let mut app =
-        App::new_with_dirs_and_opts(opts.assets_dir, opts.data_dir, opts.lang, opts.theme);
+    let mut app = App::new_with_cli_opts(
+        opts.assets_dir,
+        opts.data_dir,
+        opts.lang,
+        opts.theme,
+        opts.engine_p2,
+    );
     if opts.start_gallery {
         app.open_gallery();
     } else if opts.start_demo {
@@ -203,6 +233,7 @@ fn main() -> io::Result<()> {
     }
 
     let run_result = run_loop(&mut terminal, &mut app);
+    app.disconnect_qbi_client();
     restore_terminal();
     terminal.show_cursor()?;
     run_result

@@ -11,6 +11,7 @@ use crate::input::{
     RebindableAction,
 };
 use crate::presenter::{MatchPresenter, PresenterCommand, extract_event_groups};
+use crate::qbi_client::{QbiBotClient, detect_local_qbt_engine};
 use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
 use crate::renderer::sprite_loader::SpriteRegistry;
 use crate::screens::{
@@ -20,6 +21,7 @@ use crate::screens::{
     tour::{
         TourEntry, tour_entry, tour_find_by_npc_id, tour_tab_count, tour_tab_id, tour_total_entries,
     },
+    tutorial::{TutorialPlayState, make_tutorial_play_action},
     workshop::{WorkshopModal, WorkshopPickerTarget, WorkshopState, workshop_filtered_cards},
 };
 use crate::storage::{
@@ -43,11 +45,12 @@ use qbt_core::{
     GoldSaucerCatalog, Locale, MovePreview, OPENING_HAND_SIZE, Phase, Placement, Player,
     PuzzleCatalog, PuzzleDefinition, PuzzleMove, PuzzleStatus, ROWS, Rarity, Replay,
     ReplayTimeline, RulesVersion, SHADOWBLOOD_QUEEN_CARD_ID, SurvivalMedal, SurvivalSession,
-    SurvivalStatus, TimelineFrame, TournamentCatalog, TournamentSession, TournamentStatus,
-    WorkshopDraft, WorkshopSolveStatus, blood_rank_info, card_by_id, compute_career_collection,
-    create_boss_opening_position_with_catalog, create_daily_recorded_game_with_catalog,
-    create_game_with_catalog, create_gold_saucer_recorded_game_with_catalog,
-    create_position_with_catalog, decode_deck_code_with_catalog, decode_puzzle_code_with_catalog,
+    SurvivalStatus, TUTORIAL_LESSON_COUNT, TimelineFrame, TournamentCatalog, TournamentSession,
+    TournamentStatus, TutorialExpectedAction, WorkshopDraft, WorkshopSolveStatus, blood_rank_info,
+    card_by_id, compute_career_collection, create_boss_opening_position_with_catalog,
+    create_daily_recorded_game_with_catalog, create_game_with_catalog,
+    create_gold_saucer_recorded_game_with_catalog, create_position_with_catalog,
+    decode_deck_code_with_catalog, decode_puzzle_code_with_catalog,
     derived_tokens_for_card_with_catalog, diff_newly_unlocked_cards, encode_deck_code_with_catalog,
     encode_puzzle_code_with_catalog, evaluate_daily_medal, export_position, format_daily_date,
     generate_daily_challenge, is_boss_unlocked, is_region_unlocked, legal_moves_with_catalog,
@@ -78,6 +81,7 @@ pub enum ScreenMode {
     Daily,
     Draft,
     Workshop,
+    Tutorial,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -392,10 +396,11 @@ pub enum MenuItem {
     DailyChallenge,
     MakoDraft,
     PuzzleWorkshop,
+    KalmTutorial,
 }
 
 impl MenuItem {
-    pub const ALL: [MenuItem; 13] = [
+    pub const ALL: [MenuItem; 14] = [
         MenuItem::WorldTour,
         MenuItem::Tournament,
         MenuItem::GoldSaucer,
@@ -409,6 +414,7 @@ impl MenuItem {
         MenuItem::DailyChallenge,
         MenuItem::MakoDraft,
         MenuItem::PuzzleWorkshop,
+        MenuItem::KalmTutorial,
     ];
 }
 
@@ -591,6 +597,19 @@ impl ReplaySession {
     }
 }
 
+/// P2 opponent engine backend selectable in Free Battle (when not in Hotseat 2P).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum P2EngineBackend {
+    #[default]
+    BuiltInAi,
+    LocalQbtEngine {
+        command: String,
+    },
+    CustomQbi {
+        command: String,
+    },
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct UiHitMap {
     pub board_cells: [[Rect; COLS]; ROWS],
@@ -601,6 +620,7 @@ pub struct UiHitMap {
     pub menu_btn_start: Option<Rect>,
     pub menu_btn_first: Option<Rect>,
     pub menu_btn_vs_mode: Option<Rect>,
+    pub menu_btn_p2_engine: Option<Rect>,
     pub menu_btn_ai_deck: Option<Rect>,
     pub menu_btn_ai_diff: Option<Rect>,
     pub menu_btn_deck_pick: Option<Rect>,
@@ -664,6 +684,11 @@ pub struct UiHitMap {
     pub workshop_btn_import: Option<Rect>,
     pub workshop_btn_clone: Option<Rect>,
     pub workshop_btn_save: Option<Rect>,
+    pub tutorial_lesson_tabs: Vec<(usize, Rect)>,
+    pub tutorial_btn_pass: Option<Rect>,
+    pub tutorial_btn_primary: Option<Rect>,
+    pub tutorial_btn_retry: Option<Rect>,
+    pub tutorial_btn_menu: Option<Rect>,
 }
 
 pub struct App {
@@ -688,6 +713,12 @@ pub struct App {
     pub p2_deck: ActiveDeckRef,
     pub menu_first_player: FirstPlayerChoice,
     pub ai_difficulty: BotDifficulty,
+    pub p2_engine_backend: P2EngineBackend,
+    pub local_qbt_engine_cmd: Option<String>,
+    pub custom_qbi_engine_cmd: Option<String>,
+    pub qbi_client: Option<QbiBotClient>,
+    pub qbi_engine_display_name: Option<String>,
+    pub active_match_uses_qbi: bool,
     pub active_deck: ActiveDeckRef,
     pub deck_picker_open: bool,
     pub deck_picker_for_p2: bool,
@@ -757,6 +788,9 @@ pub struct App {
     pub carnival_play: Option<CarnivalPlayState>,
     pub carnival_return_to_workshop: bool,
 
+    // Kalm Town 5-lesson interactive official tutorial state
+    pub tutorial_play: Option<TutorialPlayState>,
+
     // Career Mode progression & post-match reward banners
     pub career_mode: bool,
     pub career_progress: CareerProgress,
@@ -809,12 +843,12 @@ pub struct App {
 impl App {
     #[cfg(test)]
     pub fn new() -> Self {
-        Self::new_internal(None, SaveStore::in_memory(), None, None)
+        Self::new_internal(None, SaveStore::in_memory(), None, None, None)
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn new_with_dirs(assets_dir: Option<PathBuf>, data_dir: Option<PathBuf>) -> Self {
-        Self::new_with_dirs_and_opts(assets_dir, data_dir, None, None)
+        Self::new_with_cli_opts(assets_dir, data_dir, None, None, None)
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
@@ -823,17 +857,34 @@ impl App {
         data_dir: Option<PathBuf>,
         lang_override: Option<Locale>,
     ) -> Self {
-        Self::new_with_dirs_and_opts(assets_dir, data_dir, lang_override, None)
+        Self::new_with_cli_opts(assets_dir, data_dir, lang_override, None, None)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn new_with_dirs_and_opts(
         assets_dir: Option<PathBuf>,
         data_dir: Option<PathBuf>,
         lang_override: Option<Locale>,
         theme_override: Option<ThemeId>,
     ) -> Self {
+        Self::new_with_cli_opts(assets_dir, data_dir, lang_override, theme_override, None)
+    }
+
+    pub fn new_with_cli_opts(
+        assets_dir: Option<PathBuf>,
+        data_dir: Option<PathBuf>,
+        lang_override: Option<Locale>,
+        theme_override: Option<ThemeId>,
+        engine_p2_cmd: Option<String>,
+    ) -> Self {
         let storage = SaveStore::load(data_dir);
-        Self::new_internal(assets_dir, storage, lang_override, theme_override)
+        Self::new_internal(
+            assets_dir,
+            storage,
+            lang_override,
+            theme_override,
+            engine_p2_cmd,
+        )
     }
 
     fn new_internal(
@@ -841,6 +892,7 @@ impl App {
         storage: SaveStore,
         lang_override: Option<Locale>,
         theme_override: Option<ThemeId>,
+        engine_p2_cmd: Option<String>,
     ) -> Self {
         let catalog = CardCatalog::embedded();
         let sprites = SpriteRegistry::load(assets_dir);
@@ -940,6 +992,18 @@ impl App {
             ),
         };
 
+        let local_qbt_engine_cmd = detect_local_qbt_engine();
+        let custom_qbi_engine_cmd = engine_p2_cmd
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let p2_engine_backend = if let Some(ref cmd) = custom_qbi_engine_cmd {
+            P2EngineBackend::CustomQbi {
+                command: cmd.clone(),
+            }
+        } else {
+            P2EngineBackend::BuiltInAi
+        };
+
         Self {
             catalog,
             sprites,
@@ -959,6 +1023,12 @@ impl App {
             p2_deck: ActiveDeckRef::Preset(p2_default),
             menu_first_player: FirstPlayerChoice::P1,
             ai_difficulty: BotDifficulty::Normal,
+            p2_engine_backend,
+            local_qbt_engine_cmd,
+            custom_qbi_engine_cmd,
+            qbi_client: None,
+            qbi_engine_display_name: None,
+            active_match_uses_qbi: false,
             active_deck,
             deck_picker_open: false,
             deck_picker_for_p2: false,
@@ -1011,6 +1081,7 @@ impl App {
             carnival_import_buf: String::new(),
             carnival_play: None,
             carnival_return_to_workshop: false,
+            tutorial_play: None,
             career_mode,
             career_progress,
             last_match_rewards: None,
@@ -1251,6 +1322,226 @@ impl App {
             MenuItem::DailyChallenge => self.open_daily(),
             MenuItem::MakoDraft => self.open_draft(),
             MenuItem::PuzzleWorkshop => self.open_workshop(),
+            MenuItem::KalmTutorial => self.open_tutorial(),
+        }
+    }
+
+    /// Open the Kalm Town 5-lesson interactive official tutorial, starting at the first uncompleted
+    /// lesson (or Lesson 1 if all 5 are already cleared).
+    pub fn open_tutorial(&mut self) {
+        let first_uncompleted = (0..TUTORIAL_LESSON_COUNT)
+            .find(|&idx| !self.storage.is_tutorial_lesson_completed(idx))
+            .unwrap_or(0);
+        self.open_tutorial_lesson(first_uncompleted);
+    }
+
+    pub fn open_tutorial_lesson(&mut self, lesson_index: usize) {
+        let idx = lesson_index.min(TUTORIAL_LESSON_COUNT - 1);
+        let play = TutorialPlayState::new(idx, self.catalog);
+        let status = if let Some(step) = play.session.current_step() {
+            step.instruction(self.locale).to_string()
+        } else {
+            play.session.lesson().title(self.locale).to_string()
+        };
+        self.tutorial_play = Some(play);
+        self.screen = ScreenMode::Tutorial;
+        self.menu_history_open = false;
+        self.deck_picker_open = false;
+        self.pause_menu_open = false;
+        self.status_line = status;
+    }
+
+    pub fn tutorial_retry_lesson(&mut self) {
+        if let Some(ref mut play) = self.tutorial_play {
+            play.session.retry_lesson_with_catalog(self.catalog);
+            play.last_hint = None;
+            play.last_outcome = None;
+            play.sync_cursor_to_step();
+            self.status_line = if let Some(step) = play.session.current_step() {
+                step.instruction(self.locale).to_string()
+            } else {
+                tr4(
+                    self.locale,
+                    "已重开本课教学",
+                    "已重開本課教學",
+                    "Restarted current tutorial lesson",
+                    "現在のレッスンをやり直しました",
+                )
+                .into()
+            };
+        }
+    }
+
+    pub fn tutorial_lock_hand_slot(&mut self, idx: usize) {
+        let Some(ref mut play) = self.tutorial_play else {
+            return;
+        };
+        if play.session.is_lesson_complete() {
+            return;
+        }
+        let hand_len = play.session.game().hands[0].len();
+        if idx >= hand_len {
+            return;
+        }
+        play.hand_cursor = idx;
+        play.selected_hand = Some(idx);
+        play.play_state = PlayInputState::PlaceCard;
+        play.last_hint = None;
+
+        // If this card matches the guided step, gently focus the highlighted target cell;
+        // otherwise snap to nearest legal cell just like Tabletop.
+        let target_snap = play
+            .session
+            .current_step()
+            .filter(|s| s.highlight_hand_index == Some(idx))
+            .and_then(|s| s.highlight_cell);
+        if let Some((r, c)) = target_snap {
+            play.board_row = r;
+            play.board_col = c;
+        } else {
+            let (sr, sc) = snap_board_cursor_to_legal(
+                play.session.game(),
+                self.catalog,
+                Player::P1,
+                idx,
+                play.board_row,
+                play.board_col,
+            );
+            play.board_row = sr;
+            play.board_col = sc;
+        }
+        if let Some(&cid) = play.session.game().hands[0].get(idx) {
+            let cname = self.card_name(cid);
+            self.status_line = match self.locale {
+                Locale::ZhCn => format!(
+                    "[落子态] 已选 [{0}] {cname} — 方向键移至 ★目标格按 Enter 落牌，Esc 退回选牌",
+                    idx + 1
+                ),
+                Locale::ZhTw => format!(
+                    "[落子態] 已選 [{0}] {cname} — 方向鍵移至 ★目標格按 Enter 落牌，Esc 退回選牌",
+                    idx + 1
+                ),
+                Locale::En => format!(
+                    "[PlaceCard] Selected [{0}] {cname} — Aim ★HERE & press Enter, Esc to unlock",
+                    idx + 1
+                ),
+                Locale::Ja => format!(
+                    "[配置中] [{0}] {cname} 選択 — ★目標マスで Enter、Esc で手札へ戻る",
+                    idx + 1
+                ),
+            };
+        }
+    }
+
+    pub fn tutorial_submit_action(&mut self, action: TutorialExpectedAction) {
+        let Some(ref mut play) = self.tutorial_play else {
+            return;
+        };
+        match play
+            .session
+            .submit_action_with_catalog(action, self.catalog)
+        {
+            Ok(outcome) => {
+                play.last_hint = None;
+                play.last_outcome = Some(outcome.clone());
+                play.sync_cursor_to_step();
+
+                let lesson_idx = outcome.lesson_index;
+                if outcome.lesson_completed {
+                    self.storage.mark_tutorial_lesson_completed(lesson_idx);
+                    self.status_line = if self.storage.is_tutorial_all_completed()
+                        && lesson_idx + 1 >= TUTORIAL_LESSON_COUNT
+                    {
+                        tr4(
+                            self.locale,
+                            "★ 卡姆新手教学 5/5 全部毕业！按 [Enter] 前往世界巡回·挑战宁宁，[Esc] 回大厅",
+                            "★ 卡姆新手教學 5/5 全部畢業！按 [Enter] 前往世界巡迴·挑戰寧寧，[Esc] 回大廳",
+                            "★ Kalm Tutorial 5/5 Graduated! Press [Enter] to challenge Nene in World Tour, [Esc] Lobby",
+                            "★ カーム公式チュートリアル 5/5 完了！[Enter]で初戦・ネネへ、[Esc]でロビー",
+                        )
+                        .into()
+                    } else {
+                        match self.locale {
+                            Locale::ZhCn => format!(
+                                "★ 第 {}/{} 课通关！{} — [Enter]下一课 [R]重练 [Esc]大厅",
+                                lesson_idx + 1,
+                                TUTORIAL_LESSON_COUNT,
+                                outcome.takeaway(self.locale)
+                            ),
+                            Locale::ZhTw => format!(
+                                "★ 第 {}/{} 課通關！{} — [Enter]下一課 [R]重練 [Esc]大廳",
+                                lesson_idx + 1,
+                                TUTORIAL_LESSON_COUNT,
+                                outcome.takeaway(self.locale)
+                            ),
+                            Locale::En => format!(
+                                "★ Lesson {}/{} cleared! {} — [Enter]Next [R]Retry [Esc]Lobby",
+                                lesson_idx + 1,
+                                TUTORIAL_LESSON_COUNT,
+                                outcome.takeaway(self.locale)
+                            ),
+                            Locale::Ja => format!(
+                                "★ レッスン {}/{} クリア！{} — [Enter]次へ [R]再挑戦 [Esc]ロビー",
+                                lesson_idx + 1,
+                                TUTORIAL_LESSON_COUNT,
+                                outcome.takeaway(self.locale)
+                            ),
+                        }
+                    };
+                } else {
+                    self.status_line = format!("✓ {}", outcome.takeaway(self.locale));
+                }
+            }
+            Err(hint) => {
+                let msg = hint.message(self.locale).to_string();
+                play.last_hint = Some(hint);
+                self.status_line = format!(
+                    "{}{msg}",
+                    tr4(
+                        self.locale,
+                        "★ 引导提示：",
+                        "★ 引導提示：",
+                        "★ Hint: ",
+                        "★ ヒント："
+                    )
+                );
+            }
+        }
+    }
+
+    pub fn tutorial_advance_or_challenge_nene(&mut self) {
+        let Some(lesson_idx) = self
+            .tutorial_play
+            .as_ref()
+            .map(|p| p.session.lesson_index())
+        else {
+            return;
+        };
+        if lesson_idx + 1 < TUTORIAL_LESSON_COUNT {
+            self.open_tutorial_lesson(lesson_idx + 1);
+            return;
+        }
+        // Graduated Lesson 5 -> jump straight to World Tour Kalm opener vs Nene!
+        self.tour_region_idx = 0; // Kalm region tab
+        if let Some(pos) = self
+            .tour_filtered_indices()
+            .iter()
+            .position(|&i| tour_entry(i).is_some_and(|e| e.npc_id() == "nene"))
+        {
+            self.tour_cursor = pos;
+        }
+        if self.validate_active_deck_for_battle().is_ok() {
+            self.start_tour_match("nene", true);
+        } else {
+            self.open_tour();
+            self.tour_region_idx = 0;
+            if let Some(pos) = self
+                .tour_filtered_indices()
+                .iter()
+                .position(|&i| tour_entry(i).is_some_and(|e| e.npc_id() == "nene"))
+            {
+                self.tour_cursor = pos;
+            }
         }
     }
 
@@ -1937,6 +2228,146 @@ impl App {
         self.match_kind == MatchKind::Hotseat2P
     }
 
+    pub fn has_any_qbi_engine(&self) -> bool {
+        self.local_qbt_engine_cmd.is_some() || self.custom_qbi_engine_cmd.is_some()
+    }
+
+    pub fn is_qbi_match(&self) -> bool {
+        self.active_match_uses_qbi
+            && matches!(
+                self.match_kind,
+                MatchKind::FullPreset | MatchKind::CustomDeck
+            )
+    }
+
+    pub fn p2_engine_label(&self) -> String {
+        match &self.p2_engine_backend {
+            P2EngineBackend::BuiltInAi => {
+                tr4(self.locale, "内置 AI", "內建 AI", "Built-in AI", "内蔵 AI").to_string()
+            }
+            P2EngineBackend::LocalQbtEngine { .. } => {
+                if let Some(ref client) = self.qbi_client
+                    && self
+                        .local_qbt_engine_cmd
+                        .as_deref()
+                        .is_some_and(|c| c == client.command_line())
+                {
+                    format!("QBI: {}", client.engine_name())
+                } else {
+                    tr4(
+                        self.locale,
+                        "本地 qbt-engine (QBI)",
+                        "本機 qbt-engine (QBI)",
+                        "Local qbt-engine (QBI)",
+                        "ローカル qbt-engine (QBI)",
+                    )
+                    .to_string()
+                }
+            }
+            P2EngineBackend::CustomQbi { command } => {
+                if let Some(ref client) = self.qbi_client
+                    && client.command_line() == command
+                {
+                    format!("QBI: {}", client.engine_name())
+                } else if let Some(ref name) = self.qbi_engine_display_name {
+                    format!("QBI: {name}")
+                } else {
+                    match self.locale {
+                        Locale::ZhCn => "自定义 QBI Bot".into(),
+                        Locale::ZhTw => "自訂 QBI Bot".into(),
+                        Locale::En => "Custom QBI Bot".into(),
+                        Locale::Ja => "外部 QBI Bot".into(),
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn disconnect_qbi_client(&mut self) {
+        if let Some(mut client) = self.qbi_client.take() {
+            client.shutdown();
+        }
+        self.active_match_uses_qbi = false;
+    }
+
+    pub fn cycle_p2_engine_backend(&mut self) {
+        let mut choices: Vec<P2EngineBackend> = vec![P2EngineBackend::BuiltInAi];
+        if let Some(ref cmd) = self.local_qbt_engine_cmd {
+            choices.push(P2EngineBackend::LocalQbtEngine {
+                command: cmd.clone(),
+            });
+        }
+        if let Some(ref cmd) = self.custom_qbi_engine_cmd {
+            choices.push(P2EngineBackend::CustomQbi {
+                command: cmd.clone(),
+            });
+        }
+
+        if choices.len() <= 1 {
+            self.status_line = tr4(
+                self.locale,
+                "未检测到外部 QBI 引擎：可用 `--engine-p2 \"<命令>\"` 启动挂载自定义 QBI Bot",
+                "未偵測到外部 QBI 引擎：可用 `--engine-p2 \"<指令>\"` 啟動掛載自訂 QBI Bot",
+                "No external QBI engine found: pass `--engine-p2 \"<cmd>\"` to mount a custom QBI bot",
+                "外部 QBI エンジン未検出：`--engine-p2 \"<コマンド>\"` で外部 Bot を接続可能",
+            )
+            .into();
+            return;
+        }
+
+        let cur = choices
+            .iter()
+            .position(|c| c == &self.p2_engine_backend)
+            .unwrap_or(0);
+        let next = choices[(cur + 1) % choices.len()].clone();
+        if next == P2EngineBackend::BuiltInAi {
+            self.disconnect_qbi_client();
+        }
+        self.p2_engine_backend = next;
+        let lbl = self.p2_engine_label();
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("自由对战 P2 引擎已切换为：{lbl}"),
+            Locale::ZhTw => format!("自由對戰 P2 引擎已切換為：{lbl}"),
+            Locale::En => format!("Free Battle P2 engine switched to: {lbl}"),
+            Locale::Ja => format!("フリー対戦 P2 エンジンを切替：{lbl}"),
+        };
+    }
+
+    fn ensure_qbi_connected(&mut self) -> Result<String, String> {
+        let cmd = match &self.p2_engine_backend {
+            P2EngineBackend::BuiltInAi => return Err("BuiltInAi selected".into()),
+            P2EngineBackend::LocalQbtEngine { command }
+            | P2EngineBackend::CustomQbi { command } => command.clone(),
+        };
+
+        if let Some(ref client) = self.qbi_client
+            && client.command_line() == cmd
+        {
+            return Ok(client.engine_name().to_string());
+        }
+
+        self.disconnect_qbi_client();
+        match QbiBotClient::spawn(&cmd) {
+            Ok(client) => {
+                let name = client.engine_name().to_string();
+                self.qbi_engine_display_name = Some(name.clone());
+                self.qbi_client = Some(client);
+                Ok(name)
+            }
+            Err(err) => Err(err.to_string()),
+        }
+    }
+
+    fn fallback_qbi_to_builtin(&mut self, detail: &str) {
+        self.disconnect_qbi_client();
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("外部 QBI 引擎异常（{detail}），已自动回退内置 AI"),
+            Locale::ZhTw => format!("外部 QBI 引擎異常（{detail}），已自動回退內建 AI"),
+            Locale::En => format!("External QBI engine error ({detail}); fell back to built-in AI"),
+            Locale::Ja => format!("外部 QBI エンジン異常（{detail}）、内蔵 AI に自動切替"),
+        };
+    }
+
     /// The human player whose hand/perspective is currently active on screen.
     /// In AI modes this is always `Player::P1`.
     /// In Hotseat 2P: during Mulligan it tracks `hotseat_mulligan_player`;
@@ -2169,6 +2600,12 @@ impl App {
 
     /// Frame-driven deterministic tick (~30fps in live loop, or direct `app.tick(dt)` in tests).
     pub fn tick(&mut self, dt: Duration) {
+        if self.screen == ScreenMode::Tutorial {
+            if let Some(ref mut play) = self.tutorial_play {
+                play.blink_elapsed_ms = play.blink_elapsed_ms.wrapping_add(dt.as_millis() as u64);
+            }
+            return;
+        }
         if self.screen != ScreenMode::Tabletop
             || self.pause_menu_open
             || self.controls_open
@@ -2339,57 +2776,95 @@ impl App {
                     return;
                 }
                 let view = observe_game(&self.game, Player::P2);
-                let opts = BotOptions::new(self.ai_difficulty)
-                    .with_seed(public_seed_from_view(&view))
-                    .with_strategy(self.active_bot_strategy);
-                let decision = decide_with_catalog(&view, self.catalog, opts);
-                match decision.action {
+                let mut fell_back_from_qbi = false;
+                let (action, reason) = if self.is_qbi_match() {
+                    let legal = legal_moves_with_catalog(&self.game, Player::P2, self.catalog);
+                    let qbi_res = if let Some(ref mut client) = self.qbi_client {
+                        client.request_bestmove(
+                            &view,
+                            self.ai_difficulty,
+                            self.active_bot_strategy,
+                            &legal,
+                        )
+                    } else {
+                        Err(crate::qbi_client::QbiClientError::IoError(
+                            "QBI client disconnected".into(),
+                        ))
+                    };
+                    match qbi_res {
+                        Ok(act) => (act, "QBI".to_string()),
+                        Err(err) => {
+                            self.fallback_qbi_to_builtin(&err.to_string());
+                            fell_back_from_qbi = true;
+                            let opts = BotOptions::new(self.ai_difficulty)
+                                .with_seed(public_seed_from_view(&view))
+                                .with_strategy(self.active_bot_strategy);
+                            let decision = decide_with_catalog(&view, self.catalog, opts);
+                            (decision.action, decision.reason)
+                        }
+                    }
+                } else {
+                    let opts = BotOptions::new(self.ai_difficulty)
+                        .with_seed(public_seed_from_view(&view))
+                        .with_strategy(self.active_bot_strategy);
+                    let decision = decide_with_catalog(&view, self.catalog, opts);
+                    (decision.action, decision.reason)
+                };
+
+                match action {
                     BotAction::Play(m) => {
                         self.presenter.start_opponent_scan(m, speed);
-                        self.status_line = match self.locale {
-                            Locale::ZhCn => format!(
-                                "{} 正在瞄准落子位置...",
-                                self.active_opponent_display_name()
-                            ),
-                            Locale::ZhTw => format!(
-                                "{} 正在瞄準落子位置...",
-                                self.active_opponent_display_name()
-                            ),
-                            Locale::En => {
-                                format!("{} scanning board...", self.active_opponent_display_name())
-                            }
-                            Locale::Ja => {
-                                format!(
-                                    "{} 配置マスを探しています...",
+                        if !fell_back_from_qbi {
+                            self.status_line = match self.locale {
+                                Locale::ZhCn => format!(
+                                    "{} 正在瞄准落子位置...",
                                     self.active_opponent_display_name()
-                                )
-                            }
-                        };
+                                ),
+                                Locale::ZhTw => format!(
+                                    "{} 正在瞄準落子位置...",
+                                    self.active_opponent_display_name()
+                                ),
+                                Locale::En => {
+                                    format!(
+                                        "{} scanning board...",
+                                        self.active_opponent_display_name()
+                                    )
+                                }
+                                Locale::Ja => {
+                                    format!(
+                                        "{} 配置マスを探しています...",
+                                        self.active_opponent_display_name()
+                                    )
+                                }
+                            };
+                        }
                     }
                     BotAction::Pass => {
                         self.presenter.start_opponent_pass(speed);
-                        self.status_line = match self.locale {
-                            Locale::ZhCn => format!(
-                                "{} 选择 PASS（{}）",
-                                self.active_opponent_display_name(),
-                                decision.reason
-                            ),
-                            Locale::ZhTw => format!(
-                                "{} 選擇 PASS（{}）",
-                                self.active_opponent_display_name(),
-                                decision.reason
-                            ),
-                            Locale::En => format!(
-                                "{} PASS ({})",
-                                self.active_opponent_display_name(),
-                                decision.reason
-                            ),
-                            Locale::Ja => format!(
-                                "{} パス（{}）",
-                                self.active_opponent_display_name(),
-                                decision.reason
-                            ),
-                        };
+                        if !fell_back_from_qbi {
+                            self.status_line = match self.locale {
+                                Locale::ZhCn => format!(
+                                    "{} 选择 PASS（{}）",
+                                    self.active_opponent_display_name(),
+                                    reason
+                                ),
+                                Locale::ZhTw => format!(
+                                    "{} 選擇 PASS（{}）",
+                                    self.active_opponent_display_name(),
+                                    reason
+                                ),
+                                Locale::En => format!(
+                                    "{} PASS ({})",
+                                    self.active_opponent_display_name(),
+                                    reason
+                                ),
+                                Locale::Ja => format!(
+                                    "{} パス（{}）",
+                                    self.active_opponent_display_name(),
+                                    reason
+                                ),
+                            };
+                        }
                     }
                 }
                 self.drain_instant_presentation();
@@ -4203,31 +4678,56 @@ impl App {
                 self.hotseat_curtain = None;
                 self.hotseat_last_revealed_player = None;
                 self.hotseat_mulligan_player = Player::P1;
+                self.active_match_uses_qbi = false;
+
+                let mut qbi_fallback_msg: Option<String> = None;
+                let mut qbi_connected_name: Option<String> = None;
+                if self.p2_engine_backend != P2EngineBackend::BuiltInAi {
+                    match self.ensure_qbi_connected() {
+                        Ok(name) => {
+                            self.active_match_uses_qbi = true;
+                            qbi_connected_name = Some(name);
+                        }
+                        Err(err) => {
+                            self.fallback_qbi_to_builtin(&err);
+                            qbi_fallback_msg = Some(self.status_line.clone());
+                        }
+                    }
+                }
+
                 let first_tag = if first_player == Player::P1 {
                     tr(self.locale, "P1 先手", "P1 First")
                 } else {
                     tr(self.locale, "AI 先手", "AI First")
                 };
                 let p1_label = self.active_deck_label();
-                let diff_tag = difficulty_label(self.ai_difficulty, self.locale);
-                self.status_line = match self.locale {
-                    Locale::ZhCn => format!(
-                        "开局换牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）：[Space/1-5]勾选，[Enter]开局",
-                        p2_preset.name, self.match_seed
-                    ),
-                    Locale::ZhTw => format!(
-                        "開局換牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）：[Space/1-5]勾選，[Enter]開局",
-                        p2_preset.name, self.match_seed
-                    ),
-                    Locale::En => format!(
-                        "Mulligan ({p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}): [Space/1-5]Toggle, [Enter]Confirm",
-                        p2_preset.id, self.match_seed
-                    ),
-                    Locale::Ja => format!(
-                        "マリガン（{p1_label} vs {}[{diff_tag}]・{first_tag}・Seed {}）：[Space/1-5]選択 [Enter]開始",
-                        p2_preset.id, self.match_seed
-                    ),
+                let diff_tag = if let Some(ref name) = qbi_connected_name {
+                    format!("QBI:{name}")
+                } else {
+                    difficulty_label(self.ai_difficulty, self.locale).to_string()
                 };
+                if let Some(msg) = qbi_fallback_msg {
+                    self.status_line = msg;
+                } else {
+                    self.status_line = match self.locale {
+                        Locale::ZhCn => format!(
+                            "开局换牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）：[Space/1-5]勾选，[Enter]开局",
+                            p2_preset.name, self.match_seed
+                        ),
+                        Locale::ZhTw => format!(
+                            "開局換牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）：[Space/1-5]勾選，[Enter]開局",
+                            p2_preset.name, self.match_seed
+                        ),
+                        Locale::En => format!(
+                            "Mulligan ({p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}): [Space/1-5]Toggle, [Enter]Confirm",
+                            p2_preset.id, self.match_seed
+                        ),
+                        Locale::Ja => format!(
+                            "マリガン（{p1_label} vs {}[{diff_tag}]・{first_tag}・Seed {}）：[Space/1-5]選択 [Enter]開始",
+                            p2_preset.id, self.match_seed
+                        ),
+                    };
+                }
             }
             Err(err) => {
                 self.status_line = format!("创建对局失败：{err}");
@@ -4461,6 +4961,9 @@ impl App {
             && let Some(ch) = tour_find_by_npc_id(npc_id)
         {
             return ch.display_name(self.locale).to_string();
+        }
+        if self.is_qbi_match() {
+            return self.p2_engine_label();
         }
         self.current_p2_preset_name().to_string()
     }
@@ -5584,6 +6087,29 @@ impl App {
                         .first()
                         .copied()
                 }),
+            ScreenMode::Tutorial => {
+                let play = self.tutorial_play.as_ref()?;
+                let game = play.session.game();
+                match play.play_state {
+                    PlayInputState::SelectCard => {
+                        game.hands[0].get(play.hand_cursor).copied().or_else(|| {
+                            game.board[play.board_row][play.board_col]
+                                .card
+                                .as_ref()
+                                .map(|c| c.id)
+                        })
+                    }
+                    PlayInputState::PlaceCard => play
+                        .selected_hand
+                        .and_then(|h| game.hands[0].get(h).copied())
+                        .or_else(|| game.hands[0].get(play.hand_cursor).copied()),
+                    PlayInputState::InspectBoard => game.board[play.board_row][play.board_col]
+                        .card
+                        .as_ref()
+                        .map(|c| c.id)
+                        .or_else(|| game.hands[0].get(play.hand_cursor).copied()),
+                }
+            }
             ScreenMode::Gallery => {
                 let ids = self.gallery_card_ids();
                 ids.get(self.gallery_index).copied()
@@ -5893,6 +6419,7 @@ impl App {
                 InputAction::InspectBoard => self.on_workshop_key(KeyCode::Tab),
                 _ => {}
             },
+            ScreenMode::Tutorial => self.on_tutorial_action(action),
         }
     }
 
@@ -5960,14 +6487,21 @@ impl App {
             return;
         }
 
-        // 5. During active Tabletop / Carnival gameplay, honor custom rebound keys before global M/B/G/Q
+        // 5. During active Tabletop / Carnival / Tutorial gameplay, honor custom rebound keys before global M/B/G/Q
+        let in_active_tutorial = self.screen == ScreenMode::Tutorial
+            && self
+                .tutorial_play
+                .as_ref()
+                .is_some_and(|p| !p.session.is_lesson_complete());
         let in_active_play = (self.screen == ScreenMode::Tabletop
             && self.game.phase == Phase::Playing)
-            || (self.screen == ScreenMode::Carnival && self.carnival_view == CarnivalView::Play);
+            || (self.screen == ScreenMode::Carnival && self.carnival_view == CarnivalView::Play)
+            || in_active_tutorial;
         if in_active_play
-            && let Some(action) = self
-                .controls
-                .resolve_gameplay_key(key, self.screen == ScreenMode::Tabletop)
+            && let Some(action) = self.controls.resolve_gameplay_key(
+                key,
+                self.screen == ScreenMode::Tabletop || in_active_tutorial,
+            )
         {
             self.on_action(action);
             return;
@@ -6018,6 +6552,227 @@ impl App {
             ScreenMode::Daily => self.on_daily_key(key.code),
             ScreenMode::Draft => self.on_draft_key(key.code),
             ScreenMode::Workshop => self.on_workshop_key(key.code),
+            ScreenMode::Tutorial => self.on_tutorial_key(key.code),
+        }
+    }
+
+    fn on_tutorial_key(&mut self, code: KeyCode) {
+        let is_complete = self
+            .tutorial_play
+            .as_ref()
+            .is_some_and(|p| p.session.is_lesson_complete());
+
+        match code {
+            KeyCode::F(n) if (1..=5).contains(&n) => {
+                self.open_tutorial_lesson((n - 1) as usize);
+                return;
+            }
+            KeyCode::Char('[') => {
+                if let Some(cur) = self
+                    .tutorial_play
+                    .as_ref()
+                    .map(|p| p.session.lesson_index())
+                {
+                    let prev = (cur + TUTORIAL_LESSON_COUNT - 1) % TUTORIAL_LESSON_COUNT;
+                    self.open_tutorial_lesson(prev);
+                }
+                return;
+            }
+            KeyCode::Char(']') => {
+                if let Some(cur) = self
+                    .tutorial_play
+                    .as_ref()
+                    .map(|p| p.session.lesson_index())
+                {
+                    let next = (cur + 1) % TUTORIAL_LESSON_COUNT;
+                    self.open_tutorial_lesson(next);
+                }
+                return;
+            }
+            KeyCode::Char('r') | KeyCode::Char('R') => {
+                self.tutorial_retry_lesson();
+                return;
+            }
+            _ => {}
+        }
+
+        if is_complete {
+            match code {
+                KeyCode::Enter | KeyCode::Char(' ') => self.tutorial_advance_or_challenge_nene(),
+                KeyCode::Char(c) if ('1'..='5').contains(&c) => {
+                    let idx = (c as usize) - ('1' as usize);
+                    self.open_tutorial_lesson(idx);
+                }
+                KeyCode::Esc | KeyCode::Char('h') | KeyCode::Char('H') => self.open_menu(),
+                _ => {}
+            }
+            return;
+        }
+
+        if matches!(code, KeyCode::Esc) {
+            self.on_tutorial_action(InputAction::Cancel);
+        }
+    }
+
+    fn on_tutorial_action(&mut self, action: InputAction) {
+        let is_complete = self
+            .tutorial_play
+            .as_ref()
+            .is_some_and(|p| p.session.is_lesson_complete());
+        if is_complete {
+            match action {
+                InputAction::Confirm => self.tutorial_advance_or_challenge_nene(),
+                InputAction::Rematch => self.tutorial_retry_lesson(),
+                InputAction::Cancel => self.open_menu(),
+                _ => {}
+            }
+            return;
+        }
+
+        match action {
+            InputAction::Rematch => {
+                self.tutorial_retry_lesson();
+                return;
+            }
+            InputAction::Pass => {
+                self.tutorial_submit_action(TutorialExpectedAction::Pass);
+                return;
+            }
+            InputAction::SelectSlot(idx) => {
+                let hand_len = self
+                    .tutorial_play
+                    .as_ref()
+                    .map(|p| p.session.game().hands[0].len())
+                    .unwrap_or(0);
+                if idx < hand_len {
+                    self.tutorial_lock_hand_slot(idx);
+                } else if idx < TUTORIAL_LESSON_COUNT {
+                    self.open_tutorial_lesson(idx);
+                }
+                return;
+            }
+            _ => {}
+        }
+
+        let Some(play_state) = self.tutorial_play.as_ref().map(|p| p.play_state) else {
+            return;
+        };
+        match play_state {
+            PlayInputState::SelectCard => match action {
+                InputAction::MoveLeft => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.hand_cursor = play.hand_cursor.saturating_sub(1);
+                    }
+                }
+                InputAction::MoveRight => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        let len = play.session.game().hands[0].len();
+                        if play.hand_cursor + 1 < len {
+                            play.hand_cursor += 1;
+                        }
+                    }
+                }
+                // Strict Rebirth two-stage lock: Up/Down never jump out of hand dock!
+                InputAction::MoveUp | InputAction::MoveDown => {}
+                InputAction::Confirm => {
+                    let expecting_pass = self
+                        .tutorial_play
+                        .as_ref()
+                        .and_then(|p| p.session.expected_action())
+                        .is_some_and(|e| e.is_pass());
+                    let hand_empty = self
+                        .tutorial_play
+                        .as_ref()
+                        .is_some_and(|p| p.session.game().hands[0].is_empty());
+                    if expecting_pass && hand_empty {
+                        self.tutorial_submit_action(TutorialExpectedAction::Pass);
+                    } else if let Some(idx) = self.tutorial_play.as_ref().map(|p| p.hand_cursor) {
+                        self.tutorial_lock_hand_slot(idx);
+                    }
+                }
+                InputAction::InspectBoard => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.selected_hand = None;
+                        play.play_state = PlayInputState::InspectBoard;
+                    }
+                }
+                InputAction::Cancel => self.open_menu(),
+                _ => {}
+            },
+            PlayInputState::PlaceCard => match action {
+                InputAction::MoveUp => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.board_row = play.board_row.saturating_sub(1);
+                    }
+                }
+                InputAction::MoveDown => {
+                    if let Some(ref mut play) = self.tutorial_play
+                        && play.board_row + 1 < ROWS
+                    {
+                        play.board_row += 1;
+                    }
+                }
+                InputAction::MoveLeft => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.board_col = play.board_col.saturating_sub(1);
+                    }
+                }
+                InputAction::MoveRight => {
+                    if let Some(ref mut play) = self.tutorial_play
+                        && play.board_col + 1 < COLS
+                    {
+                        play.board_col += 1;
+                    }
+                }
+                InputAction::Confirm => {
+                    if let Some((h_idx, r, c)) = self
+                        .tutorial_play
+                        .as_ref()
+                        .and_then(|p| p.selected_hand.map(|h| (h, p.board_row, p.board_col)))
+                    {
+                        self.tutorial_submit_action(make_tutorial_play_action(h_idx, r, c));
+                    }
+                }
+                InputAction::Cancel => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.selected_hand = None;
+                        play.play_state = PlayInputState::SelectCard;
+                    }
+                }
+                _ => {}
+            },
+            PlayInputState::InspectBoard => match action {
+                InputAction::MoveUp => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.board_row = play.board_row.saturating_sub(1);
+                    }
+                }
+                InputAction::MoveDown => {
+                    if let Some(ref mut play) = self.tutorial_play
+                        && play.board_row + 1 < ROWS
+                    {
+                        play.board_row += 1;
+                    }
+                }
+                InputAction::MoveLeft => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.board_col = play.board_col.saturating_sub(1);
+                    }
+                }
+                InputAction::MoveRight => {
+                    if let Some(ref mut play) = self.tutorial_play
+                        && play.board_col + 1 < COLS
+                    {
+                        play.board_col += 1;
+                    }
+                }
+                InputAction::Cancel | InputAction::InspectBoard => {
+                    if let Some(ref mut play) = self.tutorial_play {
+                        play.play_state = PlayInputState::SelectCard;
+                    }
+                }
+                _ => {}
+            },
         }
     }
 
@@ -6342,6 +7097,9 @@ impl App {
             KeyCode::Char('v') | KeyCode::Char('V') => {
                 self.toggle_free_battle_hotseat();
             }
+            KeyCode::Char('i') | KeyCode::Char('I') => {
+                self.cycle_p2_engine_backend();
+            }
             KeyCode::Char('x') | KeyCode::Char('X') => {
                 if self.menu_hotseat_2p {
                     self.open_p2_deck_picker();
@@ -6415,6 +7173,9 @@ impl App {
             }
             KeyCode::Char('n') | KeyCode::Char('N') => {
                 self.open_workshop();
+            }
+            KeyCode::Char('?') | KeyCode::F(2) => {
+                self.open_tutorial();
             }
             KeyCode::Enter | KeyCode::Char(' ') => {
                 let item = self.current_menu_item();
@@ -8473,6 +9234,14 @@ impl App {
                     }
                     if self
                         .hit_map
+                        .menu_btn_p2_engine
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.cycle_p2_engine_backend();
+                        return;
+                    }
+                    if self
+                        .hit_map
                         .menu_btn_ai_deck
                         .is_some_and(|r| r.contains(pos))
                     {
@@ -8970,6 +9739,100 @@ impl App {
                         let slot = self.workshop.slot;
                         self.workshop_save_slot(slot);
                     }
+                }
+            }
+            ScreenMode::Tutorial => {
+                let is_complete = self
+                    .tutorial_play
+                    .as_ref()
+                    .is_some_and(|p| p.session.is_lesson_complete());
+                match mouse.kind {
+                    MouseEventKind::Down(MouseButton::Right) => {
+                        self.on_tutorial_action(InputAction::Cancel);
+                    }
+                    MouseEventKind::Moved if !is_complete => {
+                        if let Some(ref mut play) = self.tutorial_play
+                            && matches!(
+                                play.play_state,
+                                PlayInputState::PlaceCard | PlayInputState::InspectBoard
+                            )
+                        {
+                            for (r, row_cells) in self.hit_map.board_cells.iter().enumerate() {
+                                for (c, cell) in row_cells.iter().enumerate() {
+                                    if cell.contains(pos) {
+                                        play.board_row = r;
+                                        play.board_col = c;
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    MouseEventKind::Down(MouseButton::Left) => {
+                        for &(idx, rect) in &self.hit_map.tutorial_lesson_tabs {
+                            if rect.contains(pos) {
+                                self.open_tutorial_lesson(idx);
+                                return;
+                            }
+                        }
+                        if is_complete {
+                            if self
+                                .hit_map
+                                .tutorial_btn_primary
+                                .is_some_and(|r| r.contains(pos))
+                            {
+                                self.tutorial_advance_or_challenge_nene();
+                            } else if self
+                                .hit_map
+                                .tutorial_btn_retry
+                                .is_some_and(|r| r.contains(pos))
+                            {
+                                self.tutorial_retry_lesson();
+                            } else if self
+                                .hit_map
+                                .tutorial_btn_menu
+                                .is_some_and(|r| r.contains(pos))
+                            {
+                                self.open_menu();
+                            }
+                            return;
+                        }
+                        if self
+                            .hit_map
+                            .tutorial_btn_pass
+                            .is_some_and(|r| r.contains(pos))
+                        {
+                            self.tutorial_submit_action(TutorialExpectedAction::Pass);
+                            return;
+                        }
+                        for (idx, rect) in self.hit_map.hand_slots.iter().enumerate() {
+                            if rect.contains(pos) {
+                                self.tutorial_lock_hand_slot(idx);
+                                return;
+                            }
+                        }
+                        for r in 0..ROWS {
+                            for c in 0..COLS {
+                                if self.hit_map.board_cells[r][c].contains(pos) {
+                                    let selected =
+                                        self.tutorial_play.as_ref().and_then(|p| p.selected_hand);
+                                    if let Some(ref mut play) = self.tutorial_play {
+                                        play.board_row = r;
+                                        play.board_col = c;
+                                    }
+                                    if let Some(h_idx) = selected {
+                                        self.tutorial_submit_action(make_tutorial_play_action(
+                                            h_idx, r, c,
+                                        ));
+                                    } else if let Some(ref mut play) = self.tutorial_play {
+                                        play.play_state = PlayInputState::InspectBoard;
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
             ScreenMode::Gallery => {
