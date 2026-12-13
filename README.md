@@ -4,7 +4,13 @@ QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VI
 
 The game includes a 166-card rules engine, Career and Free Play modes, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), six terminal themes, multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
 
-## What's New in v1.1.0
+## What's New in v1.2.0
+
+- **Kalm Official 5-Lesson Interactive Tutorial:** *FF7 Rebirth* Chapter 2 Kalm opening onboarding across 5 guided micro-lessons (Territory & Pawns → R1–R3 Rank Escalation → Enhance/Enfeeble/Destroy → Replacement Cards → Pass & Lane Scoring) with highlighted hand/tile cues, gentle off-path coaching hints, 4-language dialogue, completion persistence, and graduation shortcut into World Tour Kalm.
+- **External `QBI` Bot Hosting (`--engine-p2`):** Plug any external `QBI` stdin/stdout executable or script into Free Battle as an opponent (`qbt --engine-p2 "qbt-engine qbi"` or `qbt --engine-p2 "python tools/sample_qbi_bot.py"`), strictly isolated behind `&BotView` with automatic fallback to the built-in AI and full frame-driven presentation. Includes zero-dependency Python 3 reference bot `tools/sample_qbi_bot.py`.
+- **Cross-Platform CI Cleanliness:** Resolved Linux/macOS Clippy `unused_assignments` warning in `gamepad.rs` for green 3-platform CI.
+
+## Highlights from v1.1.0
 
 ### Playable TUI & Visual Upgrades
 
@@ -55,9 +61,9 @@ Minimal QBI line commands:
 - `go solve [maxstates N]` -> emits `info mode complete-info-puzzle-solve status solved|unsolvable|budget_exhausted ...` and `solution ...`
 - `quit` -> exits cleanly
 
-### Art Rebuild v2 status
+### Pixel Art Format (`.px v2`)
 
-The public `.px v2` parsing, rendering, and authoring tools are available in the repository. Art Rebuild v2's 166-card candidate package, reference downloads, and candidate previews remain local and are not part of the public assets. The original public sprites continue to ship as built-in fallback assets. Third-party reference material and adapted artwork are not relicensed by this project.
+All 166 built-in card and token sprites use `.px v2` (`32×32` detail, `16×16` board, up to 16 custom RGB colors per card) rendered via adaptive TrueColor Halfblock. The earlier 100% original fallback sprite set remains preserved on the `v1.0.0` tag, and external custom packs can be loaded or hot-reloaded at runtime with `--assets-dir` and `Ctrl+R`.
 
 ## Run TUI
 
@@ -69,7 +75,8 @@ Useful options for `qbt`:
 
 - `qbt --lang <zh-CN|zh-TW|en|ja>` — choose the interface language.
 - `qbt --theme <wireframe|ff7|mako|gold-saucer|amber|mono>` — choose a terminal theme.
-- `qbt --gallery` — open the built-in sprite gallery.
+- `qbt --engine-p2 "<command>"` — host an external `QBI` bot opponent in Free Battle (e.g., `qbt --engine-p2 "python tools/sample_qbi_bot.py"` or `qbt --engine-p2 "qbt-engine qbi"`).
+- `qbt --gallery` — open the built-in 166-card sprite gallery.
 - `qbt --assets-dir <directory>` — load external `.px` assets and `palette.json`.
 - `qbt --data-dir <directory>` — choose where local saves are stored.
 
@@ -79,11 +86,12 @@ Useful options for `qbt`:
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --offline -- -D warnings
 cargo test --workspace --offline
+python tools/sample_qbi_bot.py --self-test
 python tools/sprite_qa.py --check
 python tools/public_source_check.py
 ```
 
-`tools/sprite_qa.py` validates `.px` v1/v2 files and provides terminal previews and comparison sheets. `tools/img2px.py` converts original concept art into `.px` grids. Reference downloading and local candidate work are separate from the public asset tree.
+`tools/sprite_qa.py` validates `.px` v1/v2 files and provides terminal previews and comparison sheets. `tools/img2px.py` converts concept art into `.px` grids. `tools/sample_qbi_bot.py` provides a minimal zero-dependency Python 3 `QBI` opponent example.
 
 ## Controls
 

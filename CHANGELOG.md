@@ -2,6 +2,21 @@
 
 All notable changes to **Queen's Blood TUI (QBT)** are documented in this file.
 
+## [1.2.0] — 2026-12-14
+
+### Added
+- **Kalm Official 5-Lesson Interactive Tutorial (`qbt-core::tutorial` + `screens/tutorial.rs`):**
+  - Faithful *FF7 Rebirth* Chapter 2 Kalm opening onboarding across 5 deterministic micro-lessons (Territory & Pawns, R1→R3 Rank Escalation & Claiming, Enhance/Enfeeble/Destroy, Replacement Cards, Pass & Lane Scoring).
+  - Highlighted target hand slot & target tile guidance, gentle non-destructive off-path coaching hints (`TutorialHint`), scripted opponent replies, 4-language (`zh-CN`/`zh-TW`/`en`/`ja`) dialogue, 6-theme & gamepad/mouse/keyboard support, completion persistence in `save.v1.json`, and a graduation shortcut straight into World Tour Kalm.
+- **External `QBI` Bot Opponent Hosting in `qbt-tui` (`--engine-p2 <COMMAND>` & `tools/sample_qbi_bot.py`):**
+  - Lightweight stdlib `QbiBotClient` supporting any external `QBI` stdin/stdout executable or script as a Free Battle opponent (`qbt --engine-p2 "qbt-engine qbi"` or `qbt --engine-p2 "python tools/sample_qbi_bot.py"`), strictly isolated behind `&BotView` with automatic graceful fallback to the built-in AI on process error or illegal output.
+  - Full frame-driven presentation (top-left `(0,0)` cursor scan & `L1→L2→L3` lane scoring) preserved for external bot moves.
+  - Added zero-dependency Python 3 reference bot `tools/sample_qbi_bot.py` (with `--self-test`) demonstrating the minimal `QBI` protocol.
+
+### Fixed
+- **Cross-Platform Linux / macOS Clippy Cleanliness (`crates/qbt-tui/src/input/gamepad.rs`):**
+  - Scoped Windows-only `xinput_active` tracking under `#[cfg(windows)]` to eliminate `unused_assignments` warnings under `-D warnings` on Linux and macOS CI runners.
+
 ## [1.1.0] — 2026-12-13
 
 ### Added & Upgraded — Wave 12, Wave 13 & Visual / Localization Overhaul
