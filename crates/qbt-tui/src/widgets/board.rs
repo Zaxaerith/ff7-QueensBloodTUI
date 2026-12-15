@@ -4,7 +4,8 @@
 
 use crate::app::{App, PlayInputState};
 use crate::presenter::{CellHighlightKind, LaneScoringView};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
+use crate::theme::ThemePalette;
 use crate::widgets::{draw_centered_text, truncate_width};
 use qbt_core::{
     COLS, CardCatalog, CardStatus, Game, Locale, MovePreview, Placement, Player, ROWS,
@@ -170,6 +171,7 @@ pub fn render_board(frame: &mut Frame, app: &mut App, area: Rect, preview: Optio
             BorderType::Plain
         })
         .border_style(Style::default().fg(outer_color))
+        .style(Style::default().bg(th.panel_bg))
         .title(board_title);
     let inner = outer.inner(area);
     frame.render_widget(outer, area);
@@ -195,11 +197,9 @@ pub fn render_board(frame: &mut Frame, app: &mut App, area: Rect, preview: Optio
             let col_rect = Rect::new(col_x, header_y, geom.cell_w, 1);
             let is_active_col = board_active && app.board_col == c;
             let style = if is_active_col {
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD)
+                Style::default().fg(th.accent).add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::DarkGray)
+                Style::default().fg(th.text_dim)
             };
             draw_centered_text(
                 frame.buffer_mut(),
@@ -347,9 +347,9 @@ fn render_lane_score(
             },
             Style::default()
                 .fg(if is_scoring_row {
-                    Color::LightYellow
+                    th.border_focus
                 } else {
-                    Color::DarkGray
+                    th.text_muted
                 })
                 .add_modifier(if is_scoring_row {
                     Modifier::BOLD
@@ -368,13 +368,13 @@ fn render_lane_score(
             lines.push(Line::from(Span::styled(
                 format!("+{}", lane_powers[idx]),
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             )));
         } else {
             lines.push(Line::from(Span::styled(
                 "→0",
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             )));
         }
     } else if let Some(p) = preview {
@@ -393,7 +393,7 @@ fn render_lane_score(
     } else if lane_bonuses[idx] != 0 && area.height >= 4 {
         lines.push(Line::from(Span::styled(
             format!("{:+}", lane_bonuses[idx]),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(th.accent),
         )));
     }
     if is_bonus_draw_lane && area.height >= 3 {
@@ -417,7 +417,7 @@ fn render_lane_score(
         lines.push(Line::from(Span::styled(
             tag,
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         )));
     }
@@ -481,48 +481,49 @@ fn render_board_cell(
         !is_cursor && tile.card.is_none() && overlay.influence_targets.contains(&(row, col));
     let in_eff_preview = !is_cursor && overlay.effect_targets.contains(&(row, col));
 
+    let th = app.theme.palette();
     let border_color = if opp_scan.is_some() {
-        Color::LightRed
+        th.p2
     } else if let Some(hl) = anim_hl {
         match hl {
-            CellHighlightKind::CommitP1 => Color::LightYellow,
-            CellHighlightKind::CommitP2 => Color::LightRed,
-            CellHighlightKind::Claim => Color::LightCyan,
-            CellHighlightKind::Enhance(_) => Color::LightGreen,
-            CellHighlightKind::Enfeeble(_) => Color::LightMagenta,
-            CellHighlightKind::Destroy | CellHighlightKind::ErrorFlash => Color::LightRed,
-            CellHighlightKind::Spawn => Color::Magenta,
+            CellHighlightKind::CommitP1 => th.border_focus,
+            CellHighlightKind::CommitP2 => th.p2,
+            CellHighlightKind::Claim => th.p1,
+            CellHighlightKind::Enhance(_) => th.positive,
+            CellHighlightKind::Enfeeble(_) => th.replace_badge,
+            CellHighlightKind::Destroy | CellHighlightKind::ErrorFlash => th.negative,
+            CellHighlightKind::Spawn => th.replace_badge,
         }
     } else if in_scoring_lane {
-        Color::LightYellow
+        th.border_focus
     } else if is_cursor {
         if is_legal {
-            Color::LightYellow
+            th.border_focus
         } else if app.play_state == PlayInputState::InspectBoard {
-            Color::LightCyan
+            th.p1
         } else {
-            Color::White
+            th.text
         }
     } else if destroyed_here {
-        Color::LightRed
+        th.negative
     } else if let Some(delta) = power_delta_here {
         if delta > 0 {
-            Color::LightGreen
+            th.positive
         } else {
-            Color::LightMagenta
+            th.replace_badge
         }
     } else if is_legal {
-        Color::Yellow
+        th.accent
     } else if let Some(card) = &tile.card {
         if card.owner == Player::P1 {
-            Color::Cyan
+            th.p1
         } else {
-            Color::Red
+            th.p2
         }
     } else if in_inf_preview {
-        Color::Yellow
+        th.accent
     } else {
-        Color::DarkGray
+        th.border_subtle
     };
 
     let border_type = if opp_scan.is_some()
@@ -546,20 +547,18 @@ fn render_board_cell(
             } else {
                 " [AI 寻路] "
             },
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
         ))
     } else if let Some(hl) = anim_hl {
         let (lbl, col_c): (String, Color) = match hl {
-            CellHighlightKind::CommitP1 => (" ★落牌 ".into(), Color::LightYellow),
-            CellHighlightKind::CommitP2 => (" ★敌落 ".into(), Color::LightRed),
-            CellHighlightKind::Claim => (" +●占格 ".into(), Color::LightCyan),
-            CellHighlightKind::Enhance(d) => (format!(" ↑+{d} "), Color::LightGreen),
-            CellHighlightKind::Enfeeble(d) => (format!(" ↓{d} "), Color::LightMagenta),
-            CellHighlightKind::Destroy => (" ✕摧毁 ".into(), Color::LightRed),
-            CellHighlightKind::Spawn => (" +★衍生 ".into(), Color::Magenta),
-            CellHighlightKind::ErrorFlash => (" ✕非法 ".into(), Color::LightRed),
+            CellHighlightKind::CommitP1 => (" ★落牌 ".into(), th.border_focus),
+            CellHighlightKind::CommitP2 => (" ★敌落 ".into(), th.p2),
+            CellHighlightKind::Claim => (" +●占格 ".into(), th.p1),
+            CellHighlightKind::Enhance(d) => (format!(" ↑+{d} "), th.positive),
+            CellHighlightKind::Enfeeble(d) => (format!(" ↓{d} "), th.replace_badge),
+            CellHighlightKind::Destroy => (" ✕摧毁 ".into(), th.negative),
+            CellHighlightKind::Spawn => (" +★衍生 ".into(), th.replace_badge),
+            CellHighlightKind::ErrorFlash => (" ✕非法 ".into(), th.negative),
         };
         Line::from(Span::styled(
             lbl,
@@ -575,13 +574,20 @@ fn render_board_cell(
             power_delta_here,
             overlay.selected_name.as_deref(),
             area.width.saturating_sub(2) as usize,
+            &th,
         )
     };
 
+    let tile_bg = if tile.card.is_some() {
+        th.card_matte
+    } else {
+        th.panel_bg
+    };
     let mut block = Block::default()
         .borders(Borders::ALL)
         .border_type(border_type)
         .border_style(Style::default().fg(border_color))
+        .style(Style::default().bg(tile_bg))
         .title(top_title);
 
     // When inner height exactly fits the sprite (12x12 in 6 rows, 16x16 v2 in 8 rows,
@@ -600,11 +606,11 @@ fn render_board_cell(
             let max_bottom = predicted_inner_w.saturating_sub(2) as usize;
             let clipped = truncate_width(&name, max_bottom);
             let name_color = if destroyed_here {
-                Color::LightRed
+                th.negative
             } else if card.owner == Player::P1 {
-                Color::LightCyan
+                th.p1
             } else {
-                Color::LightRed
+                th.p2
             };
             block = block.title_bottom(
                 Line::from(Span::styled(
@@ -623,7 +629,7 @@ fn render_board_cell(
                 Line::from(Span::styled(
                     lbl,
                     Style::default()
-                        .fg(Color::LightYellow)
+                        .fg(th.border_focus)
                         .add_modifier(Modifier::BOLD),
                 ))
                 .right_aligned(),
@@ -631,15 +637,11 @@ fn render_board_cell(
         }
     } else if in_inf_preview && predicted_inner_w >= 8 {
         block = block.title_bottom(
-            Line::from(Span::styled(" +占格 ", Style::default().fg(Color::Yellow))).centered(),
+            Line::from(Span::styled(" +占格 ", Style::default().fg(th.accent))).centered(),
         );
     } else if in_eff_preview && predicted_inner_w >= 8 {
         block = block.title_bottom(
-            Line::from(Span::styled(
-                " ◆效果 ",
-                Style::default().fg(Color::LightRed),
-            ))
-            .centered(),
+            Line::from(Span::styled(" ◆效果 ", Style::default().fg(th.p2))).centered(),
         );
     } else if tile.tile_bonus != 0 && predicted_inner_w >= 5 {
         let lbl = if predicted_inner_w >= 9 {
@@ -651,7 +653,7 @@ fn render_board_cell(
             Line::from(Span::styled(
                 lbl,
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             ))
             .centered(),
@@ -674,6 +676,7 @@ fn render_board_cell(
             tile.tile_bonus,
             destroyed_here,
             power_delta_here,
+            &th,
         );
     } else if let Some(owner) = tile.owner {
         render_pawn_interior(
@@ -685,9 +688,10 @@ fn render_board_cell(
             is_cursor,
             is_legal,
             in_inf_preview,
+            &th,
         );
     } else {
-        render_neutral_interior(frame, inner, in_inf_preview, in_eff_preview);
+        render_neutral_interior(frame, inner, in_inf_preview, in_eff_preview, &th);
     }
 }
 
@@ -701,6 +705,7 @@ fn build_cell_top_title<'a>(
     power_delta_here: Option<i64>,
     selected_name: Option<&str>,
     max_width: usize,
+    th: &ThemePalette,
 ) -> Line<'a> {
     if max_width < 4 {
         return Line::default();
@@ -709,14 +714,14 @@ fn build_cell_top_title<'a>(
     if let Some(card) = &tile.card {
         let owner_tag = if card.owner == Player::P1 { "P1" } else { "P2" };
         let owner_color = if card.owner == Player::P1 {
-            Color::LightCyan
+            th.p1
         } else {
-            Color::LightRed
+            th.p2
         };
         let (status_mark, power_color) = match card_status_with_catalog(card, catalog) {
-            CardStatus::Enhanced => ("↑", Color::LightGreen),
-            CardStatus::Enfeebled => ("↓", Color::LightMagenta),
-            CardStatus::Neutral => ("", Color::White),
+            CardStatus::Enhanced => ("↑", th.positive),
+            CardStatus::Enfeebled => ("↓", th.replace_badge),
+            CardStatus::Neutral => ("", th.text),
         };
 
         let mut spans = if max_width >= 8 {
@@ -758,17 +763,13 @@ fn build_cell_top_title<'a>(
             spans.push(Span::styled(
                 if max_width >= 9 { " ✕" } else { "✕" },
                 Style::default()
-                    .fg(Color::LightRed)
+                    .fg(th.negative)
                     .add_modifier(Modifier::BOLD),
             ));
         } else if let Some(d) = power_delta_here
             && max_width >= 9
         {
-            let d_color = if d > 0 {
-                Color::LightGreen
-            } else {
-                Color::LightRed
-            };
+            let d_color = if d > 0 { th.positive } else { th.negative };
             spans.push(Span::styled(
                 format!(" {:+}", d),
                 Style::default().fg(d_color).add_modifier(Modifier::BOLD),
@@ -792,11 +793,11 @@ fn build_cell_top_title<'a>(
         Line::from(Span::styled(
             label,
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         ))
     } else if is_legal && max_width >= 6 {
-        Line::from(Span::styled(" 可落 ", Style::default().fg(Color::Yellow)))
+        Line::from(Span::styled(" 可落 ", Style::default().fg(th.accent)))
     } else {
         Line::default()
     }
@@ -811,6 +812,7 @@ fn render_occupied_interior(
     tile_bonus: i16,
     destroyed_here: bool,
     power_delta_here: Option<i64>,
+    th: &ThemePalette,
 ) {
     let def = app.card_def(card.id);
     let short_label = def.map(|d| d.short_name.as_str()).unwrap_or("Card");
@@ -819,12 +821,13 @@ fn render_occupied_interior(
 
     let name_style = Style::default()
         .fg(if destroyed_here {
-            Color::LightRed
+            th.negative
         } else if card.owner == Player::P1 {
-            Color::LightCyan
+            th.p1
         } else {
-            Color::LightRed
+            th.p2
         })
+        .bg(th.card_matte)
         .add_modifier(if destroyed_here {
             Modifier::BOLD
         } else {
@@ -836,13 +839,14 @@ fn render_occupied_interior(
         // Full 1:1 16x16 (.px v2) Halfblock sprite filling the 16x8 interior (name sits on bottom border!)
         if let Some(d) = def {
             let sprite = app.sprites.resolve(d);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 inner,
                 &sprite,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 short_label,
             );
         }
@@ -856,13 +860,14 @@ fn render_occupied_interior(
         };
         if let Some(d) = def {
             let sprite = app.sprites.resolve(d);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 sprite_area,
                 &sprite,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 short_label,
             );
         }
@@ -880,29 +885,27 @@ fn render_occupied_interior(
                 (
                     "✕ 摧毁预警".to_string(),
                     Style::default()
-                        .fg(Color::LightRed)
+                        .fg(th.negative)
+                        .bg(th.card_matte)
                         .add_modifier(Modifier::BOLD),
                 )
             } else if let Some(d) = power_delta_here {
                 (
                     format!("战力 {:+}", d),
                     Style::default()
-                        .fg(if d > 0 {
-                            Color::LightGreen
-                        } else {
-                            Color::LightRed
-                        })
+                        .fg(if d > 0 { th.positive } else { th.negative })
+                        .bg(th.card_matte)
                         .add_modifier(Modifier::BOLD),
                 )
             } else if tile_bonus != 0 {
                 (
                     format!("地形 {:+}", tile_bonus),
-                    Style::default().fg(Color::Yellow),
+                    Style::default().fg(th.accent).bg(th.card_matte),
                 )
             } else {
                 (
                     format!("#{:03} {short_label}", card.id),
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(th.text_muted).bg(th.card_matte),
                 )
             };
             draw_centered_text(frame.buffer_mut(), inner, foot_y, &foot_text, foot_style);
@@ -911,13 +914,14 @@ fn render_occupied_interior(
         // Exact 5- or 6-row Halfblock sprite (card name is already placed cleanly on bottom border!)
         if let Some(d) = def {
             let sprite = app.sprites.resolve(d);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 inner,
                 &sprite,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 short_label,
             );
         }
@@ -932,24 +936,20 @@ fn render_occupied_interior(
                 (
                     truncate_width("✕ 摧毁", inner.width as usize),
                     Style::default()
-                        .fg(Color::LightRed)
+                        .fg(th.negative)
                         .add_modifier(Modifier::BOLD),
                 )
             } else if let Some(d) = power_delta_here {
                 (
                     format!("Δ {:+}", d),
                     Style::default()
-                        .fg(if d > 0 {
-                            Color::LightGreen
-                        } else {
-                            Color::LightRed
-                        })
+                        .fg(if d > 0 { th.positive } else { th.negative })
                         .add_modifier(Modifier::BOLD),
                 )
             } else {
                 (
                     format!("#{:03}", card.id),
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(th.text_muted),
                 )
             };
             lines.push(Line::from(Span::styled(sub, sub_style)));
@@ -957,7 +957,7 @@ fn render_occupied_interior(
         if inner.height >= 3 {
             lines.push(Line::from(Span::styled(
                 truncate_width(short_label, inner.width as usize),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             )));
         }
         let y_pad = inner.height.saturating_sub(lines.len() as u16) / 2;
@@ -981,10 +981,11 @@ fn render_pawn_interior(
     is_cursor: bool,
     is_legal: bool,
     in_inf_preview: bool,
+    th: &ThemePalette,
 ) {
     let (sym, color, side_tag) = match owner {
-        Player::P1 => ("●", Color::LightGreen, "P1"),
-        Player::P2 => ("◆", Color::LightRed, "P2"),
+        Player::P1 => ("●", th.positive, "P1"),
+        Player::P2 => ("◆", th.p2, "P2"),
     };
 
     let pawn_count = pawns as usize;
@@ -1009,11 +1010,7 @@ fn render_pawn_interior(
         };
         lines.push(Line::from(Span::styled(
             rank_text,
-            Style::default().fg(if is_legal {
-                Color::Yellow
-            } else {
-                Color::DarkGray
-            }),
+            Style::default().fg(if is_legal { th.accent } else { th.text_dim }),
         )));
     }
 
@@ -1023,7 +1020,7 @@ fn render_pawn_interior(
             lines.push(Line::from(Span::styled(
                 truncate_width("Enter 确认", inner.width as usize),
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             )));
         } else if is_cursor
@@ -1042,7 +1039,7 @@ fn render_pawn_interior(
             };
             lines.push(Line::from(Span::styled(
                 truncate_width(&hint, inner.width as usize),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_muted),
             )));
         } else if in_inf_preview {
             lines.push(Line::from(Span::styled(
@@ -1051,7 +1048,7 @@ fn render_pawn_interior(
                 } else {
                     "● 夺格"
                 },
-                Style::default().fg(Color::Yellow),
+                Style::default().fg(th.accent),
             )));
         }
     }
@@ -1071,6 +1068,7 @@ fn render_neutral_interior(
     inner: Rect,
     in_inf_preview: bool,
     in_eff_preview: bool,
+    th: &ThemePalette,
 ) {
     let mid_y = inner.y + inner.height / 2;
     if in_inf_preview {
@@ -1079,9 +1077,7 @@ fn render_neutral_interior(
             inner,
             mid_y,
             "+●",
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
         );
     } else if in_eff_preview {
         draw_centered_text(
@@ -1089,7 +1085,7 @@ fn render_neutral_interior(
             inner,
             mid_y,
             "◆",
-            Style::default().fg(Color::LightRed),
+            Style::default().fg(th.p2),
         );
     } else {
         draw_centered_text(
@@ -1097,12 +1093,12 @@ fn render_neutral_interior(
             inner,
             mid_y,
             "·",
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         );
     }
 }
 
-/// Public lane score renderer reused by `screens/replay.rs`.
+/// Public lane score renderer reused by `screens/replay.rs` and other uniform-board screens.
 pub fn render_replay_lane_score(
     frame: &mut Frame,
     area: Rect,
@@ -1110,8 +1106,8 @@ pub fn render_replay_lane_score(
     player: Player,
     lane_powers: [i64; 2],
     lane_bonuses: [i64; 2],
+    th: &ThemePalette,
 ) {
-    let default_th = crate::theme::ThemeId::Wireframe.palette();
     render_lane_score(
         frame,
         area,
@@ -1124,7 +1120,7 @@ pub fn render_replay_lane_score(
         None,
         false,
         Locale::ZhCn,
-        &default_th,
+        th,
     );
 }
 
@@ -1141,19 +1137,20 @@ pub fn render_replay_board_cell(
     is_played_here: bool,
     is_cursor: bool,
 ) {
+    let th = app.theme.palette();
     let tile = &game.board[row][col];
     let border_color = if is_played_here {
-        Color::LightYellow
+        th.border_focus
     } else if is_cursor {
-        Color::White
+        th.text
     } else if let Some(card) = &tile.card {
         if card.owner == Player::P1 {
-            Color::Cyan
+            th.p1
         } else {
-            Color::Red
+            th.p2
         }
     } else {
-        Color::DarkGray
+        th.border_subtle
     };
 
     let border_type = if is_played_here || is_cursor {
@@ -1173,12 +1170,19 @@ pub fn render_replay_board_cell(
         None,
         None,
         area.width.saturating_sub(2) as usize,
+        &th,
     );
 
+    let tile_bg = if tile.card.is_some() {
+        th.card_matte
+    } else {
+        th.panel_bg
+    };
     let mut block = Block::default()
         .borders(Borders::ALL)
         .border_type(border_type)
         .border_style(Style::default().fg(border_color))
+        .style(Style::default().bg(tile_bg))
         .title(top_title);
 
     let predicted_inner_w = area.width.saturating_sub(2);
@@ -1192,9 +1196,9 @@ pub fn render_replay_board_cell(
             predicted_inner_w.saturating_sub(2) as usize,
         );
         let color = if card.owner == Player::P1 {
-            Color::LightCyan
+            th.p1
         } else {
-            Color::LightRed
+            th.p2
         };
         block = block.title_bottom(
             Line::from(Span::styled(
@@ -1212,10 +1216,12 @@ pub fn render_replay_board_cell(
     }
 
     if let Some(card) = &tile.card {
-        render_occupied_interior(frame, app, inner, card, tile.tile_bonus, false, None);
+        render_occupied_interior(frame, app, inner, card, tile.tile_bonus, false, None, &th);
     } else if let Some(owner) = tile.owner {
-        render_pawn_interior(frame, app, inner, owner, tile.pawns, false, false, false);
+        render_pawn_interior(
+            frame, app, inner, owner, tile.pawns, false, false, false, &th,
+        );
     } else {
-        render_neutral_interior(frame, inner, false, false);
+        render_neutral_interior(frame, inner, false, false, &th);
     }
 }

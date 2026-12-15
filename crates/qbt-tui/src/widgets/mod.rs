@@ -2,10 +2,12 @@
 //! Modular TUI widgets, CJK-safe formatting helpers, bilingual text helpers, and OSC 52 clipboard.
 
 pub mod board;
+pub mod button_bar;
 pub mod hand;
 pub mod inspector;
 pub mod multipv;
 pub mod pattern5x5;
+pub mod rb_dossier;
 
 use qbt_core::{
     CardCatalog, CardDef, Locale, Placement, describe_abilities, localized_placement_help,

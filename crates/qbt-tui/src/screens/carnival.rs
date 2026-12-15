@@ -7,25 +7,31 @@
 //!   `verify_puzzle_solvable`, and `[E]` `QBP1-` export (with OSC 52 clipboard).
 
 use crate::app::{App, PlayInputState};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::ui::render_status_bar;
 use crate::widgets::{
     board::{compute_board_geometry, render_replay_board_cell, render_replay_lane_score},
+    button_bar::{ButtonOrientation, ButtonSpec, render_button_bar},
     card_ability_inline, cost_label, cost_short, draw_centered_text,
     pattern5x5::render_pattern_5x5,
-    tr, truncate_ellipsis, truncate_width,
+    rb_dossier::{
+        DossierHeaderSpec, DossierIdentitySpec, DossierListRow, DossierRewardSpec,
+        DossierRowStatus, DossierTabItem, render_dossier_header, render_dossier_list,
+        render_dossier_panel,
+    },
+    tr, tr4, truncate_ellipsis, truncate_width,
 };
 use qbt_core::{
-    COLS, CardCatalog, CustomBoardTile, CustomPuzzleSpec, Locale, MAX_PUZZLE_TITLE_CHARS,
-    MovePreview, Phase, Placement, Player, Position, PuzzleActionMode, PuzzleCatalog,
-    PuzzleDefinition, PuzzleSession, PuzzleStatus, PuzzleWinCondition, PuzzleWinningMove, ROWS,
-    Rarity, RulesVersion, export_position, legal_moves_with_catalog, score_breakdown_with_catalog,
-    simulate_move_preview_with_catalog,
+    COLS, CardCatalog, CareerCatalog, CareerUnlockKind, CustomBoardTile, CustomPuzzleSpec, Locale,
+    MAX_PUZZLE_TITLE_CHARS, MovePreview, Phase, Placement, Player, Position, PuzzleActionMode,
+    PuzzleCatalog, PuzzleDefinition, PuzzleSession, PuzzleStatus, PuzzleWinCondition,
+    PuzzleWinningMove, ROWS, Rarity, RulesVersion, export_position, legal_moves_with_catalog,
+    score_breakdown_with_catalog, simulate_move_preview_with_catalog,
 };
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
 };
@@ -97,6 +103,7 @@ pub struct CarnivalPlayState {
     pub hint_move: Option<PuzzleWinningMove>,
     pub hint_text: Option<String>,
     pub last_export_code: Option<String>,
+    pub result_cursor: usize,
 }
 
 impl CarnivalPlayState {
@@ -118,6 +125,7 @@ impl CarnivalPlayState {
             hint_move: None,
             hint_text: None,
             last_export_code: None,
+            result_cursor: 0,
         })
     }
 
@@ -209,7 +217,7 @@ pub fn render_carnival(frame: &mut Frame, app: &mut App, area: Rect) {
 
 fn render_carnival_select(frame: &mut Frame, app: &mut App, area: Rect) {
     let compact = area.height < 28 || area.width < 100;
-    let top_h: u16 = if compact { 2 } else { 3 };
+    let top_h: u16 = if compact { 2 } else { 4 };
 
     let root = Layout::default()
         .direction(Direction::Vertical)
@@ -233,14 +241,52 @@ fn render_carnival_select(frame: &mut Frame, app: &mut App, area: Rect) {
         .filter(|p| app.storage.is_puzzle_cleared(&p.id))
         .count();
 
-    render_select_header(frame, app, root[0], cleared_count, total_puzzles, compact);
+    // 1. Unified Royal Header + Clickable Chapter Tabs
+    let tabs: Vec<DossierTabItem> = CarnivalChapterFilter::ALL
+        .iter()
+        .map(|&filter| DossierTabItem {
+            label: filter.label(app.locale).to_string(),
+            active: filter == app.carnival_filter,
+            locked: false,
+            danger: false,
+        })
+        .collect();
+    let header_spec = DossierHeaderSpec {
+        title: tr4(
+            app.locale,
+            "卡牌嘉年华 · 22 关残局解谜",
+            "卡牌嘉年華 · 22 關殘局解謎",
+            "CARD CARNIVAL · 22 PUZZLES",
+            "カードカーニバル · 全22問パズル",
+        ),
+        frame_title: tr4(
+            app.locale,
+            " QUEEN'S BLOOD · 卡牌嘉年华 · [↑/↓]选关 [F/Tab]切章节 [I]导入QBP1 [Esc]返回 ",
+            " QUEEN'S BLOOD · 卡牌嘉年華 · [↑/↓]選關 [F/Tab]切章節 [I]匯入QBP1 [Esc]返回 ",
+            " QUEEN'S BLOOD · Card Carnival · [Up/Dn]Select [F/Tab]Ch [I]QBP1 [Esc]Back ",
+            " QUEEN'S BLOOD · カードカーニバル · [↑/↓]選択 [F/Tab]章 [I]QBP1 [Esc]戻る ",
+        ),
+        progress_badge: format!("★ {cleared_count}/{total_puzzles}"),
+        progress_complete: cleared_count == total_puzzles,
+        extra_spans: Vec::new(),
+        show_career_pill: true,
+    };
+    let tab_rects = render_dossier_header(frame, app, root[0], &header_spec, &tabs, compact);
+    for (idx, r) in tab_rects.into_iter().enumerate() {
+        if let Some(&filter) = CarnivalChapterFilter::ALL.get(idx)
+            && r.width > 0
+            && r.height > 0
+        {
+            app.hit_map.carnival_filter_tabs.push((filter, r));
+        }
+    }
 
     let left_w: u16 = if area.width >= 132 {
-        48
+        46
     } else if area.width >= 104 {
-        40
+        38
     } else {
-        32
+        30
     };
     let body = Layout::default()
         .direction(Direction::Horizontal)
@@ -258,58 +304,6 @@ fn render_carnival_select(frame: &mut Frame, app: &mut App, area: Rect) {
     render_status_bar(frame, app, root[2]);
 }
 
-fn render_select_header(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    cleared: usize,
-    total: usize,
-    compact: bool,
-) {
-    let line = Line::from(vec![
-        Span::styled(
-            tr(
-                app.locale,
-                " 卡牌嘉年华 · 22 关残局 ",
-                " CARD CARNIVAL · 22 PUZZLES ",
-            ),
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled("│ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(
-            format!("★ {cleared}/{total}"),
-            Style::default()
-                .fg(if cleared == total {
-                    Color::LightGreen
-                } else {
-                    Color::LightCyan
-                })
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(
-            format!("[F] {}  [I] QBP1-", app.carnival_filter.label(app.locale)),
-            Style::default().fg(Color::Gray),
-        ),
-    ]);
-
-    if compact {
-        frame.render_widget(Paragraph::new(line), area);
-    } else {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray))
-            .title(tr(
-                app.locale,
-                " Card Carnival · [↑/↓]选关 [F]章节 [Enter]挑战 [I]导入QBP1 [Esc]返回 ",
-                " Card Carnival · [Up/Dn]Select [F]Chapter [Enter]Play [I]Import QBP1 [Esc]Back ",
-            ));
-        frame.render_widget(Paragraph::new(line).block(block), area);
-    }
-}
-
 fn render_puzzle_list(
     frame: &mut Frame,
     app: &mut App,
@@ -317,91 +311,54 @@ fn render_puzzle_list(
     catalog: &PuzzleCatalog,
     filtered: &[usize],
 ) {
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::White))
-        .title(format!(
-            " {} ({}) ",
-            tr(app.locale, "残局目录", "Puzzles"),
-            filtered.len()
-        ));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    if inner.height < 2 || inner.width < 10 {
-        return;
-    }
+    let th = app.theme.palette();
+    let rows: Vec<DossierListRow> = filtered
+        .iter()
+        .map(|&p_idx| {
+            let def = &catalog.all()[p_idx];
+            let cleared = app.storage.is_puzzle_cleared(&def.id);
+            DossierListRow {
+                title: catalog.title(&def.id, app.locale).to_string(),
+                subtitle: catalog.category_label(def.category, app.locale).to_string(),
+                right_badge: format!("C{:02}", def.chapter),
+                status: if cleared {
+                    DossierRowStatus::Cleared
+                } else {
+                    DossierRowStatus::Available
+                },
+                right_badge_color: None,
+                section_divider: None,
+            }
+        })
+        .collect();
 
-    // Chapter filter strip on first row
-    let mut tab_x = inner.x;
-    for filter in CarnivalChapterFilter::ALL {
-        let lbl = format!(" {} ", filter.label(app.locale));
-        let active = filter == app.carnival_filter;
-        let w = (unicode_width::UnicodeWidthStr::width(lbl.as_str()) as u16)
-            .min(inner.x + inner.width - tab_x);
-        if w == 0 {
-            break;
+    let hits = render_dossier_list(
+        frame,
+        area,
+        tr4(
+            app.locale,
+            "残局目录",
+            "殘局目錄",
+            "Puzzle List",
+            "パズル一覧",
+        ),
+        &rows,
+        app.carnival_cursor,
+        !app.carnival_select_focus_bar,
+        1,
+        &th,
+        Some(tr4(
+            app.locale,
+            "[F/Tab]切章节 · [↓]操作栏",
+            "[F/Tab]切章節 · [↓]操作欄",
+            "[F/Tab]Chapter · [Dn]Actions",
+            "[F/Tab]章切替 · [↓]操作バー",
+        )),
+    );
+    for (row_idx, rect) in hits {
+        if let Some(&p_idx) = filtered.get(row_idx) {
+            app.hit_map.carnival_rows.push((p_idx, rect));
         }
-        let rect = Rect::new(tab_x, inner.y, w, 1);
-        app.hit_map.carnival_filter_tabs.push((filter, rect));
-        let style = if active {
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::Gray)
-        };
-        frame
-            .buffer_mut()
-            .set_string(tab_x, inner.y, truncate_width(&lbl, w as usize), style);
-        tab_x = tab_x.saturating_add(w + 1);
-        if tab_x >= inner.x + inner.width {
-            break;
-        }
-    }
-
-    let list_y = inner.y + 1;
-    let visible = inner.height.saturating_sub(1) as usize;
-    if visible == 0 || filtered.is_empty() {
-        return;
-    }
-
-    let cursor = app.carnival_cursor.min(filtered.len().saturating_sub(1));
-    let scroll = if cursor >= visible {
-        cursor + 1 - visible
-    } else {
-        0
-    };
-
-    for (slot, &p_idx) in filtered.iter().skip(scroll).take(visible).enumerate() {
-        let def = &catalog.all()[p_idx];
-        let y = list_y + slot as u16;
-        let row_rect = Rect::new(inner.x, y, inner.width, 1);
-        app.hit_map.carnival_rows.push((p_idx, row_rect));
-
-        let selected = scroll + slot == cursor;
-        let cleared = app.storage.is_puzzle_cleared(&def.id);
-        let mark = if cleared { "★" } else { "·" };
-        let cur = if selected { ">" } else { " " };
-        let title = catalog.title(&def.id, app.locale);
-        let line_text = format!("{cur}{mark} C{:02} {title}", def.chapter);
-
-        let style = if selected {
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD)
-        } else if cleared {
-            Style::default().fg(Color::LightGreen)
-        } else {
-            Style::default().fg(Color::White)
-        };
-        frame.buffer_mut().set_string(
-            inner.x,
-            y,
-            truncate_ellipsis(&line_text, inner.width as usize),
-            style,
-        );
     }
 }
 
@@ -413,197 +370,299 @@ fn render_puzzle_preview(
     filtered: &[usize],
     compact: bool,
 ) {
-    let outer = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::DarkGray))
-        .title(tr(
-            app.locale,
-            " 残局详情与固定手牌 ",
-            " Puzzle Briefing & Fixed Hand ",
-        ));
-    let inner = outer.inner(area);
-    frame.render_widget(outer, area);
-
-    if inner.height < 4 || inner.width < 20 {
-        return;
-    }
-
     let Some(&p_idx) = filtered.get(app.carnival_cursor.min(filtered.len().saturating_sub(1)))
     else {
         return;
     };
+    let th = app.theme.palette();
     let def = &catalog.all()[p_idx];
     let cleared = app.storage.is_puzzle_cleared(&def.id);
     let title = catalog.title(&def.id, app.locale);
     let hint = catalog.hint(&def.id, app.locale).unwrap_or("");
     let cat_lbl = catalog.category_label(def.category, app.locale);
+    let lead_card_id = def.initial.hands.first().and_then(|h| h.first()).copied();
 
-    let v = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(if compact { 5 } else { 7 }),
-            Constraint::Min(4),
-            Constraint::Length(3),
-        ])
-        .split(inner);
-
-    let status_badge = if cleared {
-        Span::styled(
-            tr(app.locale, " [★ 已通关]", " [★ CLEARED]"),
-            Style::default()
-                .fg(Color::LightGreen)
-                .add_modifier(Modifier::BOLD),
-        )
-    } else {
-        Span::styled(
-            tr(app.locale, " [未通关]", " [UNSOLVED]"),
-            Style::default().fg(Color::DarkGray),
-        )
+    let identity = DossierIdentitySpec {
+        portrait_card_id: lead_card_id,
+        title: title.to_string(),
+        status_badge: if cleared {
+            tr4(
+                app.locale,
+                "[★ 已通关]",
+                "[★ 已通關]",
+                "[★ CLEARED]",
+                "[★ クリア済]",
+            )
+            .to_string()
+        } else {
+            tr4(
+                app.locale,
+                "[未解谜]",
+                "[未解謎]",
+                "[UNSOLVED]",
+                "[未クリア]",
+            )
+            .to_string()
+        },
+        status_color: if cleared { th.positive } else { th.warning },
+        meta_line: format!(
+            "Ch {} · {cat_lbl} · {}: {}",
+            def.chapter,
+            tr4(app.locale, "固定手牌", "固定手牌", "Hand", "固定手札"),
+            def.initial.hands[0].len()
+        ),
+        difficulty_stars: Some(if def.chapter >= 12 {
+            "★★★★☆"
+        } else {
+            "★★☆☆☆"
+        }),
+        style_tag: None,
+        banter_quote: Some(if hint.is_empty() {
+            tr4(
+                app.locale,
+                "用固定手牌完成落子并使己方总分高于对手。",
+                "用固定手牌完成落子並使己方總分高於對手。",
+                "Play your fixed hand and finish ahead on points.",
+                "固定手札を駆使して相手より高い得点で勝利しよう。",
+            )
+            .to_string()
+        } else {
+            hint.to_string()
+        }),
+        alert_line: None,
+        is_boss: false,
     };
 
-    let info_lines = vec![
-        Line::from(vec![
-            Span::styled(
-                title.to_string(),
-                Style::default()
-                    .fg(Color::LightYellow)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            status_badge,
-        ]),
-        Line::from(vec![
-            Span::styled(
-                format!("Ch {} · {cat_lbl}", def.chapter),
-                Style::default().fg(Color::LightCyan),
-            ),
-            Span::styled("  │  ", Style::default().fg(Color::DarkGray)),
-            Span::styled(
-                format!(
-                    "{}: {}",
-                    tr(app.locale, "固定手牌", "Hand"),
-                    def.initial.hands[0].len()
-                ),
-                Style::default().fg(Color::White),
-            ),
-        ]),
-        Line::from(Span::styled(
-            if hint.is_empty() {
-                tr(
+    let grant = CareerCatalog::embedded().grant_for(CareerUnlockKind::Carnival, &def.id);
+    let reward_card = grant
+        .and_then(|g| g.reward_card_id.or_else(|| g.cards.first().copied()))
+        .or(lead_card_id);
+    let reward = if let Some(cid) = reward_card {
+        let count_cards = grant.map(|g| g.cards.len()).unwrap_or(1);
+        DossierRewardSpec::Card {
+            section_title: tr4(
+                app.locale,
+                "首次通关战利品",
+                "首次通關戰利品",
+                "First-Clear Reward",
+                "初回クリア報酬",
+            )
+            .to_string(),
+            card_id: cid,
+            extra_note: if grant.is_some() {
+                match app.locale {
+                    Locale::ZhCn => {
+                        format!(
+                            "嘉年华第 {} 章残局通关奖励（解锁 {count_cards} 张卡）",
+                            def.chapter
+                        )
+                    }
+                    Locale::ZhTw => {
+                        format!(
+                            "嘉年華第 {} 章殘局通關獎勵（解鎖 {count_cards} 張卡）",
+                            def.chapter
+                        )
+                    }
+                    Locale::En => format!(
+                        "Card Carnival Ch {} clear reward ({count_cards} card(s))",
+                        def.chapter
+                    ),
+                    Locale::Ja => format!(
+                        "カーニバル第{}章クリア報酬（{}枚解放）",
+                        def.chapter, count_cards
+                    ),
+                }
+            } else {
+                tr4(
                     app.locale,
-                    "用固定手牌完成落子并使己方总分高于对手。",
-                    "Play your fixed hand and finish ahead on points.",
+                    "开局按 [H] 可调用 DFS 求解器提示下一步正解，[E] 导出 QBP1-",
+                    "開局按 [H] 可呼叫 DFS 求解器提示下一步正解，[E] 匯出 QBP1-",
+                    "Press [H] in-game for DFS solver hint, [E] to export QBP1-",
+                    "対局中 [H] でDFS解析ヒント、[E] で QBP1- 書き出し",
+                )
+                .to_string()
+            },
+            obtained: cleared,
+            status_label: if cleared {
+                tr4(
+                    app.locale,
+                    "[已获得 ✓]",
+                    "[已獲得 ✓]",
+                    "[OBTAINED ✓]",
+                    "[獲得済 ✓]",
                 )
                 .to_string()
             } else {
-                hint.to_string()
+                tr4(
+                    app.locale,
+                    "[首次通关解锁 ★]",
+                    "[首次通關解鎖 ★]",
+                    "[FIRST-CLEAR UNLOCK ★]",
+                    "[初クリアで解放 ★]",
+                )
+                .to_string()
             },
-            Style::default().fg(Color::Gray),
-        )),
+        }
+    } else {
+        DossierRewardSpec::Banner {
+            section_title: tr4(
+                app.locale,
+                "残局通关记录",
+                "殘局通關記錄",
+                "Puzzle Mastery",
+                "クリア状況",
+            )
+            .to_string(),
+            headline: if cleared {
+                tr4(
+                    app.locale,
+                    "★ 已解开本关残局",
+                    "★ 已解開本關殘局",
+                    "★ Puzzle Solved",
+                    "★ クリア済",
+                )
+                .to_string()
+            } else {
+                tr4(
+                    app.locale,
+                    "● 待挑战残局",
+                    "● 待挑戰殘局",
+                    "● Ready to Solve",
+                    "● 挑戦可能",
+                )
+                .to_string()
+            },
+            headline_color: if cleared { th.positive } else { th.accent },
+            detail: tr4(
+                app.locale,
+                "局内 [H] DFS 求解提示 · [R] 秒重开",
+                "局內 [H] DFS 求解提示 · [R] 秒重開",
+                "[H] DFS Hint · [R] Instant Retry",
+                "[H] 解析ヒント・[R] 即リトライ",
+            )
+            .to_string(),
+            progress_ratio: None,
+        }
+    };
+
+    let btns = [
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[Enter] 开始解谜",
+                "[Enter] 開始解謎",
+                "[Enter] Play Puzzle",
+                "[Enter] 挑戦開始",
+            ),
+            th.accent,
+        ),
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[I] 导入 QBP1-",
+                "[I] 匯入 QBP1-",
+                "[I] Import QBP1-",
+                "[I] QBP1読込",
+            ),
+            th.accent_alt,
+        ),
     ];
 
-    let lead_card = def
-        .initial
-        .hands
-        .first()
-        .and_then(|h| h.first())
-        .and_then(|&id| app.card_def(id));
-    if !compact && v[0].width >= 48 && v[0].height >= 6 && lead_card.is_some() {
-        let top_h = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([Constraint::Length(14), Constraint::Min(28)])
-            .split(v[0]);
-        if let Some(card) = lead_card {
-            let spr = app.sprites.resolve(card);
-            render_sprite(
-                frame.buffer_mut(),
-                top_h[0],
-                &spr,
-                SpriteSize::Mini12,
-                app.graphics,
-                app.backdrop,
-                &card.short_name,
-            );
-        }
-        frame.render_widget(
-            Paragraph::new(info_lines).wrap(Wrap { trim: true }),
-            top_h[1],
-        );
-    } else {
-        frame.render_widget(Paragraph::new(info_lines).wrap(Wrap { trim: true }), v[0]);
-    }
+    let tile_count = def.initial.board.as_ref().map(|b| b.len()).unwrap_or(0);
+    let fixed_hand = &def.initial.hands[0];
 
-    // Fixed hand listing + initial board tile summary
-    let hand_block = Block::default()
-        .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
-        .title(tr(app.locale, " 可用手牌列表 ", " Fixed Hand Cards "));
-    let h_inner = hand_block.inner(v[1]);
-    frame.render_widget(hand_block, v[1]);
-    if h_inner.height > 0 && h_inner.width > 0 {
-        let mut lines = Vec::new();
-        for (i, &id) in def.initial.hands[0].iter().enumerate() {
-            if let Some(card) = app.card_def(id) {
-                lines.push(Line::from(vec![
-                    Span::styled(format!("[{}] ", i + 1), Style::default().fg(Color::Yellow)),
-                    Span::styled(
-                        format!("{:<2} P:{:<2} ", cost_short(card), card.power),
-                        Style::default().fg(Color::LightCyan),
-                    ),
-                    Span::styled(
-                        app.card_name(id),
-                        Style::default().fg(if card.rarity == Rarity::Legendary {
-                            Color::Magenta
-                        } else {
-                            Color::White
-                        }),
-                    ),
-                ]));
+    let rects = render_dossier_panel(
+        frame,
+        app,
+        area,
+        tr4(
+            app.locale,
+            "残局情报与固定手牌",
+            "殘局情報與固定手牌",
+            "Puzzle Dossier & Fixed Hand",
+            "パズル詳細・固定手札",
+        ),
+        &identity,
+        tr4(
+            app.locale,
+            "可用固定手牌与棋盘简报",
+            "可用固定手牌與棋盤簡報",
+            "Fixed Hand & Opening Board",
+            "固定手札・初期盤面",
+        ),
+        |frame, mid_area, th| {
+            let mut lines = Vec::new();
+            for (i, &id) in fixed_hand.iter().enumerate() {
+                if let Some(card) = app.card_def(id) {
+                    let cost_col = if card.placement == Placement::Replace {
+                        th.replace_badge
+                    } else {
+                        th.p1
+                    };
+                    let name_col = if card.rarity == Rarity::Legendary {
+                        th.accent
+                    } else {
+                        th.text
+                    };
+                    lines.push(Line::from(vec![
+                        Span::styled(
+                            format!("[{}] ", i + 1),
+                            Style::default().fg(th.warning).bg(th.panel_bg),
+                        ),
+                        Span::styled(
+                            format!("{:<2} ", cost_short(card)),
+                            Style::default()
+                                .fg(cost_col)
+                                .bg(th.panel_bg)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        Span::styled(
+                            format!("P:{:<2} ", card.power),
+                            Style::default().fg(th.p1).bg(th.panel_bg),
+                        ),
+                        Span::styled(
+                            app.card_name(id),
+                            Style::default().fg(name_col).bg(th.panel_bg),
+                        ),
+                    ]));
+                }
             }
-        }
-        let tile_count = def.initial.board.as_ref().map(|b| b.len()).unwrap_or(0);
-        lines.push(Line::from(Span::styled(
-            format!(
-                "{}: {tile_count}  │  {}",
-                tr(app.locale, "预设格子数", "Preset tiles"),
-                tr(
-                    app.locale,
-                    "开局后按 [H] 可调用求解器提示正解，[E] 导出 QBP1-",
-                    "Press [H] in-game for DFS solver hint, [E] to export QBP1-"
-                )
-            ),
-            Style::default().fg(Color::DarkGray),
-        )));
-        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), h_inner);
-    }
-
-    // Action buttons: [Enter] Start | [I] Import QBP1-
-    let btn_w = (v[2].width.saturating_sub(2) / 2).max(12);
-    let r_start = Rect::new(v[2].x, v[2].y, btn_w, 3);
-    let r_imp = Rect::new(
-        v[2].x + btn_w + 1,
-        v[2].y,
-        v[2].width.saturating_sub(btn_w + 1),
-        3,
+            lines.push(Line::from(Span::styled(
+                format!(
+                    "{}: {tile_count}  │  {}",
+                    tr4(
+                        app.locale,
+                        "预设格子数",
+                        "預設格子數",
+                        "Preset tiles",
+                        "初期マス数"
+                    ),
+                    tr4(
+                        app.locale,
+                        "局内 [H] DFS正解提示 · [E] 导出QBP1-",
+                        "局內 [H] DFS正解提示 · [E] 匯出QBP1-",
+                        "[H] DFS Hint · [E] Export QBP1-",
+                        "[H] 解析ヒント · [E] QBP1出力"
+                    )
+                ),
+                Style::default().fg(th.text_dim).bg(th.panel_bg),
+            )));
+            frame.render_widget(
+                Paragraph::new(lines)
+                    .style(Style::default().bg(th.panel_bg))
+                    .wrap(Wrap { trim: true }),
+                mid_area,
+            );
+        },
+        &reward,
+        None,
+        &btns,
+        app.carnival_select_btn_cursor.min(1),
+        app.carnival_select_focus_bar,
+        compact,
     );
-    app.hit_map.carnival_btn_start = Some(r_start);
-    app.hit_map.carnival_btn_import = Some(r_imp);
-
-    render_btn(
-        frame,
-        r_start,
-        tr(app.locale, "[Enter] 开始挑战", "[Enter] Play Puzzle"),
-        BorderType::Double,
-        Color::LightYellow,
-        true,
-    );
-    render_btn(
-        frame,
-        r_imp,
-        tr(app.locale, "[I] 导入 QBP1- 残局码", "[I] Import QBP1- Code"),
-        BorderType::Rounded,
-        Color::LightCyan,
-        false,
-    );
+    app.hit_map.carnival_btn_start = rects.first().copied();
+    app.hit_map.carnival_btn_import = rects.get(1).copied();
 }
 
 fn render_carnival_play(frame: &mut Frame, app: &mut App, area: Rect) {
@@ -693,6 +752,8 @@ fn render_carnival_play(frame: &mut Frame, app: &mut App, area: Rect) {
 
     if snap.phase != Phase::Playing {
         render_carnival_result_overlay(frame, app, body[0], title, &snap, &score);
+    } else {
+        app.hit_map.carnival_result_btns.clear();
     }
 
     render_status_bar(frame, app, root[2]);
@@ -709,39 +770,38 @@ fn render_play_header(
     score: &qbt_core::ScoreBreakdown,
     compact: bool,
 ) {
+    let th = app.theme.palette();
     let status_span = match snap.result.as_ref().map(|r| r.status) {
         None => {
             if snap.score.winner == Some(Player::P1) {
                 Span::styled(
                     tr(app.locale, "[★ 达标! 按P结算]", "[★ WIN READY! Press P]"),
                     Style::default()
-                        .fg(Color::LightGreen)
+                        .fg(th.positive)
                         .add_modifier(Modifier::BOLD),
                 )
             } else {
                 Span::styled(
                     format!("[{} {legal_count}]", tr(app.locale, "可落子", "Moves")),
-                    Style::default().fg(Color::LightCyan),
+                    Style::default().fg(th.p1),
                 )
             }
         }
         Some(PuzzleStatus::Passed) => Span::styled(
             tr(app.locale, "[★ 通关成功!]", "[★ PASSED!]"),
             Style::default()
-                .fg(Color::LightGreen)
+                .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         ),
         Some(PuzzleStatus::Failed) => Span::styled(
             tr(app.locale, "[✕ 挑战失败]", "[✕ FAILED]"),
             Style::default()
-                .fg(Color::LightRed)
+                .fg(th.negative)
                 .add_modifier(Modifier::BOLD),
         ),
         Some(PuzzleStatus::Draw) => Span::styled(
             tr(app.locale, "[= 平局未过关]", "[= DRAW]"),
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
         ),
     };
 
@@ -749,24 +809,20 @@ fn render_play_header(
         Span::styled(
             format!(" ★ {} ", truncate_ellipsis(title, 26)),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled("│ ", Style::default().fg(Color::DarkGray)),
+        Span::styled("│ ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!("P1 {:>2}", score.scores[0]),
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         ),
-        Span::raw(" vs "),
+        Span::styled(" vs ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!("{:<2} OPP", score.scores[1]),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         status_span,
     ]);
 
@@ -775,7 +831,8 @@ fn render_play_header(
     } else {
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray))
+            .border_style(Style::default().fg(th.border))
+            .style(Style::default().bg(th.panel_bg))
             .title(tr(
                 app.locale,
                 " Card Carnival · [R]重开 [H]求解提示 [E]导出QBP1 [P]结算 [Esc]选关 ",
@@ -792,6 +849,7 @@ fn render_carnival_board(
     play: &CarnivalPlayState,
     score: &qbt_core::ScoreBreakdown,
 ) {
+    let th = app.theme.palette();
     let board_active = matches!(
         play.play_state,
         PlayInputState::PlaceCard | PlayInputState::InspectBoard
@@ -804,10 +862,11 @@ fn render_carnival_board(
             BorderType::Plain
         })
         .border_style(Style::default().fg(match play.play_state {
-            PlayInputState::PlaceCard => Color::LightYellow,
-            PlayInputState::InspectBoard => Color::LightCyan,
-            PlayInputState::SelectCard => Color::DarkGray,
+            PlayInputState::PlaceCard => th.accent,
+            PlayInputState::InspectBoard => th.border_focus,
+            PlayInputState::SelectCard => th.border,
         }))
+        .style(Style::default().bg(th.panel_bg))
         .title(match (app.locale, play.play_state) {
             (Locale::ZhCn, PlayInputState::SelectCard) => {
                 " 残局 3×5 棋盘 [选牌态 · Tab/I检视 · H提示 · R重开] "
@@ -867,7 +926,7 @@ fn render_carnival_board(
                 Rect::new(col_x, header_y, geom.cell_w, 1),
                 header_y,
                 &format!("C{}", c + 1),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             );
         }
     }
@@ -905,6 +964,7 @@ fn render_carnival_board(
             Player::P1,
             score.rows[r],
             score.bonuses[r],
+            &th,
         );
         render_replay_lane_score(
             frame,
@@ -913,6 +973,7 @@ fn render_carnival_board(
             Player::P2,
             score.rows[r],
             score.bonuses[r],
+            &th,
         );
 
         for c in 0..COLS {
@@ -932,8 +993,8 @@ fn render_carnival_board(
                     cell_rect.y,
                     "★HINT",
                     Style::default()
-                        .fg(Color::Black)
-                        .bg(Color::LightYellow)
+                        .fg(th.select_fg)
+                        .bg(th.select_bg)
                         .add_modifier(Modifier::BOLD),
                 );
             } else if is_legal && !is_cursor && cell_rect.width >= 6 {
@@ -942,7 +1003,7 @@ fn render_carnival_board(
                     cell_rect.y,
                     "[+]",
                     Style::default()
-                        .fg(Color::LightGreen)
+                        .fg(th.positive)
                         .add_modifier(Modifier::BOLD),
                 );
             }
@@ -957,6 +1018,7 @@ fn render_carnival_hand(
     play: &CarnivalPlayState,
     compact: bool,
 ) {
+    let th = app.theme.palette();
     let hand = &play.session.game().hands[0];
     let hand_active = play.play_state == PlayInputState::SelectCard;
     let outer = Block::default()
@@ -967,10 +1029,11 @@ fn render_carnival_hand(
             BorderType::Plain
         })
         .border_style(Style::default().fg(if hand_active {
-            Color::LightCyan
+            th.border_focus
         } else {
-            Color::DarkGray
+            th.border
         }))
+        .style(Style::default().bg(th.panel_bg))
         .title(format!(
             " {} ({}) [←/→ · Enter/1-{} {}] ",
             tr(app.locale, "固定手牌", "Fixed Hand"),
@@ -1029,21 +1092,26 @@ fn render_carnival_hand(
         app.hit_map.hand_slots.push(rect);
 
         let border_color = if is_selected {
-            Color::LightYellow
+            th.border_focus
         } else if is_hint_card {
-            Color::LightGreen
+            th.positive
         } else if is_cursor {
-            Color::LightCyan
-        } else if def.rarity == Rarity::Legendary {
-            Color::Magenta
+            th.p1
+        } else if def.rarity == Rarity::Legendary || def.placement == Placement::Replace {
+            th.replace_badge
         } else {
-            Color::Gray
+            th.border
         };
 
         let title_tag = if is_hint_card {
             format!(" [{}]★ ", idx + 1)
         } else {
             format!(" [{}] ", idx + 1)
+        };
+        let card_bg = if is_selected || is_cursor {
+            th.select_bg
+        } else {
+            th.card_matte
         };
         let card_block = Block::default()
             .borders(Borders::ALL)
@@ -1053,6 +1121,7 @@ fn render_carnival_hand(
                 BorderType::Rounded
             })
             .border_style(Style::default().fg(border_color))
+            .style(Style::default().bg(card_bg))
             .title(title_tag);
         let c_in = card_block.inner(rect);
         frame.render_widget(card_block, rect);
@@ -1065,11 +1134,12 @@ fn render_carnival_hand(
             c_in.y,
             truncate_ellipsis(&app.card_name(def.id), c_in.width as usize),
             Style::default()
-                .fg(if is_selected {
-                    Color::LightYellow
+                .fg(if is_selected || is_cursor {
+                    th.select_fg
                 } else {
-                    Color::White
+                    th.text
                 })
+                .bg(card_bg)
                 .add_modifier(Modifier::BOLD),
         );
         if c_in.height >= 2 {
@@ -1078,11 +1148,16 @@ fn render_carnival_hand(
             } else {
                 format!("R{}", def.cost)
             };
+            let stat_col = if def.placement == Placement::Replace {
+                th.replace_badge
+            } else {
+                th.p1
+            };
             frame.buffer_mut().set_string(
                 c_in.x,
                 c_in.y + 1,
                 truncate_width(&format!("{cost}  P:{}", def.power), c_in.width as usize),
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(stat_col).bg(card_bg),
             );
         }
     }
@@ -1100,9 +1175,11 @@ fn render_carnival_inspector(
     preview: Option<&MovePreview>,
     compact: bool,
 ) {
+    let th = app.theme.palette();
     let outer = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
             " 残局提示与卡牌检视 ",
@@ -1154,48 +1231,50 @@ fn render_carnival_inspector(
                     .direction(Direction::Horizontal)
                     .constraints([Constraint::Length(25), Constraint::Min(11)])
                     .split(v[0]);
-                render_sprite(
+                render_sprite_on_bg(
                     frame.buffer_mut(),
                     h[0],
                     &spr,
                     SpriteSize::Detail24,
                     app.graphics,
                     app.backdrop,
+                    Some(th.card_matte),
                     &def.short_name,
                 );
-                render_pattern_5x5(frame, h[1], def, Player::P1);
+                render_pattern_5x5(frame, h[1], def, Player::P1, &th);
             } else {
                 let h = Layout::default()
                     .direction(Direction::Horizontal)
                     .constraints([Constraint::Length(14), Constraint::Min(11)])
                     .split(v[0]);
-                render_sprite(
+                render_sprite_on_bg(
                     frame.buffer_mut(),
                     h[0],
                     &spr,
                     SpriteSize::Mini12,
                     app.graphics,
                     app.backdrop,
+                    Some(th.card_matte),
                     &def.short_name,
                 );
-                render_pattern_5x5(frame, h[1], def, Player::P1);
+                render_pattern_5x5(frame, h[1], def, Player::P1, &th);
             }
             let lines = vec![
                 Line::from(vec![
                     Span::styled(
                         app.card_name(def.id),
                         Style::default()
-                            .fg(Color::LightYellow)
+                            .fg(th.border_focus)
                             .add_modifier(Modifier::BOLD),
                     ),
                     Span::styled(
                         format!(" ({} P:{})", cost_label(def, app.locale), def.power),
-                        Style::default().fg(Color::LightCyan),
+                        Style::default().fg(th.p1),
                     ),
                 ]),
                 Line::from(Span::styled(
                     card_ability_inline(def, app.catalog, app.locale),
-                    Style::default().fg(Color::Gray),
+                    Style::default().fg(th.text_muted),
                 )),
             ];
             frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), v[1]);
@@ -1209,12 +1288,12 @@ fn render_carnival_inspector(
                         def.power
                     ),
                     Style::default()
-                        .fg(Color::LightYellow)
+                        .fg(th.border_focus)
                         .add_modifier(Modifier::BOLD),
                 )),
                 Line::from(Span::styled(
                     card_ability_inline(def, app.catalog, app.locale),
-                    Style::default().fg(Color::Gray),
+                    Style::default().fg(th.text_muted),
                 )),
             ];
             frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), chunks[0]);
@@ -1224,7 +1303,7 @@ fn render_carnival_inspector(
     // Lower: Puzzle hint + solver suggestion + MovePreview + QBP1- export code
     let h_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border_subtle))
         .title(tr(
             app.locale,
             " 求解器提示 [H] / 导出 [E] ",
@@ -1241,7 +1320,7 @@ fn render_carnival_inspector(
         lines.push(Line::from(Span::styled(
             format!("★ {hint_msg}"),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         )));
     } else {
@@ -1256,7 +1335,7 @@ fn render_carnival_inspector(
         };
         lines.push(Line::from(Span::styled(
             base_hint.to_string(),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(th.text_muted),
         )));
     }
 
@@ -1269,7 +1348,7 @@ fn render_carnival_inspector(
                 p.scores_after[1],
                 p.scores_after[0] - p.scores_before[0]
             ),
-            Style::default().fg(Color::LightGreen),
+            Style::default().fg(th.positive),
         )));
     } else if legal_count == 0 && snap.phase == Phase::Playing {
         lines.push(Line::from(Span::styled(
@@ -1278,7 +1357,7 @@ fn render_carnival_inspector(
                 "已无可落牌位置：按 [P] 结算或 [R] 重开",
                 "No legal moves: press [P] to finish or [R] to retry",
             ),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(th.accent),
         )));
     }
 
@@ -1288,7 +1367,7 @@ fn render_carnival_inspector(
                 "QBP1: {}",
                 truncate_ellipsis(code, h_in.width.saturating_sub(6) as usize)
             ),
-            Style::default().fg(Color::LightCyan),
+            Style::default().fg(th.p1),
         )));
     }
 
@@ -1297,21 +1376,22 @@ fn render_carnival_inspector(
 
 fn render_carnival_result_overlay(
     frame: &mut Frame,
-    app: &App,
+    app: &mut App,
     area: Rect,
     title: &str,
     snap: &qbt_core::PuzzleState,
     score: &qbt_core::ScoreBreakdown,
 ) {
+    let th = app.theme.palette();
     let has_unlocks = app
         .last_carnival_rewards
         .as_ref()
         .is_some_and(|r| !r.newly_unlocked.is_empty());
-    let w = area.width.min(58).max(34.min(area.width));
+    let w = area.width.min(64).max(38.min(area.width));
     let h = area
         .height
-        .min(if has_unlocks { 11 } else { 9 })
-        .max(6.min(area.height));
+        .min(if has_unlocks { 12 } else { 10 })
+        .max(8.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
     let y = area.y + area.height.saturating_sub(h) / 2;
     let modal = Rect::new(x, y, w, h);
@@ -1320,7 +1400,7 @@ fn render_carnival_result_overlay(
     let (headline, color) = match snap.result.as_ref().map(|r| r.status) {
         Some(PuzzleStatus::Passed) => (
             tr(app.locale, " ★ 残局通关成功！ ", " ★ PUZZLE CLEARED! "),
-            Color::LightGreen,
+            th.positive,
         ),
         Some(PuzzleStatus::Failed) => (
             tr(
@@ -1328,7 +1408,7 @@ fn render_carnival_result_overlay(
                 " ✕ 分数未超对手，再试一次 ",
                 " ✕ PUZZLE FAILED ",
             ),
-            Color::LightRed,
+            th.negative,
         ),
         Some(PuzzleStatus::Draw) => (
             tr(
@@ -1336,36 +1416,48 @@ fn render_carnival_result_overlay(
                 " = 平局（需总分高于对手） ",
                 " = DRAW (MUST LEAD) ",
             ),
-            Color::Yellow,
+            th.accent,
         ),
-        None => ("", Color::White),
+        None => ("", th.text),
     };
 
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
         .border_style(Style::default().fg(color))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .title(headline);
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
 
+    let sections = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Min(3),
+            Constraint::Length(if inner.height >= 6 { 3 } else { 1 }),
+        ])
+        .split(inner);
+
     let mut lines = vec![
         Line::from(Span::styled(
-            truncate_ellipsis(title, inner.width as usize),
+            truncate_ellipsis(title, sections[0].width as usize),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         )),
-        Line::from(format!(
-            "P1 {}  vs  {} OPP   (L1 {}/{}, L2 {}/{}, L3 {}/{})",
-            score.scores[0],
-            score.scores[1],
-            score.rows[0][0],
-            score.rows[0][1],
-            score.rows[1][0],
-            score.rows[1][1],
-            score.rows[2][0],
-            score.rows[2][1],
+        Line::from(Span::styled(
+            format!(
+                "P1 {}  vs  {} OPP   (L1 {}/{}, L2 {}/{}, L3 {}/{})",
+                score.scores[0],
+                score.scores[1],
+                score.rows[0][0],
+                score.rows[0][1],
+                score.rows[1][0],
+                score.rows[1][1],
+                score.rows[2][0],
+                score.rows[2][1],
+            ),
+            Style::default().fg(th.text),
         )),
     ];
     if let Some(ref rw) = app.last_carnival_rewards
@@ -1390,30 +1482,75 @@ fn render_carnival_result_overlay(
             names.join(" · ")
         );
         lines.push(Line::from(Span::styled(
-            truncate_ellipsis(&txt, inner.width as usize),
+            truncate_ellipsis(&txt, sections[0].width as usize),
             Style::default()
-                .fg(Color::LightGreen)
+                .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         )));
     }
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        tr(
-            app.locale,
-            "[R] 立即重开   [N] 下一关   [Esc] 返回选关目录",
-            "[R] Retry   [N] Next Puzzle   [Esc] Puzzle List",
-        ),
-        Style::default().fg(Color::LightCyan),
-    )));
     frame.render_widget(
         Paragraph::new(lines)
             .alignment(Alignment::Center)
             .wrap(Wrap { trim: true }),
-        inner,
+        sections[0],
     );
+
+    let result_btns = [
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[R] 重开",
+                "[R] 重開",
+                "[R] Retry",
+                "[R] 再挑戦",
+            ),
+            th.accent,
+        ),
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[N] 下一关",
+                "[N] 下一關",
+                "[N] Next",
+                "[N] 次へ",
+            ),
+            th.positive,
+        ),
+        ButtonSpec::new(
+            tr4(app.locale, "[E] QBP1", "[E] QBP1", "[E] QBP1", "[E] QBP1"),
+            th.accent_alt,
+        ),
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[Esc] 目录",
+                "[Esc] 目錄",
+                "[Esc] List",
+                "[Esc] 一覧",
+            ),
+            th.text,
+        ),
+    ];
+    let result_cursor = app
+        .carnival_play
+        .as_ref()
+        .map(|p| p.result_cursor)
+        .unwrap_or(0);
+    let rects = render_button_bar(
+        frame,
+        sections[1],
+        &result_btns,
+        result_cursor,
+        true,
+        ButtonOrientation::Horizontal,
+        1,
+        &th,
+    );
+    app.hit_map.carnival_result_btns = rects;
 }
 
 fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
+    let th = app.theme.palette();
     let w = area.width.min(64).max(38.min(area.width));
     let h = area.height.min(8).max(6.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
@@ -1424,7 +1561,8 @@ fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightCyan))
+        .border_style(Style::default().fg(th.border_focus))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .title(tr(
             app.locale,
             " 导入 QBP1- 残局分享码 ",
@@ -1440,12 +1578,12 @@ fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
                 "粘贴或输入 QBP1- 开头的残局码：",
                 "Paste or type a QBP1- puzzle share code:",
             ),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(th.text_muted),
         )),
         Line::from(Span::styled(
             format!("> {}_", app.carnival_import_buf),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         )),
         Line::from(""),
@@ -1455,30 +1593,8 @@ fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
                 "[Enter] 解码并开始挑战   [Esc] 取消",
                 "[Enter] Decode & Play   [Esc] Cancel",
             ),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         )),
     ];
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
-}
-
-fn render_btn(
-    frame: &mut Frame,
-    rect: Rect,
-    label: &str,
-    border_type: BorderType,
-    color: Color,
-    bold: bool,
-) {
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(border_type)
-        .border_style(Style::default().fg(color));
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
-    let style = if bold {
-        Style::default().fg(color).add_modifier(Modifier::BOLD)
-    } else {
-        Style::default().fg(color)
-    };
-    draw_centered_text(frame.buffer_mut(), inner, inner.y, label, style);
 }

@@ -11,12 +11,18 @@
 //! - Lesson clear & All-5 graduation overlay with 1-click jump to World Tour Kalm opener vs Nene.
 
 use crate::app::{App, PlayInputState};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::ui::render_status_bar;
 use crate::widgets::{
     board::{compute_board_geometry, render_replay_board_cell, render_replay_lane_score},
+    button_bar::ButtonSpec,
     card_ability_inline, cost_label, cost_short, draw_centered_text,
     pattern5x5::render_pattern_5x5,
+    rb_dossier::{
+        DossierHeaderSpec, DossierIdentitySpec, DossierListRow, DossierRewardSpec,
+        DossierRowStatus, render_compact_card_roster, render_dossier_header, render_dossier_list,
+        render_dossier_panel,
+    },
     tr4, truncate_ellipsis, truncate_width,
 };
 use qbt_core::{
@@ -28,11 +34,18 @@ use qbt_core::{
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
 };
 use unicode_width::UnicodeWidthStr;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TutorialView {
+    #[default]
+    Select,
+    Play,
+}
 
 #[derive(Debug, Clone)]
 pub struct TutorialPlayState {
@@ -45,6 +58,7 @@ pub struct TutorialPlayState {
     pub last_hint: Option<TutorialHint>,
     pub last_outcome: Option<TutorialStepOutcome>,
     pub blink_elapsed_ms: u64,
+    pub complete_cursor: usize,
 }
 
 impl TutorialPlayState {
@@ -62,6 +76,7 @@ impl TutorialPlayState {
             last_hint: None,
             last_outcome: None,
             blink_elapsed_ms: 0,
+            complete_cursor: 0,
         };
         st.sync_cursor_to_step();
         st
@@ -124,6 +139,332 @@ impl TutorialPlayState {
 }
 
 pub fn render_tutorial(frame: &mut Frame, app: &mut App, area: Rect) {
+    match app.tutorial_view {
+        TutorialView::Select => render_tutorial_select(frame, app, area),
+        TutorialView::Play => render_tutorial_play(frame, app, area),
+    }
+}
+
+fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
+    let compact = area.height < 28 || area.width < 100;
+    let top_h: u16 = if compact { 1 } else { 3 };
+
+    let root = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(top_h),
+            Constraint::Min(14),
+            Constraint::Length(1),
+        ])
+        .split(area);
+
+    app.hit_map.tutorial_select_rows.clear();
+    app.hit_map.tutorial_select_btn_start = None;
+    app.hit_map.tutorial_select_btn_back = None;
+
+    let lessons = TutorialCatalog::embedded().lessons();
+    let done_n = app.storage.tutorial_completed_count();
+    let all_done = app.storage.is_tutorial_all_completed();
+
+    let header_spec = DossierHeaderSpec {
+        title: tr4(
+            app.locale,
+            "卡姆新手教学 · 官方 5 步互动微课",
+            "卡姆新手教學 · 官方 5 步互動微課",
+            "KALM OFFICIAL TUTORIAL · 5 LESSONS",
+            "カーム公式チュートリアル · 全5課",
+        ),
+        frame_title: tr4(
+            app.locale,
+            " QUEEN'S BLOOD · 卡姆新手教学 · [↑/↓]选课 [Enter]开始演练 [1-5]直达 [Esc]返回 ",
+            " QUEEN'S BLOOD · 卡姆新手教學 · [↑/↓]選課 [Enter]開始演練 [1-5]直達 [Esc]返回 ",
+            " QUEEN'S BLOOD · Kalm Tutorial · [Up/Dn]Select [Enter]Start [1-5]Jump [Esc]Back ",
+            " QUEEN'S BLOOD · カーム入門 · [↑/↓]選択 [Enter]開始 [1-5]直行 [Esc]戻る ",
+        ),
+        progress_badge: format!("★ {done_n}/{TUTORIAL_LESSON_COUNT}"),
+        progress_complete: all_done,
+        extra_spans: Vec::new(),
+        show_career_pill: false,
+    };
+    render_dossier_header(frame, app, root[0], &header_spec, &[], compact);
+
+    let left_w: u16 = if area.width >= 134 {
+        44
+    } else if area.width >= 106 {
+        36
+    } else {
+        30
+    };
+    let body = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(left_w), Constraint::Min(44)])
+        .split(root[1]);
+
+    let th = app.theme.palette();
+    let rows: Vec<DossierListRow> = lessons
+        .iter()
+        .enumerate()
+        .map(|(idx, lesson)| {
+            let cleared = app.storage.is_tutorial_lesson_completed(idx);
+            DossierListRow {
+                title: lesson.title(app.locale).to_string(),
+                subtitle: format!(
+                    "{} · {}",
+                    lesson.scene(app.locale),
+                    lesson.instructor_name(app.locale)
+                ),
+                right_badge: format!("L{}", idx + 1),
+                status: if cleared {
+                    DossierRowStatus::Cleared
+                } else {
+                    DossierRowStatus::Available
+                },
+                right_badge_color: None,
+                section_divider: None,
+            }
+        })
+        .collect();
+
+    let hits = render_dossier_list(
+        frame,
+        body[0],
+        tr4(
+            app.locale,
+            "5 步教学大纲",
+            "5 步教學大綱",
+            "5-Lesson Syllabus",
+            "全5課カリキュラム",
+        ),
+        &rows,
+        app.tutorial_select_cursor,
+        !app.tutorial_select_focus_bar,
+        2,
+        &th,
+        Some(tr4(
+            app.locale,
+            "[1-5]直达课次 · [↓]操作栏",
+            "[1-5]直達課次 · [↓]操作欄",
+            "[1-5]Lesson · [Dn]Actions",
+            "[1-5]課直行 · [↓]操作バー",
+        )),
+    );
+    app.hit_map.tutorial_select_rows = hits;
+
+    let idx = app
+        .tutorial_select_cursor
+        .min(lessons.len().saturating_sub(1));
+    let Some(lesson) = lessons.get(idx) else {
+        render_status_bar(frame, app, root[2]);
+        return;
+    };
+    let cleared = app.storage.is_tutorial_lesson_completed(idx);
+    let featured_card = lesson
+        .initial
+        .hands
+        .first()
+        .and_then(|h| h.first())
+        .copied()
+        .or_else(|| {
+            lesson
+                .initial
+                .board
+                .as_ref()
+                .and_then(|b| b.iter().find_map(|t| t.card_id))
+        });
+
+    let opening_quote = lesson
+        .steps
+        .first()
+        .map(|s| s.instruction(app.locale).to_string());
+    let identity = DossierIdentitySpec {
+        portrait_card_id: featured_card,
+        title: format!(
+            "Lesson {}/{} · {}",
+            idx + 1,
+            TUTORIAL_LESSON_COUNT,
+            lesson.title(app.locale)
+        ),
+        status_badge: if cleared {
+            tr4(
+                app.locale,
+                "[★ 已掌握]",
+                "[★ 已掌握]",
+                "[★ MASTERED]",
+                "[★ 修了済]",
+            )
+            .to_string()
+        } else {
+            tr4(app.locale, "[待演练]", "[待演練]", "[READY]", "[未受講]").to_string()
+        },
+        status_color: if cleared { th.positive } else { th.accent },
+        meta_line: format!(
+            "{} · {}: {}",
+            lesson.scene(app.locale),
+            tr4(app.locale, "讲师", "講師", "Instructor", "講師"),
+            lesson.instructor_name(app.locale)
+        ),
+        difficulty_stars: Some(match idx {
+            0 => "★☆☆☆☆",
+            1 => "★★☆☆☆",
+            2 => "★★★☆☆",
+            3 => "★★★★☆",
+            _ => "★★★☆☆",
+        }),
+        style_tag: Some(match app.locale {
+            Locale::ZhCn => format!("{} 步实战引导", lesson.steps.len()),
+            Locale::ZhTw => format!("{} 步實戰引導", lesson.steps.len()),
+            Locale::En => format!("{} Guided Steps", lesson.steps.len()),
+            Locale::Ja => format!("全{}ステップ実践", lesson.steps.len()),
+        }),
+        banter_quote: opening_quote,
+        alert_line: None,
+        is_boss: false,
+    };
+
+    let reward = DossierRewardSpec::Banner {
+        section_title: tr4(
+            app.locale,
+            "课程掌握度与毕业引导",
+            "課程掌握度與畢業引導",
+            "Tutorial Mastery & Graduation",
+            "習得状況・卒業ガイド",
+        )
+        .to_string(),
+        headline: if all_done {
+            tr4(
+                app.locale,
+                "★ 全部 5 课已毕业！随时直达世界巡回挑战卡姆首战·宁宁",
+                "★ 全部 5 課已畢業！隨時直達世界巡迴挑戰卡姆首戰·寧寧",
+                "★ All 5 Lessons Cleared! Ready for World Tour vs Nene",
+                "★ 全5課修了！ワールドツアー・カーム初戦へ挑戦しよう",
+            )
+            .to_string()
+        } else {
+            tr4(
+                app.locale,
+                "完成全部 5 步官方教学，精通占格·升阶·替换·计分全机制",
+                "完成全部 5 步官方教學，精通佔格·升階·替換·計分全機制",
+                "Clear all 5 official lessons to master every Queen's Blood mechanic",
+                "全5課クリアで陣地・ランク・上書き・得点の全基本を習得",
+            )
+            .to_string()
+        },
+        headline_color: if all_done { th.positive } else { th.accent },
+        detail: tr4(
+            app.locale,
+            "偏离步骤享温和提示 · 零惩罚随时重练",
+            "偏離步驟享溫和提示 · 零懲罰隨時重練",
+            "Gentle step hints · Unlimited instant retries",
+            "手順サポート付・何度でもやり直し可能",
+        )
+        .to_string(),
+        progress_ratio: Some((done_n, TUTORIAL_LESSON_COUNT)),
+    };
+
+    let start_lbl = if cleared {
+        tr4(
+            app.locale,
+            "[Enter] 重温本课演练",
+            "[Enter] 重溫本課演練",
+            "[Enter] Replay Lesson",
+            "[Enter] レッスン復習",
+        )
+    } else {
+        tr4(
+            app.locale,
+            "[Enter] 开始本课演练",
+            "[Enter] 開始本課演練",
+            "[Enter] Start Lesson",
+            "[Enter] レッスン開始",
+        )
+    };
+    let back_lbl = if all_done {
+        tr4(
+            app.locale,
+            "[W] 挑战卡姆·宁宁",
+            "[W] 挑戰卡姆·寧寧",
+            "[W] Tour: Battle Nene",
+            "[W] カーム初戦へ",
+        )
+    } else {
+        tr4(
+            app.locale,
+            "[Esc] 返回大厅",
+            "[Esc] 返回大廳",
+            "[Esc] Back to Hub",
+            "[Esc] ロビーへ",
+        )
+    };
+    let btns = [
+        ButtonSpec::new(start_lbl, th.accent),
+        ButtonSpec::new(back_lbl, th.accent_alt),
+    ];
+
+    let sample_cards: Vec<qbt_core::CardId> = lesson.initial.hands[0].clone();
+    let step_summaries: Vec<String> = lesson
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(s_idx, st)| format!("{}. {}", s_idx + 1, st.instruction(app.locale)))
+        .collect();
+
+    let rects = render_dossier_panel(
+        frame,
+        app,
+        body[1],
+        lesson.title(app.locale),
+        &identity,
+        tr4(
+            app.locale,
+            "本课目标与演练卡牌",
+            "本課目標與演練卡牌",
+            "Lesson Objectives & Sample Hand",
+            "学習目標・演習カード",
+        ),
+        |frame, mid_area, th| {
+            let split_cards = !sample_cards.is_empty() && mid_area.height >= 5;
+            let (obj_area, cards_area) = if split_cards {
+                let split = Layout::default()
+                    .direction(Direction::Vertical)
+                    .constraints([Constraint::Min(2), Constraint::Length(3)])
+                    .split(mid_area);
+                (split[0], Some(split[1]))
+            } else {
+                (mid_area, None)
+            };
+            let lines: Vec<Line> = step_summaries
+                .iter()
+                .map(|s| {
+                    Line::from(Span::styled(
+                        s.clone(),
+                        Style::default().fg(th.text).bg(th.panel_bg),
+                    ))
+                })
+                .collect();
+            frame.render_widget(
+                Paragraph::new(lines)
+                    .style(Style::default().bg(th.panel_bg))
+                    .wrap(Wrap { trim: true }),
+                obj_area,
+            );
+            if let Some(ca) = cards_area {
+                render_compact_card_roster(frame, app, ca, &sample_cards, &[], th);
+            }
+        },
+        &reward,
+        None,
+        &btns,
+        app.tutorial_select_btn_cursor.min(1),
+        app.tutorial_select_focus_bar,
+        compact,
+    );
+
+    app.hit_map.tutorial_select_btn_start = rects.first().copied();
+    app.hit_map.tutorial_select_btn_back = rects.get(1).copied();
+    render_status_bar(frame, app, root[2]);
+}
+
+fn render_tutorial_play(frame: &mut Frame, app: &mut App, area: Rect) {
     let Some(play) = app.tutorial_play.clone() else {
         return;
     };
@@ -211,8 +552,8 @@ fn render_tutorial_top(
         Span::styled(
             format!(" {}/{} ", lesson_idx + 1, TUTORIAL_LESSON_COUNT),
             Style::default()
-                .fg(Color::Black)
-                .bg(th.accent)
+                .fg(th.select_fg)
+                .bg(th.select_bg)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::raw(" "),
@@ -276,6 +617,7 @@ fn render_tutorial_top(
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(th.border))
+            .style(Style::default().bg(th.panel_bg))
             .title(truncate_ellipsis(
                 &title,
                 area.width.saturating_sub(2) as usize,
@@ -330,8 +672,8 @@ fn render_tutorial_top(
             app.hit_map.tutorial_lesson_tabs.push((idx, rect));
             let style = if active {
                 Style::default()
-                    .fg(Color::Black)
-                    .bg(th.accent)
+                    .fg(th.select_fg)
+                    .bg(th.select_bg)
                     .add_modifier(Modifier::BOLD)
             } else if cleared {
                 Style::default()
@@ -426,6 +768,7 @@ fn render_tutorial_board(
             BorderType::Plain
         })
         .border_style(Style::default().fg(border_col))
+        .style(Style::default().bg(th.panel_bg))
         .title(truncate_ellipsis(
             board_title,
             area.width.saturating_sub(2) as usize,
@@ -505,6 +848,7 @@ fn render_tutorial_board(
             Player::P1,
             score.rows[r],
             score.bonuses[r],
+            &th,
         );
         render_replay_lane_score(
             frame,
@@ -513,6 +857,7 @@ fn render_tutorial_board(
             Player::P2,
             score.rows[r],
             score.bonuses[r],
+            &th,
         );
 
         for c in 0..COLS {
@@ -530,8 +875,8 @@ fn render_tutorial_board(
             if is_target && cell_rect.width >= 7 {
                 let tag_style = if pulse || is_cursor {
                     Style::default()
-                        .fg(Color::Black)
-                        .bg(th.accent)
+                        .fg(th.select_fg)
+                        .bg(th.select_bg)
                         .add_modifier(Modifier::BOLD)
                 } else {
                     Style::default()
@@ -658,6 +1003,7 @@ fn render_tutorial_hand(
         } else {
             th.border
         }))
+        .style(Style::default().bg(th.panel_bg))
         .title(truncate_ellipsis(
             &title,
             area.width.saturating_sub(2) as usize,
@@ -707,8 +1053,8 @@ fn render_tutorial_hand(
                 btn_rect.y,
                 &truncate_ellipsis(lbl, btn_rect.width as usize),
                 Style::default()
-                    .fg(Color::Black)
-                    .bg(th.accent)
+                    .fg(th.select_fg)
+                    .bg(th.select_bg)
                     .add_modifier(Modifier::BOLD),
             );
         }
@@ -769,7 +1115,7 @@ fn render_tutorial_hand(
         } else if is_focused {
             th.border_focus
         } else if def.rarity == Rarity::Legendary {
-            Color::Magenta
+            th.replace_badge
         } else {
             th.border
         };
@@ -807,8 +1153,8 @@ fn render_tutorial_hand(
                     Line::from(Span::styled(
                         badge,
                         Style::default()
-                            .fg(Color::Black)
-                            .bg(th.accent)
+                            .fg(th.select_fg)
+                            .bg(th.select_bg)
                             .add_modifier(Modifier::BOLD),
                     ))
                     .centered(),
@@ -904,6 +1250,7 @@ fn render_tutorial_sidebar(
         } else {
             th.border_focus
         }))
+        .style(Style::default().bg(th.panel_bg))
         .title(truncate_ellipsis(
             &guide_title,
             chunks[0].width.saturating_sub(2) as usize,
@@ -1036,6 +1383,7 @@ fn render_tutorial_sidebar(
     let insp_block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(insp_title);
     let i_in = insp_block.inner(chunks[1]);
     frame.render_widget(insp_block, chunks[1]);
@@ -1086,7 +1434,7 @@ fn render_tutorial_sidebar(
             ])
             .split(sub[0]);
         let spr = app.sprites.resolve(def);
-        render_sprite(
+        render_sprite_on_bg(
             frame.buffer_mut(),
             h_split[0],
             &spr,
@@ -1097,9 +1445,10 @@ fn render_tutorial_sidebar(
             },
             app.graphics,
             app.backdrop,
+            Some(th.card_matte),
             &def.short_name,
         );
-        render_pattern_5x5(frame, h_split[2], def, Player::P1);
+        render_pattern_5x5(frame, h_split[2], def, Player::P1, &th);
     }
 
     let mut meta = vec![
@@ -1279,13 +1628,13 @@ fn render_tutorial_complete_overlay(
         chunks[0],
     );
 
-    // Bottom buttons: [Enter] Next Lesson / Challenge Nene | [R] Retry | [Esc] Lobby
+    // Focusable 3-button ButtonBar: [Next Lesson / Challenge Nene] | [Retry] | [Lobby]
     let btn_cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
-            Constraint::Percentage(52),
-            Constraint::Percentage(24),
-            Constraint::Percentage(24),
+            Constraint::Percentage(48),
+            Constraint::Percentage(26),
+            Constraint::Percentage(26),
         ])
         .split(chunks[1]);
 
@@ -1295,18 +1644,18 @@ fn render_tutorial_complete_overlay(
 
     let primary_lbl = if !is_last {
         match app.locale {
-            Locale::ZhCn => format!("[Enter] 下一课 ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
-            Locale::ZhTw => format!("[Enter] 下一課 ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
-            Locale::En => format!("[Enter] Next ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
-            Locale::Ja => format!("[Enter] 次へ ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
+            Locale::ZhCn => format!("下一课 ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
+            Locale::ZhTw => format!("下一課 ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
+            Locale::En => format!("Next ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
+            Locale::Ja => format!("次へ ({}/{})", idx + 2, TUTORIAL_LESSON_COUNT),
         }
     } else {
         tr4(
             app.locale,
-            "[Enter] 世界巡回·挑战宁宁",
-            "[Enter] 世界巡迴·挑戰寧寧",
-            "[Enter] Tour: Battle Nene",
-            "[Enter] 初戦・ネネに挑戦",
+            "世界巡回·挑战宁宁",
+            "世界巡迴·挑戰寧寧",
+            "Tour: Battle Nene",
+            "初戦・ネネに挑戦",
         )
         .to_string()
     };
@@ -1325,47 +1674,13 @@ fn render_tutorial_complete_overlay(
         "[Esc] ロビー",
     );
 
-    render_modal_btn(frame, btn_cols[0], &primary_lbl, th.accent, true);
-    render_modal_btn(frame, btn_cols[1], retry_lbl, th.border_focus, false);
-    render_modal_btn(frame, btn_cols[2], menu_lbl, th.border, false);
-}
-
-fn render_modal_btn(frame: &mut Frame, rect: Rect, label: &str, color: Color, bold: bool) {
-    if rect.width == 0 || rect.height == 0 {
-        return;
-    }
-    let style = if bold {
-        Style::default().fg(color).add_modifier(Modifier::BOLD)
-    } else {
-        Style::default().fg(color)
-    };
-    if rect.height >= 3 {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_type(if bold {
-                BorderType::Double
-            } else {
-                BorderType::Rounded
-            })
-            .border_style(Style::default().fg(color));
-        let inner = block.inner(rect);
-        frame.render_widget(block, rect);
-        draw_centered_text(
-            frame.buffer_mut(),
-            inner,
-            inner.y,
-            &truncate_ellipsis(label, inner.width as usize),
-            style,
-        );
-    } else {
-        draw_centered_text(
-            frame.buffer_mut(),
-            rect,
-            rect.y,
-            &truncate_ellipsis(label, rect.width as usize),
-            style,
-        );
-    }
+    let sel = play.complete_cursor.min(2);
+    let b0 = crate::widgets::button_bar::ButtonSpec::new(&primary_lbl, th.accent);
+    let b1 = crate::widgets::button_bar::ButtonSpec::new(retry_lbl, th.accent_alt);
+    let b2 = crate::widgets::button_bar::ButtonSpec::new(menu_lbl, th.text);
+    crate::widgets::button_bar::render_button_in_rect(frame, btn_cols[0], &b0, sel == 0, &th);
+    crate::widgets::button_bar::render_button_in_rect(frame, btn_cols[1], &b1, sel == 1, &th);
+    crate::widgets::button_bar::render_button_in_rect(frame, btn_cols[2], &b2, sel == 2, &th);
 }
 
 /// Helper to retrieve the 5 Kalm Tutorial lesson specs for lobby previews.

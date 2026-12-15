@@ -11,6 +11,7 @@
 //! - Safe Career Progress Reset with two-step confirmation modal preserving custom decks, replays & controls.
 
 use crate::app::App;
+use crate::theme::ThemePalette;
 use crate::ui::render_status_bar;
 use crate::widgets::{draw_centered_text, tr, tr4, truncate_ellipsis, truncate_width};
 use qbt_core::{CareerCatalog, GoldSaucerCatalog, Locale, Player, PuzzleCatalog, SurvivalMedal};
@@ -32,18 +33,22 @@ fn ascii_progress_bar(cur: usize, max: usize, width: usize) -> String {
     format!("[{}{}]", "#".repeat(filled), "-".repeat(empty))
 }
 
-fn medal_badge(medal: Option<SurvivalMedal>, locale: Locale) -> (&'static str, Color) {
+fn medal_badge(
+    medal: Option<SurvivalMedal>,
+    locale: Locale,
+    th: &ThemePalette,
+) -> (&'static str, Color) {
     match (locale, medal) {
-        (Locale::ZhCn, Some(SurvivalMedal::Gold)) => ("[★金]", Color::LightYellow),
-        (Locale::ZhCn, Some(SurvivalMedal::Silver)) => ("[●银]", Color::White),
-        (Locale::ZhCn, Some(SurvivalMedal::Bronze)) => ("[·铜]", Color::Yellow),
-        (Locale::ZhTw | Locale::Ja, Some(SurvivalMedal::Gold)) => ("[★金]", Color::LightYellow),
-        (Locale::ZhTw | Locale::Ja, Some(SurvivalMedal::Silver)) => ("[●銀]", Color::White),
-        (Locale::ZhTw | Locale::Ja, Some(SurvivalMedal::Bronze)) => ("[·銅]", Color::Yellow),
-        (Locale::En, Some(SurvivalMedal::Gold)) => ("[★GLD]", Color::LightYellow),
-        (Locale::En, Some(SurvivalMedal::Silver)) => ("[●SLV]", Color::White),
-        (Locale::En, Some(SurvivalMedal::Bronze)) => ("[·BRZ]", Color::Yellow),
-        (_, None) => ("[ -- ]", Color::DarkGray),
+        (Locale::ZhCn, Some(SurvivalMedal::Gold)) => ("[★金]", th.border_focus),
+        (Locale::ZhCn, Some(SurvivalMedal::Silver)) => ("[●银]", th.text),
+        (Locale::ZhCn, Some(SurvivalMedal::Bronze)) => ("[·铜]", th.accent_alt),
+        (Locale::ZhTw | Locale::Ja, Some(SurvivalMedal::Gold)) => ("[★金]", th.border_focus),
+        (Locale::ZhTw | Locale::Ja, Some(SurvivalMedal::Silver)) => ("[●銀]", th.text),
+        (Locale::ZhTw | Locale::Ja, Some(SurvivalMedal::Bronze)) => ("[·銅]", th.accent_alt),
+        (Locale::En, Some(SurvivalMedal::Gold)) => ("[★GLD]", th.border_focus),
+        (Locale::En, Some(SurvivalMedal::Silver)) => ("[●SLV]", th.text),
+        (Locale::En, Some(SurvivalMedal::Bronze)) => ("[·BRZ]", th.accent_alt),
+        (_, None) => ("[ -- ]", th.text_dim),
     }
 }
 
@@ -89,6 +94,7 @@ pub fn render_honor(frame: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) {
+    let th = app.theme.palette();
     let rank = app.blood_rank();
     let col = app.career_collection();
     let mode_tag = if app.career_mode {
@@ -100,21 +106,24 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
         Span::styled(
             tr(app.locale, " ★ 荣誉战绩室 ", " ★ Honor & Stats Hall "),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
             mode_tag,
-            Style::default()
-                .fg(Color::Black)
-                .bg(if app.career_mode {
-                    Color::LightYellow
-                } else {
-                    Color::LightCyan
-                })
-                .add_modifier(Modifier::BOLD),
+            if app.career_mode {
+                Style::default()
+                    .fg(th.select_fg)
+                    .bg(th.select_bg)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default()
+                    .fg(th.p1)
+                    .bg(th.card_matte)
+                    .add_modifier(Modifier::BOLD)
+            },
         ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!(
                 "Lv.{}/{} {}",
@@ -123,10 +132,10 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
                 rank.title(app.locale)
             ),
             Style::default()
-                .fg(Color::LightGreen)
+                .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!(
                 "{} {}/{}",
@@ -134,7 +143,7 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
                 col.unlocked_unique,
                 col.total_unique
             ),
-            Style::default().fg(Color::LightCyan),
+            Style::default().fg(th.p1),
         ),
         Span::styled(
             format!(
@@ -153,7 +162,7 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
                     }
                 }
             ),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(th.text_muted),
         ),
     ]);
 
@@ -162,7 +171,8 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
     } else {
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray))
+            .border_style(Style::default().fg(th.border))
+            .style(Style::default().bg(th.panel_bg))
             .title(tr(
                 app.locale,
                 " 猎血者荣誉殿堂 · 全模式勋章、图鉴收集、历史战绩与偏好状态 · [Esc]返回大厅 ",
@@ -173,6 +183,7 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
 }
 
 fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: bool) {
+    let th = app.theme.palette();
     let rank_info = app.blood_rank();
     let career_cat = CareerCatalog::embedded();
     let ranks = career_cat.blood_ranks();
@@ -180,7 +191,8 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightYellow))
+        .border_style(Style::default().fg(th.border_focus))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
             " 猎血者 12 段位阶梯墙 ",
@@ -209,7 +221,7 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
         y,
         truncate_ellipsis(&cur_title, inner.width as usize),
         Style::default()
-            .fg(Color::LightYellow)
+            .fg(th.border_focus)
             .add_modifier(Modifier::BOLD),
     );
     y += 1;
@@ -248,9 +260,9 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
             y,
             truncate_ellipsis(&pts_line, inner.width as usize),
             Style::default().fg(if rank_info.is_max_rank {
-                Color::LightGreen
+                th.positive
             } else {
-                Color::LightCyan
+                th.p1
             }),
         );
         y += 1;
@@ -276,9 +288,9 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
             y,
             truncate_width(&bar_line, inner.width as usize),
             Style::default().fg(if rank_info.is_max_rank {
-                Color::LightGreen
+                th.positive
             } else {
-                Color::Yellow
+                th.accent
             }),
         );
         y += 1;
@@ -290,7 +302,7 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
             inner.x,
             y,
             "─".repeat(inner.width as usize),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.border_subtle),
         );
         y += 1;
     }
@@ -326,13 +338,13 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
 
         let style = if is_current {
             Style::default()
-                .fg(Color::Black)
-                .bg(Color::LightYellow)
+                .fg(th.select_fg)
+                .bg(th.select_bg)
                 .add_modifier(Modifier::BOLD)
         } else if achieved {
-            Style::default().fg(Color::LightGreen)
+            Style::default().fg(th.positive).bg(th.panel_bg)
         } else {
-            Style::default().fg(Color::DarkGray)
+            Style::default().fg(th.text_dim).bg(th.panel_bg)
         };
         buf.set_string(
             inner.x,
@@ -357,7 +369,7 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
             inner.x,
             max_y - 1,
             truncate_ellipsis(foot, inner.width as usize),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         );
     }
 }
@@ -380,9 +392,11 @@ fn render_honor_right_column(frame: &mut Frame, app: &mut App, area: Rect, compa
 }
 
 fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compact: bool) {
+    let th = app.theme.palette();
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::LightCyan))
+        .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
             " 全模式勋章与完成率 (巡回 · 锦标赛 · 金碟 · 嘉年华 · 图鉴) ",
@@ -444,18 +458,16 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
                     Locale::En => format!("World Tour {wt_done}/{wt_total} "),
                     Locale::Ja => format!("ツアー {wt_done}/{wt_total} "),
                 },
-                Style::default()
-                    .fg(Color::LightRed)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
             ),
-            Span::styled("│ ", Style::default().fg(Color::DarkGray)),
+            Span::styled("│ ", Style::default().fg(th.text_dim)),
             Span::styled(
                 boss_badge,
                 Style::default()
                     .fg(if boss_defeated {
-                        Color::LightYellow
+                        th.border_focus
                     } else {
-                        Color::DarkGray
+                        th.text_dim
                     })
                     .add_modifier(if boss_defeated {
                         Modifier::BOLD
@@ -496,11 +508,11 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             let rname = truncate_width(stage.name(app.locale), name_budget);
             let txt = format!("{mark}{rname}{ratio}");
             let color = if cleared {
-                Color::LightGreen
+                th.positive
             } else if done > 0 {
-                Color::LightCyan
+                th.p1
             } else {
-                Color::Gray
+                th.text_muted
             };
             frame.buffer_mut().set_string(
                 cx,
@@ -518,7 +530,7 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             inner.x,
             y,
             "─".repeat(w),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.border_subtle),
         );
         y += 1;
     }
@@ -582,15 +594,15 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             Span::styled(
                 trny_prefix,
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 exh_badge,
                 Style::default().fg(if trny.exhibition_cleared {
-                    Color::LightGreen
+                    th.positive
                 } else {
-                    Color::DarkGray
+                    th.text_dim
                 }),
             ),
         ]);
@@ -640,9 +652,9 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
                 y,
                 truncate_ellipsis(&gs_str, w),
                 Style::default().fg(if gs_ch_done >= gs_ch_total {
-                    Color::LightGreen
+                    th.positive
                 } else {
-                    Color::Magenta
+                    th.replace_badge
                 }),
             );
             y += 1;
@@ -672,9 +684,9 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
                 y,
                 truncate_ellipsis(&puz_str, w),
                 Style::default().fg(if puz_done >= puz_total {
-                    Color::LightGreen
+                    th.positive
                 } else {
-                    Color::LightCyan
+                    th.p1
                 }),
             );
             y += 1;
@@ -700,7 +712,7 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             inner.x,
             y,
             truncate_ellipsis(&combined, w),
-            Style::default().fg(Color::Magenta),
+            Style::default().fg(th.replace_badge),
         );
         y += 1;
     }
@@ -714,7 +726,7 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
         let best_medal = rec.and_then(|r| r.best_medal);
         let best_score = rec.map_or(0, |r| r.best_cumulative_score);
         let clears = rec.map_or(0, |r| r.clears);
-        let (mbadge, mcolor) = medal_badge(best_medal, app.locale);
+        let (mbadge, mcolor) = medal_badge(best_medal, app.locale, &th);
 
         let score_part = match app.locale {
             Locale::ZhCn => {
@@ -780,18 +792,16 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             .max(6);
         let sname = truncate_width(surv.name(app.locale), name_budget);
         let line = Line::from(vec![
-            Span::styled(label_prefix, Style::default().fg(Color::DarkGray)),
+            Span::styled(label_prefix, Style::default().fg(th.text_dim)),
             Span::styled(
                 format!("{sname} "),
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.text).add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 mbadge,
                 Style::default().fg(mcolor).add_modifier(Modifier::BOLD),
             ),
-            Span::styled(score_part, Style::default().fg(Color::Gray)),
+            Span::styled(score_part, Style::default().fg(th.text_muted)),
         ]);
         frame.render_widget(Paragraph::new(line), Rect::new(inner.x, y, inner.width, 1));
         y += 1;
@@ -803,7 +813,7 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             inner.x,
             y,
             "─".repeat(w),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.border_subtle),
         );
         y += 1;
     }
@@ -837,9 +847,9 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             truncate_ellipsis(&col_line, w),
             Style::default()
                 .fg(if col.unlocked_unique >= col.total_unique {
-                    Color::LightYellow
+                    th.border_focus
                 } else {
-                    Color::LightCyan
+                    th.p1
                 })
                 .add_modifier(Modifier::BOLD),
         );
@@ -853,15 +863,17 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
             inner.x,
             y,
             truncate_width(&txt, w),
-            Style::default().fg(Color::LightGreen),
+            Style::default().fg(th.positive),
         );
     }
 }
 
 fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
+    let th = app.theme.palette();
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
             " 历史对局战绩摘要 & 已保存偏好 ",
@@ -926,7 +938,7 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
         Line::from(vec![
             Span::styled(
                 tr(app.locale, "回放记录: ", "Replays: "),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             ),
             Span::styled(
                 match app.locale {
@@ -943,9 +955,7 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
                         format!("{total} 戦 ({wins}勝 / {losses}敗 / {draws}分 · 勝率 {win_rate}%)")
                     }
                 },
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.text).add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
@@ -957,10 +967,10 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
                     Locale::Ja => format!("最高スコア: {best_single} 点"),
                 },
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" │ ", Style::default().fg(th.text_dim)),
             Span::styled(
                 match app.locale {
                     Locale::ZhCn => {
@@ -980,7 +990,7 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
                         format!("通算勝利: ツアー {wt_wins} · GS {gs_wins} · 生存 {surv_clears}")
                     }
                 },
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(th.p1),
             ),
         ]),
         Line::from(vec![
@@ -992,7 +1002,7 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
                     "Saved Prefs: ",
                     "保存設定: ",
                 ),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             ),
             Span::styled(
                 format!(
@@ -1002,7 +1012,7 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
                     app.backdrop.label_localized(app.locale),
                     app.controls.anim_speed.label(app.locale)
                 ),
-                Style::default().fg(Color::LightGreen),
+                Style::default().fg(th.positive),
             ),
         ]),
     ];
@@ -1026,15 +1036,17 @@ fn render_history_and_prefs(frame: &mut Frame, app: &App, area: Rect) {
                 ),
                 inner.width as usize,
             ),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         );
     }
 }
 
 fn render_career_reset_panel(frame: &mut Frame, app: &mut App, area: Rect) {
+    let th = app.theme.palette();
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::Red))
+        .border_style(Style::default().fg(th.crimson))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
             " 生涯档案安全重置 (双步确认保护) ",
@@ -1056,31 +1068,40 @@ fn render_career_reset_panel(frame: &mut Frame, app: &mut App, area: Rect) {
         inner.x,
         inner.y,
         truncate_ellipsis(note, inner.width as usize),
-        Style::default().fg(Color::Gray),
+        Style::default().fg(th.text_muted),
     );
 
     let btn_y = inner.y + inner.height - 1;
-    let btn_label = tr(
-        app.locale,
-        " [Shift+R] 重置生涯进度 ",
-        " [Shift+R] Reset Career Progress ",
+    let btns = [
+        crate::widgets::button_bar::ButtonSpec::new(
+            tr(app.locale, "[Esc] 返回大厅", "[Esc] Back to Lobby"),
+            th.accent,
+        ),
+        crate::widgets::button_bar::ButtonSpec::new(
+            tr(
+                app.locale,
+                "[Shift+R] 重置生涯进度",
+                "[Shift+R] Reset Career",
+            ),
+            th.negative,
+        ),
+    ];
+    let rects = crate::widgets::button_bar::render_button_bar(
+        frame,
+        Rect::new(inner.x, btn_y, inner.width, 1),
+        &btns,
+        app.honor_btn_cursor,
+        !app.honor_reset_confirm_open,
+        crate::widgets::button_bar::ButtonOrientation::Horizontal,
+        2,
+        &th,
     );
-    let btn_w = (btn_label.width() as u16).min(inner.width);
-    let btn_rect = Rect::new(inner.x, btn_y, btn_w, 1);
-    app.hit_map.honor_btn_reset = Some(btn_rect);
-
-    frame.buffer_mut().set_string(
-        btn_rect.x,
-        btn_rect.y,
-        truncate_width(btn_label, btn_rect.width as usize),
-        Style::default()
-            .fg(Color::White)
-            .bg(Color::Red)
-            .add_modifier(Modifier::BOLD),
-    );
+    app.hit_map.honor_btn_back = rects.first().copied();
+    app.hit_map.honor_btn_reset = rects.get(1).copied();
 }
 
 fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect) {
+    let th = app.theme.palette();
     let w = area.width.saturating_sub(6).min(64).max(40.min(area.width));
     let h = area
         .height
@@ -1095,7 +1116,8 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightRed))
+        .border_style(Style::default().fg(th.negative))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .title(tr(
             app.locale,
             " 二次确认：重置生涯进度？ ",
@@ -1118,7 +1140,7 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
                 "Warning: This will permanently clear:",
             ),
             Style::default()
-                .fg(Color::LightRed)
+                .fg(th.negative)
                 .add_modifier(Modifier::BOLD),
         )),
         Line::from(Span::styled(
@@ -1127,7 +1149,7 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
                 "• 猎血者段位、巡回/Boss/锦标赛/金碟/生存/嘉年华进度与断点",
                 "• Blood Rank, Tour/Boss/Trny/GS/Survival/Carnival progress & checkpoints",
             ),
-            Style::default().fg(Color::White),
+            Style::default().fg(th.text),
         )),
         Line::from(Span::styled(
             tr(
@@ -1136,7 +1158,7 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
                 "PRESERVED: All 8 custom deck slots, replays, and [K]/[L]/[M]/[B] settings.",
             ),
             Style::default()
-                .fg(Color::LightGreen)
+                .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         )),
     ];
@@ -1148,15 +1170,6 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
     );
 
     let btn_y = inner.y + inner.height - 2;
-    let half = inner.width / 2;
-    let cancel_rect = Rect::new(inner.x, btn_y, half.saturating_sub(1), 1);
-    let confirm_rect = Rect::new(inner.x + half, btn_y, inner.width.saturating_sub(half), 1);
-    app.hit_map.honor_reset_btn_cancel = Some(cancel_rect);
-    app.hit_map.honor_reset_btn_confirm = Some(confirm_rect);
-
-    let cancel_selected = app.honor_reset_confirm_cursor == 0;
-    let confirm_selected = app.honor_reset_confirm_cursor == 1;
-
     let cancel_txt = tr(
         app.locale,
         "[Esc/N] 取消 · 保留进度",
@@ -1167,35 +1180,22 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
         "[Y/Enter] 确认重置生涯",
         "[Y/Enter] Confirm Reset",
     );
-
-    draw_centered_text(
-        frame.buffer_mut(),
-        cancel_rect,
-        btn_y,
-        cancel_txt,
-        if cancel_selected {
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::LightGreen)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::LightGreen)
-        },
+    let modal_btns = [
+        crate::widgets::button_bar::ButtonSpec::new(cancel_txt, th.positive),
+        crate::widgets::button_bar::ButtonSpec::new(confirm_txt, th.negative),
+    ];
+    let rects = crate::widgets::button_bar::render_button_bar(
+        frame,
+        Rect::new(inner.x, btn_y, inner.width, 1),
+        &modal_btns,
+        app.honor_reset_confirm_cursor,
+        true,
+        crate::widgets::button_bar::ButtonOrientation::Horizontal,
+        2,
+        &th,
     );
-    draw_centered_text(
-        frame.buffer_mut(),
-        confirm_rect,
-        btn_y,
-        confirm_txt,
-        if confirm_selected {
-            Style::default()
-                .fg(Color::White)
-                .bg(Color::Red)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::LightRed)
-        },
-    );
+    app.hit_map.honor_reset_btn_cancel = rects.first().copied();
+    app.hit_map.honor_reset_btn_confirm = rects.get(1).copied();
 
     draw_centered_text(
         frame.buffer_mut(),
@@ -1206,6 +1206,6 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
             "[←/→]切换选项  [Enter]执行  [Y]直接确认  [N/Esc]取消",
             "[Lt/Rt]Select  [Enter]Apply  [Y]Confirm  [N/Esc]Cancel",
         ),
-        Style::default().fg(Color::DarkGray),
+        Style::default().fg(th.text_dim),
     );
 }

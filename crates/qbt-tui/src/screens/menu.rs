@@ -6,8 +6,8 @@
 //! - Right bottom pane: Global Active Battle Deck Card (8 Custom Slots + 8 Official Presets)
 //!   with `[D]` Deck Picker Modal and `[E]` Edit in Workshop.
 
-use crate::app::{App, MenuItem, P2EngineBackend, difficulty_label};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::app::{App, HubCategory, MenuItem, P2EngineBackend, difficulty_label};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::screens::daily::{daily_medal_badge, today_yyyymmdd};
 use crate::screens::tour::{tour_entry, tour_region_label, tour_total_entries};
 use crate::screens::tutorial::tutorial_lessons;
@@ -22,7 +22,7 @@ use qbt_core::{
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
 };
@@ -129,7 +129,7 @@ fn preset_summary(id: &str, locale: Locale) -> &'static str {
 
 pub fn render_menu(frame: &mut Frame, app: &mut App, area: Rect) {
     let compact = area.height < 28 || area.width < 98;
-    let top_h: u16 = if compact { 1 } else { 3 };
+    let top_h: u16 = if compact { 2 } else { 4 };
 
     let root = Layout::default()
         .direction(Direction::Vertical)
@@ -140,9 +140,11 @@ pub fn render_menu(frame: &mut Frame, app: &mut App, area: Rect) {
         ])
         .split(area);
 
+    app.hit_map.hub_category_tabs.clear();
     app.hit_map.menu_items.clear();
     app.hit_map.menu_history_rows.clear();
     app.hit_map.menu_btn_start = None;
+    app.hit_map.menu_btn_back_title = None;
     app.hit_map.menu_btn_first = None;
     app.hit_map.menu_btn_vs_mode = None;
     app.hit_map.menu_btn_p2_engine = None;
@@ -246,15 +248,16 @@ fn render_menu_header(
             "[Tab]フリー(全)",
         )
     };
+    let th = app.theme.palette();
     let mode_style = if app.career_mode {
         Style::default()
-            .fg(Color::Black)
-            .bg(Color::LightYellow)
+            .fg(th.select_fg)
+            .bg(th.select_bg)
             .add_modifier(Modifier::BOLD)
     } else {
         Style::default()
-            .fg(Color::Black)
-            .bg(Color::LightCyan)
+            .fg(th.p1)
+            .bg(th.card_matte)
             .add_modifier(Modifier::BOLD)
     };
     let rank_txt = if area.width >= 124 && !rank.is_max_rank {
@@ -302,7 +305,6 @@ fn render_menu_header(
         format!(" │ [L]{}", app.locale.code())
     };
 
-    let th = app.theme.palette();
     let line = Line::from(vec![
         Span::styled(
             " QBT ",
@@ -319,25 +321,87 @@ fn render_menu_header(
         Span::styled(tail, Style::default().fg(th.text_dim)),
     ]);
 
-    if compact {
-        app.hit_map.menu_btn_career_toggle =
-            Some(Rect::new(area.x + 5, area.y, mode_chip.width() as u16, 1));
-        frame.render_widget(Paragraph::new(line), area);
+    let inner = if compact {
+        area
     } else {
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(BorderType::Double)
+            .style(Style::default().bg(th.panel_bg).fg(th.text))
             .border_style(Style::default().fg(th.border))
             .title(tr4(
                 app.locale,
-                " QUEEN'S BLOOD TUI · FF7 Rebirth 模式大厅 · [Tab]生涯卡池↔自由卡池(全开放) · GPL-3.0-only ",
-                " QUEEN'S BLOOD TUI · FF7 Rebirth 模式大廳 · [Tab]生涯卡池↔自由卡池(全開放) · GPL-3.0-only ",
-                " QUEEN'S BLOOD TUI · Rebirth Lobby · [Tab] Career Pool <-> Free Pool (All Open) · GPL-3.0-only ",
-                " QUEEN'S BLOOD TUI · ロビー · [Tab] キャリア↔フリー(全解放) 切替 · GPL-3.0-only ",
+                " QUEEN'S BLOOD · 模式大厅 (Play Hub) · [←/→]切分类 · [Tab]生涯↔自由 · [Esc]回标题 ",
+                " QUEEN'S BLOOD · 模式大廳 (Play Hub) · [←/→]切分類 · [Tab]生涯↔自由 · [Esc]回標題 ",
+                " QUEEN'S BLOOD · Play Hub · [Lt/Rt] Category · [Tab] Career/Free · [Esc] Title ",
+                " QUEEN'S BLOOD · プレイハブ · [←/→]カテゴリ · [Tab]キャリア↔フリー · [Esc]タイトル ",
             ));
         let inner = block.inner(area);
-        app.hit_map.menu_btn_career_toggle =
-            Some(Rect::new(inner.x + 5, inner.y, mode_chip.width() as u16, 1));
-        frame.render_widget(Paragraph::new(line).block(block), area);
+        frame.render_widget(block, area);
+        inner
+    };
+
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    app.hit_map.menu_btn_career_toggle =
+        Some(Rect::new(inner.x + 5, inner.y, mode_chip.width() as u16, 1));
+    frame.render_widget(
+        Paragraph::new(line),
+        Rect::new(inner.x, inner.y, inner.width, 1),
+    );
+
+    // Row 1: 3 clean clickable Play Hub Category Tabs with royal inverted active block
+    if inner.height >= 2 {
+        let tab_y = inner.y + 1;
+        let mut tx = inner.x + 1;
+        let max_x = inner.x + inner.width;
+        for (idx, cat) in HubCategory::ALL.iter().copied().enumerate() {
+            let active = cat == app.hub_category;
+            let count = cat.items().len();
+            let chip = if active {
+                format!("▌ ▶ {} ({count}) ", cat.label(app.locale))
+            } else {
+                format!("   {} ({count}) ", cat.label(app.locale))
+            };
+            let cw = chip.width() as u16;
+            if tx + cw > max_x {
+                break;
+            }
+            let rect = Rect::new(tx, tab_y, cw, 1);
+            app.hit_map.hub_category_tabs.push((cat, rect));
+            let style = if active {
+                Style::default()
+                    .fg(th.select_fg)
+                    .bg(th.select_bg)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(th.text_muted).bg(th.panel_bg)
+            };
+            frame.buffer_mut().set_string(rect.x, rect.y, &chip, style);
+            if active {
+                frame.buffer_mut().set_string(
+                    rect.x,
+                    rect.y,
+                    "▌",
+                    Style::default()
+                        .fg(th.border_focus)
+                        .bg(th.select_bg)
+                        .add_modifier(Modifier::BOLD),
+                );
+            }
+            tx = tx.saturating_add(cw + 1);
+            if idx + 1 < HubCategory::ALL.len() && tx + 2 < max_x {
+                frame.buffer_mut().set_string(
+                    tx,
+                    tab_y,
+                    "│",
+                    Style::default().fg(th.border_subtle).bg(th.panel_bg),
+                );
+                tx = tx.saturating_add(2);
+            }
+        }
     }
 }
 
@@ -353,14 +417,23 @@ fn render_mode_nav(
     puz_total: usize,
 ) {
     let th = app.theme.palette();
+    let cat_title = format!(" {} [↑/↓ · Enter] ", app.hub_category.label(app.locale));
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_type(BorderType::Double)
-        .border_style(Style::default().fg(th.border_focus))
-        .title(tr(
-            app.locale,
-            " 模式导航 [↑/↓ · 1-9 · Enter] ",
-            " Modes [Up/Dn · 1-9 · Enter] ",
+        .border_type(if app.hub_focus_bar {
+            BorderType::Rounded
+        } else {
+            BorderType::Double
+        })
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(if app.hub_focus_bar {
+            th.border
+        } else {
+            th.border_focus
+        }))
+        .title(truncate_ellipsis(
+            &cat_title,
+            area.width.saturating_sub(2) as usize,
         ));
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -369,8 +442,11 @@ fn render_mode_nav(
         return;
     }
 
-    let items = MenuItem::ALL;
-    let stride: u16 = if !compact && inner.height >= (items.len() as u16) * 2 + 3 {
+    let items = app.hub_category.items();
+    let active_idx = app.hub_cursors[app.hub_category.index()].min(items.len().saturating_sub(1));
+    let stride: u16 = if !compact && inner.height >= (items.len() as u16) * 3 + 2 {
+        3
+    } else if inner.height > (items.len() as u16) * 2 {
         2
     } else {
         1
@@ -420,8 +496,8 @@ fn render_mode_nav(
         let item_rect = Rect::new(inner.x, y, inner.width, item_h);
         app.hit_map.menu_items.push((item, item_rect));
 
-        let selected = idx == app.menu_cursor;
-        let marker = if selected { "> " } else { "  " };
+        let selected = !app.hub_focus_bar && idx == active_idx;
+        let marker = if selected { " ▶ " } else { "   " };
         let (title, sub, accent) = match item {
             MenuItem::WorldTour => (
                 tr4(
@@ -438,7 +514,7 @@ fn render_mode_nav(
                     Locale::En => format!("    ★ {tour_done}/{tour_total} defeated · [W]"),
                     Locale::Ja => format!("    ★ 撃破 {tour_done}/{tour_total} · [W]"),
                 },
-                Color::LightRed,
+                th.p2,
             ),
             MenuItem::Tournament => (
                 if has_active_tour {
@@ -453,10 +529,10 @@ fn render_mode_nav(
                 } else {
                     tr4(
                         app.locale,
-                        "第八神罗号 · 游轮锦标赛 (5+1)",
-                        "第八神羅號 · 遊輪錦標賽 (5+1)",
-                        "Shinra-8 Tournament (5+1)",
-                        "第八神羅丸トーナメント (5+1)",
+                        "第八神罗号锦标赛 (5+1)",
+                        "第八神羅號錦標賽 (5+1)",
+                        "Shinra-8 Tourney (5+1)",
+                        "第八神羅丸大会 (5+1)",
                     )
                     .to_string()
                 },
@@ -478,7 +554,7 @@ fn render_mode_nav(
                         app.career_progress.tournament.championships
                     ),
                 },
-                Color::LightYellow,
+                th.border_focus,
             ),
             MenuItem::GoldSaucer => (
                 if has_active_surv {
@@ -510,7 +586,7 @@ fn render_mode_nav(
                     Locale::En => format!("    Ch {gs_ch_done}/6 · Surv {gs_surv_done}/3 · [S]"),
                     Locale::Ja => format!("    挑戦 {gs_ch_done}/6 · 生存 {gs_surv_done}/3 · [S]"),
                 },
-                Color::Magenta,
+                th.replace_badge,
             ),
             MenuItem::CardCarnival => (
                 tr4(
@@ -527,7 +603,7 @@ fn render_mode_nav(
                     Locale::En => format!("    ★ {puz_done}/{puz_total} cleared · [P]"),
                     Locale::Ja => format!("    ★ クリア {puz_done}/{puz_total} · [P]"),
                 },
-                Color::LightGreen,
+                th.positive,
             ),
             MenuItem::FreeBattle => (
                 if app.menu_hotseat_2p {
@@ -585,7 +661,7 @@ fn render_mode_nav(
                         format!("    自作枠 {valid_custom}/{CUSTOM_DECK_SLOTS} · [C]")
                     }
                 },
-                Color::LightCyan,
+                th.p1,
             ),
             MenuItem::ReplayHistory => (
                 tr4(
@@ -602,7 +678,7 @@ fn render_mode_nav(
                     Locale::En => format!("    {hist_n}/20 saved replays · [R]"),
                     Locale::Ja => format!("    保存履歴 {hist_n}/20件 · [R]"),
                 },
-                Color::Cyan,
+                th.accent_alt,
             ),
             MenuItem::PixelGallery => (
                 tr4(
@@ -619,7 +695,7 @@ fn render_mode_nav(
                     Locale::En => format!("    {px_n} .px sprites loaded · [G]"),
                     Locale::Ja => format!("    .px スプライト {px_n} 枚 · [G]"),
                 },
-                Color::Magenta,
+                th.replace_badge,
             ),
             MenuItem::Honor => (
                 tr4(
@@ -656,7 +732,7 @@ fn render_mode_nav(
                         app.career_collection().total_unique
                     ),
                 },
-                Color::LightYellow,
+                th.border_focus,
             ),
             MenuItem::Controls => (
                 tr4(
@@ -685,7 +761,7 @@ fn render_mode_nav(
                         app.controls.anim_speed.label(app.locale)
                     ),
                 },
-                Color::Yellow,
+                th.accent,
             ),
             MenuItem::DailyChallenge => {
                 let today = today_yyyymmdd();
@@ -711,7 +787,7 @@ fn render_mode_nav(
                 };
                 let sub = match rec {
                     Some(r) => {
-                        let (m, _) = daily_medal_badge(r.best_medal, app.locale);
+                        let (m, _) = daily_medal_badge(r.best_medal, app.locale, &th);
                         format!(
                             "    {} [{m}] {}-{} · [Y]",
                             format_daily_date(today),
@@ -721,7 +797,7 @@ fn render_mode_nav(
                     }
                     None => format!("    {} · [Y]", format_daily_date(today)),
                 };
-                (title, sub, Color::LightCyan)
+                (title, sub, th.p1)
             }
             MenuItem::MakoDraft => {
                 let has_run = app
@@ -788,7 +864,7 @@ fn render_mode_nav(
                         ),
                     },
                 };
-                (title, sub, Color::LightGreen)
+                (title, sub, th.positive)
             }
             MenuItem::PuzzleWorkshop => {
                 let saved_n = app.storage.data.workshop_drafts.len();
@@ -806,7 +882,7 @@ fn render_mode_nav(
                     Locale::En => format!("    Drafts {saved_n}/8 · QBP1 · [N]"),
                     Locale::Ja => format!("    下書き {saved_n}/8 · QBP1 · [N]"),
                 };
-                (title, sub, Color::LightYellow)
+                (title, sub, th.border_focus)
             }
             MenuItem::KalmTutorial => {
                 let tut_done = app.storage.tutorial_completed_count();
@@ -847,38 +923,65 @@ fn render_mode_nav(
                         Locale::Ja => "    5ステップ実践ガイド · [?]".to_string(),
                     }
                 };
-                (title, sub, Color::LightCyan)
+                (title, sub, th.p1)
             }
         };
 
-        let key_badge = match item {
-            MenuItem::Controls => "K".to_string(),
-            MenuItem::DailyChallenge => "Y".to_string(),
-            MenuItem::MakoDraft => "U".to_string(),
-            MenuItem::PuzzleWorkshop => "N".to_string(),
-            MenuItem::KalmTutorial => "?".to_string(),
-            _ => format!("{}", idx + 1),
-        };
-        let title_str = format!("{marker}[{key_badge}] {title}");
-        let title_style = if selected {
-            Style::default().fg(th.accent).add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(th.text)
-        };
-        frame.buffer_mut().set_string(
-            item_rect.x,
-            y,
-            truncate_ellipsis(&title_str, item_rect.width as usize),
-            title_style,
-        );
-
-        if stride >= 2 && y + 1 < inner.y + inner.height {
-            frame.buffer_mut().set_string(
+        let title_str = format!("{marker}{title}");
+        let buf = frame.buffer_mut();
+        if selected {
+            for x in item_rect.x..(item_rect.x + item_rect.width) {
+                buf[(x, y)]
+                    .set_symbol(" ")
+                    .set_style(Style::default().bg(th.select_bg).fg(th.select_fg));
+            }
+            buf.set_string(
                 item_rect.x,
-                y + 1,
-                truncate_ellipsis(&sub, item_rect.width as usize),
-                Style::default().fg(if selected { accent } else { Color::DarkGray }),
+                y,
+                "▌",
+                Style::default()
+                    .fg(th.border_focus)
+                    .bg(th.select_bg)
+                    .add_modifier(Modifier::BOLD),
             );
+            buf.set_string(
+                item_rect.x + 1,
+                y,
+                truncate_ellipsis(&title_str, item_rect.width.saturating_sub(1) as usize),
+                Style::default()
+                    .fg(th.select_fg)
+                    .bg(th.select_bg)
+                    .add_modifier(Modifier::BOLD),
+            );
+            if stride >= 2 && y + 1 < inner.y + inner.height {
+                buf.set_string(
+                    item_rect.x,
+                    y + 1,
+                    "│",
+                    Style::default().fg(th.crimson).bg(th.panel_bg),
+                );
+                buf.set_string(
+                    item_rect.x + 1,
+                    y + 1,
+                    truncate_ellipsis(&sub, item_rect.width.saturating_sub(1) as usize),
+                    Style::default().fg(accent).bg(th.panel_bg),
+                );
+            }
+        } else {
+            buf.set_string(
+                item_rect.x,
+                y,
+                truncate_ellipsis(&title_str, item_rect.width as usize),
+                Style::default().fg(th.text).bg(th.panel_bg),
+            );
+            if stride >= 2 && y + 1 < inner.y + inner.height {
+                buf.set_string(
+                    item_rect.x,
+                    y + 1,
+                    truncate_ellipsis(&sub, item_rect.width as usize),
+                    Style::default().fg(th.text_muted).bg(th.panel_bg),
+                );
+            }
         }
     }
 
@@ -889,12 +992,14 @@ fn render_mode_nav(
             frame.buffer_mut(),
             inner,
             foot_y,
-            tr(
+            tr4(
                 app.locale,
-                "[Tab]生涯↔自由  [D]换牌组  [0]样张",
-                "[Tab]Career/Free  [D]Deck  [0]Demo",
+                "[←/→]切分类 · [↓]底栏按钮 · [Esc]回标题",
+                "[←/→]切分類 · [↓]底欄按鈕 · [Esc]回標題",
+                "[Lt/Rt]Category · [Dn]Actions · [Esc]Title",
+                "[←/→]カテゴリ · [↓]操作バー · [Esc]タイトル",
             ),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         );
     }
 }
@@ -933,6 +1038,7 @@ fn render_mode_briefing(
     puz_done: usize,
     puz_total: usize,
 ) {
+    let th = app.theme.palette();
     let item = app.current_menu_item();
     let (block_title, accent) = match item {
         MenuItem::WorldTour => (
@@ -941,7 +1047,7 @@ fn render_mode_briefing(
                 " 模式简报 · 世界巡回 ",
                 " Briefing · World Tour ",
             ),
-            Color::LightRed,
+            th.p2,
         ),
         MenuItem::Tournament => (
             tr(
@@ -949,7 +1055,7 @@ fn render_mode_briefing(
                 " 模式简报 · 第八神罗号游轮锦标赛 ",
                 " Briefing · Shinra-8 Tournament ",
             ),
-            Color::LightYellow,
+            th.border_focus,
         ),
         MenuItem::GoldSaucer => (
             tr(
@@ -957,7 +1063,7 @@ fn render_mode_briefing(
                 " 模式简报 · 金碟游乐场 ",
                 " Briefing · Gold Saucer ",
             ),
-            Color::Magenta,
+            th.replace_badge,
         ),
         MenuItem::CardCarnival => (
             tr(
@@ -965,7 +1071,7 @@ fn render_mode_briefing(
                 " 模式简报 · 卡牌嘉年华 ",
                 " Briefing · Card Carnival ",
             ),
-            Color::LightGreen,
+            th.positive,
         ),
         MenuItem::FreeBattle => (
             tr(
@@ -973,7 +1079,7 @@ fn render_mode_briefing(
                 " 模式简报 · 自由对战 ",
                 " Briefing · Free Battle ",
             ),
-            Color::LightYellow,
+            th.accent,
         ),
         MenuItem::DeckCodex => (
             tr(
@@ -981,7 +1087,7 @@ fn render_mode_briefing(
                 " 模式简报 · 牌组工坊 & 图鉴 ",
                 " Briefing · Workshop & Codex ",
             ),
-            Color::LightCyan,
+            th.p1,
         ),
         MenuItem::ReplayHistory => (
             tr(
@@ -989,7 +1095,7 @@ fn render_mode_briefing(
                 " 模式简报 · 回放与AI教练 ",
                 " Briefing · Replays & Coach ",
             ),
-            Color::Cyan,
+            th.accent_alt,
         ),
         MenuItem::PixelGallery => (
             tr(
@@ -997,7 +1103,7 @@ fn render_mode_briefing(
                 " 模式简报 · 像素立绘鉴赏台 ",
                 " Briefing · Pixel Gallery ",
             ),
-            Color::Magenta,
+            th.replace_badge,
         ),
         MenuItem::Honor => (
             tr(
@@ -1005,7 +1111,7 @@ fn render_mode_briefing(
                 " 模式简报 · 荣誉战绩室 ",
                 " Briefing · Honor & Stats Hall ",
             ),
-            Color::LightYellow,
+            th.border_focus,
         ),
         MenuItem::Controls => (
             tr(
@@ -1013,7 +1119,7 @@ fn render_mode_briefing(
                 " 模式简报 · 操控与演出设置 ",
                 " Briefing · Controls & Speed ",
             ),
-            Color::Yellow,
+            th.accent,
         ),
         MenuItem::DailyChallenge => (
             tr4(
@@ -1023,7 +1129,7 @@ fn render_mode_briefing(
                 " Briefing · Daily Challenge ",
                 " モード案内 · デイリー挑戦 ",
             ),
-            Color::LightCyan,
+            th.p1,
         ),
         MenuItem::MakoDraft => (
             tr4(
@@ -1033,7 +1139,7 @@ fn render_mode_briefing(
                 " Briefing · Mako Draft Arena ",
                 " モード案内 · 魔晄ドラフト ",
             ),
-            Color::LightGreen,
+            th.positive,
         ),
         MenuItem::PuzzleWorkshop => (
             tr4(
@@ -1043,7 +1149,7 @@ fn render_mode_briefing(
                 " Briefing · Puzzle Workshop ",
                 " モード案内 · パズル工房 ",
             ),
-            Color::LightYellow,
+            th.border_focus,
         ),
         MenuItem::KalmTutorial => (
             tr4(
@@ -1053,13 +1159,14 @@ fn render_mode_briefing(
                 " Briefing · Kalm Town Tutorial (5 Lessons) ",
                 " モード案内 · カーム公式5ステップ入門 ",
             ),
-            Color::LightCyan,
+            th.p1,
         ),
     };
 
-    let th = app.theme.palette();
     let outer = Block::default()
         .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .border_style(Style::default().fg(th.border))
         .title(block_title);
     let inner = outer.inner(area);
@@ -1113,14 +1220,14 @@ fn render_mode_briefing(
                         "カームからニブルヘイムまで全9エリアの33人＆最終ボスに挑戦（撃破 {tour_done}/{tour_total}）。"
                     ),
                 },
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             if let Some(target) = next_target {
                 let region = tour_region_label(target.region(), app.locale);
                 lines.push(Line::from(vec![
                     Span::styled(
                         tr(app.locale, "下一目标：", "Next target: "),
-                        Style::default().fg(Color::DarkGray),
+                        Style::default().fg(th.text_dim),
                     ),
                     Span::styled(
                         format!(
@@ -1129,7 +1236,7 @@ fn render_mode_briefing(
                             target.tier_str().to_ascii_uppercase()
                         ),
                         Style::default()
-                            .fg(Color::LightYellow)
+                            .fg(th.border_focus)
                             .add_modifier(Modifier::BOLD),
                     ),
                 ]));
@@ -1141,7 +1248,7 @@ fn render_mode_briefing(
                         "★ All 34 World Tour opponents defeated!",
                     ),
                     Style::default()
-                        .fg(Color::LightGreen)
+                        .fg(th.positive)
                         .add_modifier(Modifier::BOLD),
                 )));
             }
@@ -1151,7 +1258,7 @@ fn render_mode_briefing(
                     "开战自动使用下方选定的「当前出战牌组」（支持全部 8 个自建槽位与 8 套官方预设）。",
                     "Uses your Active Battle Deck below (any of 8 Custom Slots or 8 Official Presets).",
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_muted),
             )));
         }
         MenuItem::Tournament => {
@@ -1170,7 +1277,7 @@ fn render_mode_briefing(
                     "连战 R1 Felix → R2 爱丽丝 → R3 巴雷特 → R4 蒂法 → R5 决赛·雷吉娜，夺冠解锁第 6 轮红十三·赤牙特别表演赛！",
                     "Defeat Felix -> Aerith -> Barret -> Tifa -> Final Regina to win the Championship and unlock Round 6 vs Red XIII!",
                 ),
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             if let Some(ref sess) = app.tournament_session {
                 let s = sess.snapshot();
@@ -1206,7 +1313,7 @@ fn render_mode_briefing(
                         ),
                     },
                     Style::default()
-                        .fg(Color::LightGreen)
+                        .fg(th.positive)
                         .add_modifier(Modifier::BOLD),
                 )));
             } else {
@@ -1229,7 +1336,7 @@ fn render_mode_briefing(
                             rec.championships, rec.best_run_wins
                         ),
                     },
-                    Style::default().fg(Color::Gray),
+                    Style::default().fg(th.text_muted),
                 )));
             }
         }
@@ -1248,7 +1355,7 @@ fn render_mode_briefing(
                     "挑战高地 +2 地形、两翼受敌阵型、支援衍生手牌；并在 3~5 轮共享 15 卡牌库生存战中争夺奖赏抽牌行与铜/银/金奖牌！",
                     "Conquer +2 terrain, flanking formations, bonus hands, and 3-5 round Survival gauntlets with carryover hands & medals!",
                 ),
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             if let Some(ref sess) = app.survival_session
                 && !sess.status().is_finished()
@@ -1290,7 +1397,7 @@ fn render_mode_briefing(
                         ),
                     },
                     Style::default()
-                        .fg(Color::LightGreen)
+                        .fg(th.positive)
                         .add_modifier(Modifier::BOLD),
                 )));
             }
@@ -1319,7 +1426,7 @@ fn render_mode_briefing(
                         "コスタ・デル・ソルの詰将棋パズル22問（クリア {puz_done}/{puz_total}）。"
                     ),
                 },
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             lines.push(Line::from(Span::styled(
                 tr(
@@ -1327,7 +1434,7 @@ fn render_mode_briefing(
                     "内置 [H] DFS 求解器提示下一步正解、[R] 秒速重开，并支持 QBP1- 自定义残局导入与导出。",
                     "Includes [H] DFS solver hints, [R] instant retry, and QBP1- custom puzzle import/export.",
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_muted),
             )));
         }
         MenuItem::FreeBattle => {
@@ -1474,7 +1581,7 @@ fn render_mode_briefing(
                         "名前付き自作デッキ8枠（完成 {valid_n}/8）を管理し、全166枚検索・ランク分布・生成カード連携を確認。"
                     ),
                 },
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             lines.push(Line::from(Span::styled(
                 tr(
@@ -1482,7 +1589,7 @@ fn render_mode_briefing(
                     "支持 [1-8] 切槽位、[N] 改名、[P] 一键复制官方预设模板，以及 QBC1- 分享码导入导出。",
                     "Supports [1-8] slots, [N] rename, [P] copy official preset, and QBC1- share codes.",
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_muted),
             )));
         }
         MenuItem::ReplayHistory => {
@@ -1510,7 +1617,7 @@ fn render_mode_briefing(
                         "直近20戦を自動保存（現在 {hist_n}/20 件）。1手ごとの再生とAIコーチ解析に対応。"
                     ),
                 },
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             if let Some(latest) = app.storage.data.recent_replays.first() {
                 let title = match app.locale {
@@ -1522,7 +1629,7 @@ fn render_mode_briefing(
                         "最近一局：{title} ({}:{})",
                         latest.p1_score, latest.p2_score
                     ),
-                    Style::default().fg(Color::LightCyan),
+                    Style::default().fg(th.p1),
                 )));
             }
         }
@@ -1539,19 +1646,19 @@ fn render_mode_briefing(
             lines.push(Line::from(Span::styled(
                 match app.locale {
                     Locale::ZhCn => format!(
-                        "近距离鉴赏全部 {px_n} 张原创 24×24 / 12×12 Halfblock 像素立绘，支持 4×2 网格与 [Ctrl+R] 磁盘热重载。"
+                        "近距离鉴赏全部 {px_n} 张原创 32×32 / 16×16 Halfblock 像素立绘，支持 4×2 网格与 [Ctrl+R] 磁盘热重载。"
                     ),
                     Locale::ZhTw => format!(
-                        "近距離鑑賞全部 {px_n} 張原創 24×24 / 12×12 Halfblock 像素立繪，支援 4×2 網格與 [Ctrl+R] 磁碟熱重載。"
+                        "近距離鑑賞全部 {px_n} 張原創 32×32 / 16×16 Halfblock 像素立繪，支援 4×2 網格與 [Ctrl+R] 磁碟熱重載。"
                     ),
                     Locale::En => format!(
-                        "Inspect all {px_n} original 24x24 / 12x12 Halfblock portraits with 4x2 grid & [Ctrl+R] hot-reload."
+                        "Inspect all {px_n} original 32x32 / 16x16 Halfblock portraits with 4x2 grid & [Ctrl+R] hot-reload."
                     ),
                     Locale::Ja => format!(
-                        "オリジナル24×24/12×12ドット絵全{px_n}枚を鑑賞（4×2一覧＆[Ctrl+R]再読込対応）。"
+                        "オリジナル32×32/16×16ドット絵全{px_n}枚を鑑賞（4×2一覧＆[Ctrl+R]再読込対応）。"
                     ),
                 },
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
         }
         MenuItem::Honor => {
@@ -1624,7 +1731,7 @@ fn render_mode_briefing(
                         col.total_copies
                     ),
                 },
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             lines.push(Line::from(Span::styled(
                 match app.locale {
@@ -1645,7 +1752,7 @@ fn render_mode_briefing(
                         trny.championships
                     ),
                 },
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(th.p1),
             )));
         }
         MenuItem::Controls => {
@@ -1672,7 +1779,7 @@ fn render_mode_briefing(
             };
             lines.push(Line::from(Span::styled(
                 pad_line,
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             lines.push(Line::from(Span::styled(
                 format!(
@@ -1714,15 +1821,15 @@ fn render_mode_briefing(
                         spec.seed,
                         spec.opponent_name(app.locale)
                     ),
-                    Style::default().fg(Color::White),
+                    Style::default().fg(th.text),
                 )));
                 lines.push(Line::from(Span::styled(
                     spec.summary(app.locale).to_string(),
-                    Style::default().fg(Color::Gray),
+                    Style::default().fg(th.text_muted),
                 )));
             }
             if let Some(rec) = app.storage.daily_record(today) {
-                let (m, _) = daily_medal_badge(rec.best_medal, app.locale);
+                let (m, _) = daily_medal_badge(rec.best_medal, app.locale, &th);
                 lines.push(Line::from(Span::styled(
                     format!(
                         "{}: [{m}] {}-{} ({}W/{}A)",
@@ -1755,7 +1862,7 @@ fn render_mode_briefing(
                     "Pick 1 of 3 curve-balanced cards for 15 rounds, build a legal deck, and battle escalating rivals with auto-save.",
                     "3枚から1枚を選ぶ15巡ドラフトで15枚デッキを構築し、連戦に挑みます（オートセーブ対応）。",
                 ),
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             if let Some(snap) = app.draft_session.as_ref().map(|s| s.snapshot()) {
                 let state_str = match snap.status {
@@ -1789,7 +1896,7 @@ fn render_mode_briefing(
                     "Edit pawns, cards, tile bonuses & fixed hands, run the DFS solver, test-play without altering drafts, clone official stages, and share QBP1- codes.",
                     "陣地・カード・地形補正・両手札を編集し、DFS解析・非破壊試遊・公式22問の複製・QBP1コード入出力を行えます。",
                 ),
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             lines.push(Line::from(Span::styled(
                 format!(
@@ -1834,12 +1941,12 @@ fn render_mode_briefing(
                     "Learn all 5 core Queen's Blood rules step-by-step outside the Kalm Inn with Nene, then jump straight into your Kalm debut match!",
                     "カーム宿屋前でネネと一緒にクイーンズ・ブラッドの5大基本ルールを実践習得。卒業後はそのままカーム初戦へ！",
                 ),
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )));
             for (i, lesson) in tutorial_lessons().iter().enumerate() {
                 let cleared = app.storage.is_tutorial_lesson_completed(i);
                 let mark = if cleared { "[★]" } else { "[ ]" };
-                let color = if cleared { th.positive } else { Color::Gray };
+                let color = if cleared { th.positive } else { th.text_muted };
                 lines.push(Line::from(Span::styled(
                     format!(
                         "{mark} {}. {} — {}",
@@ -2031,152 +2138,166 @@ fn render_mode_briefing(
         }
 
         let btn_h = btn_area.height.min(3);
-        let play_w = (btn_area.width * 2) / 3;
-        let r_start = Rect::new(btn_area.x, btn_area.y, play_w.saturating_sub(1), btn_h);
-        let r_demo = Rect::new(
-            btn_area.x + play_w,
-            btn_area.y,
-            btn_area.width.saturating_sub(play_w),
-            btn_h,
-        );
+        let r_start = Rect::new(btn_area.x, btn_area.y, btn_area.width.min(40), btn_h);
         app.hit_map.menu_btn_start = Some(r_start);
-        app.hit_map.menu_btn_demo = Some(r_demo);
 
         let start_lbl = if app.menu_hotseat_2p {
             tr4(
                 app.locale,
-                "[Enter] 开始本地双人 2P",
-                "[Enter] 開始本地雙人 2P",
-                "[Enter] Start Hotseat 2P",
-                "[Enter] ローカル 2P 開始",
+                "开始本地双人 2P",
+                "開始本地雙人 2P",
+                "Start Hotseat 2P",
+                "ローカル 2P 開始",
             )
         } else if app.p2_engine_backend != P2EngineBackend::BuiltInAi {
             tr4(
                 app.locale,
-                "[Enter] 开始 QBI 外部引擎对战",
-                "[Enter] 開始 QBI 外部引擎對戰",
-                "[Enter] Start vs QBI Bot",
-                "[Enter] 外部 QBI Bot と対戦",
+                "开始 QBI 外部引擎对战",
+                "開始 QBI 外部引擎對戰",
+                "Start vs QBI Bot",
+                "外部 QBI Bot と対戦",
             )
         } else {
             tr4(
                 app.locale,
-                "[Enter] 开始自由对战",
-                "[Enter] 開始自由對戰",
-                "[Enter] Start Free Battle",
-                "[Enter] フリー対戦開始",
+                "开始自由对战",
+                "開始自由對戰",
+                "Start Free Battle",
+                "フリー対戦開始",
             )
         };
-        let demo_lbl = tr(app.locale, "[0] 8卡样张残局", "[0] 8-Card Demo");
-        render_menu_button(
+        let spec = crate::widgets::button_bar::ButtonSpec::new(start_lbl, th.accent);
+        crate::widgets::button_bar::render_button_in_rect(
             frame,
             r_start,
-            start_lbl,
-            BorderType::Double,
-            th.accent,
-            true,
-        );
-        render_menu_button(
-            frame,
-            r_demo,
-            demo_lbl,
-            BorderType::Rounded,
-            th.border,
-            false,
+            &spec,
+            app.hub_focus_bar && app.hub_btn_cursor == 0,
+            &th,
         );
     } else {
         let btn_h = rows[1].height.min(3);
         let r_start = Rect::new(rows[1].x, rows[1].y, rows[1].width.min(38), btn_h);
         app.hit_map.menu_btn_start = Some(r_start);
         let start_lbl = match item {
-            MenuItem::WorldTour => tr(
+            MenuItem::WorldTour => tr4(
                 app.locale,
-                "[Enter] 进入世界巡回",
-                "[Enter] Enter World Tour",
+                "进入世界巡回",
+                "進入世界巡迴",
+                "Enter World Tour",
+                "ワールドツアーへ",
             ),
-            MenuItem::Tournament => tr(
+            MenuItem::Tournament => tr4(
                 app.locale,
-                "[Enter] 进入第八神罗号锦标赛",
-                "[Enter] Enter Shinra-8 Tourney",
+                "进入第八神罗号锦标赛",
+                "進入第八神羅號錦標賽",
+                "Enter Shinra-8 Tourney",
+                "第八神羅号大会へ",
             ),
-            MenuItem::GoldSaucer => tr(
+            MenuItem::GoldSaucer => tr4(
                 app.locale,
-                "[Enter] 进入金碟游乐场",
-                "[Enter] Enter Gold Saucer",
+                "进入金碟游乐场",
+                "進入金碟遊樂場",
+                "Enter Gold Saucer",
+                "ゴールドソーサーへ",
             ),
-            MenuItem::CardCarnival => tr(
+            MenuItem::CardCarnival => tr4(
                 app.locale,
-                "[Enter] 进入卡牌嘉年华",
-                "[Enter] Enter Card Carnival",
+                "进入卡牌嘉年华",
+                "進入卡牌嘉年華",
+                "Enter Card Carnival",
+                "カードカーニバルへ",
             ),
-            MenuItem::DeckCodex => tr(
+            MenuItem::DeckCodex => tr4(
                 app.locale,
-                "[Enter] 打开牌组工坊与图鉴",
-                "[Enter] Open Deck Workshop",
+                "打开牌组工坊与图鉴",
+                "開啟牌組工坊與圖鑑",
+                "Open Deck Workshop",
+                "デッキ工房へ",
             ),
-            MenuItem::ReplayHistory => tr(
+            MenuItem::ReplayHistory => tr4(
                 app.locale,
-                "[Enter] 查看历史回放档案",
-                "[Enter] Open Replay Archive",
+                "查看历史回放档案",
+                "檢視歷史回放檔案",
+                "Open Replay Archive",
+                "リプレイ一覧へ",
             ),
-            MenuItem::PixelGallery => tr(
+            MenuItem::PixelGallery => tr4(
                 app.locale,
-                "[Enter] 进入像素立绘鉴赏台",
-                "[Enter] Open Pixel Gallery",
+                "进入像素立绘鉴赏台",
+                "進入像素立繪鑑賞台",
+                "Open Pixel Gallery",
+                "ドット絵ギャラリーへ",
             ),
-            MenuItem::Honor => tr(
+            MenuItem::Honor => tr4(
                 app.locale,
-                "[Enter] 进入荣誉战绩室",
-                "[Enter] Open Honor & Stats",
+                "进入荣誉战绩室",
+                "進入榮譽戰績室",
+                "Open Honor & Stats",
+                "戦績・ランク室へ",
             ),
-            MenuItem::Controls => tr(
+            MenuItem::Controls => tr4(
                 app.locale,
-                "[Enter] 打开操控与演出设置",
-                "[Enter] Open Controls Setup",
+                "打开系统设置中心",
+                "開啟系統設定中心",
+                "Open System Settings",
+                "システム設定へ",
             ),
             MenuItem::DailyChallenge => tr4(
                 app.locale,
-                "[Enter] 进入每日统一种子挑战",
-                "[Enter] 進入每日統一種子挑戰",
-                "[Enter] Open Daily Challenge",
-                "[Enter] デイリー挑戦へ",
+                "进入每日统一种子挑战",
+                "進入每日統一種子挑戰",
+                "Open Daily Challenge",
+                "デイリー挑戦へ",
             ),
             MenuItem::MakoDraft => tr4(
                 app.locale,
-                "[Enter] 进入魔晄轮抽竞技场",
-                "[Enter] 進入魔晄輪抽競技場",
-                "[Enter] Open Mako Draft Arena",
-                "[Enter] 魔晄ドラフトへ",
+                "进入魔晄轮抽竞技场",
+                "進入魔晄輪抽競技場",
+                "Open Mako Draft Arena",
+                "魔晄ドラフトへ",
             ),
             MenuItem::PuzzleWorkshop => tr4(
                 app.locale,
-                "[Enter] 进入可视化残局工坊",
-                "[Enter] 進入視覺化殘局工坊",
-                "[Enter] Open Puzzle Workshop",
-                "[Enter] パズル工房を開く",
+                "进入可视化残局工坊",
+                "進入視覺化殘局工坊",
+                "Open Puzzle Workshop",
+                "パズル工房を開く",
             ),
             MenuItem::KalmTutorial => {
                 if app.storage.is_tutorial_all_completed() {
                     tr4(
                         app.locale,
-                        "[Enter] 重温卡姆新手教学",
-                        "[Enter] 重溫卡姆新手教學",
-                        "[Enter] Replay Kalm Tutorial",
-                        "[Enter] カーム入門を復習する",
+                        "重温卡姆新手教学",
+                        "重溫卡姆新手教學",
+                        "Replay Kalm Tutorial",
+                        "カーム入門を復習",
                     )
                 } else {
                     tr4(
                         app.locale,
-                        "[Enter] 开始卡姆新手教学",
-                        "[Enter] 開始卡姆新手教學",
-                        "[Enter] Start Kalm Tutorial",
-                        "[Enter] カーム入門を開始",
+                        "开始卡姆新手教学",
+                        "開始卡姆新手教學",
+                        "Start Kalm Tutorial",
+                        "カーム入門を開始",
                     )
                 }
             }
-            MenuItem::FreeBattle => tr(app.locale, "[Enter] 开始自由对战", "[Enter] Start Battle"),
+            MenuItem::FreeBattle => tr4(
+                app.locale,
+                "开始自由对战",
+                "開始自由對戰",
+                "Start Battle",
+                "対戦開始",
+            ),
         };
-        render_menu_button(frame, r_start, start_lbl, BorderType::Double, accent, true);
+        let spec = crate::widgets::button_bar::ButtonSpec::new(start_lbl, accent);
+        crate::widgets::button_bar::render_button_in_rect(
+            frame,
+            r_start,
+            &spec,
+            app.hub_focus_bar && app.hub_btn_cursor == 0,
+            &th,
+        );
     }
 }
 
@@ -2189,14 +2310,12 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
     let label = app.active_deck_label();
     let curve = analyze_deck_curve_with_catalog(&cards, app.catalog);
 
+    let th = app.theme.palette();
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(if usable {
-            Color::LightCyan
-        } else {
-            Color::LightRed
-        }))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(if usable { th.border } else { th.negative }))
         .title(tr(
             app.locale,
             " 当前出战牌组（全模式共享） [D 切换 · E 编辑 · Z 新手牌组] ",
@@ -2238,13 +2357,14 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
             && let Some(def) = app.card_def(id)
         {
             let spr = app.sprites.resolve(def);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 split[0],
                 &spr,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 &def.short_name,
             );
         }
@@ -2267,7 +2387,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
                 tr4(app.locale, "未满!", "未滿!", "WIP!", "未完成!")
             ),
             Style::default()
-                .fg(Color::LightRed)
+                .fg(th.negative)
                 .add_modifier(Modifier::BOLD),
         )
     } else if app.career_mode && free_battle_exempt && !career_check.ok {
@@ -2283,9 +2403,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
                     "フリー対戦可"
                 )
             ),
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         )
     } else if app.career_mode && !career_check.ok {
         Span::styled(
@@ -2296,7 +2414,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
                 Locale::Ja => format!(" [未所持{} · Tab切替]", career_check.locked_cards.len()),
             },
             Style::default()
-                .fg(Color::LightRed)
+                .fg(th.negative)
                 .add_modifier(Modifier::BOLD),
         )
     } else {
@@ -2317,18 +2435,18 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
                 }
             ),
             Style::default()
-                .fg(Color::LightGreen)
+                .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         )
     };
 
     let mut deck_lines = vec![
         Line::from(vec![
-            Span::styled("▶ ", Style::default().fg(Color::LightYellow)),
+            Span::styled("▶ ", Style::default().fg(th.border_focus)),
             Span::styled(
                 truncate_ellipsis(&label, v[0].width.saturating_sub(16) as usize),
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             ),
             valid_badge,
@@ -2336,27 +2454,29 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
         Line::from(vec![
             Span::styled(
                 tr(app.locale, "曲线 ", "Curve "),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             ),
             Span::styled(
                 format!("R1:{} ", curve.ranks.rank1),
-                Style::default().fg(Color::LightGreen),
+                Style::default().fg(th.positive),
             ),
             Span::styled(
                 format!("R2:{} ", curve.ranks.rank2),
-                Style::default().fg(Color::Yellow),
+                Style::default().fg(th.accent),
             ),
             Span::styled(
                 format!("R3:{} ", curve.ranks.rank3),
-                Style::default().fg(Color::LightRed),
+                Style::default().fg(th.p2),
             ),
             Span::styled(
                 format!("⇄:{} ", curve.ranks.replace),
-                Style::default().fg(Color::Magenta),
+                Style::default()
+                    .fg(th.replace_badge)
+                    .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!("│ {} {:.1}", tr(app.locale, "均力", "Avg"), curve.avg_power),
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(th.p1),
             ),
         ]),
     ];
@@ -2390,89 +2510,103 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
         };
         deck_lines.push(Line::from(Span::styled(
             truncate_ellipsis(&note, v[0].width as usize),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(th.text_muted),
         )));
     }
     frame.render_widget(Paragraph::new(deck_lines), v[0]);
 
-    // [D] Switch Battle Deck + [E] Edit Deck (+ [Z] Starter Deck when Career locked)
+    // Focusable bottom ButtonBar inside Active Deck Card:
+    // [D] Switch Deck (hub_btn_cursor == 1) | [E] Edit Deck (2) | [Esc] Title (3)
+    // (or [Z] Starter Deck when Career locked)
     let show_starter_btn = app.career_mode && !usable && v[1].width >= 36;
     if show_starter_btn {
-        let third = v[1].width / 3;
-        let r_pick = Rect::new(v[1].x, v[1].y, third.saturating_sub(1), btn_h);
-        let r_edit = Rect::new(v[1].x + third, v[1].y, third.saturating_sub(1), btn_h);
-        let r_starter = Rect::new(
-            v[1].x + third * 2,
-            v[1].y,
-            v[1].width.saturating_sub(third * 2),
-            btn_h,
-        );
-        app.hit_map.menu_btn_deck_pick = Some(r_pick);
-        app.hit_map.menu_btn_deck_edit = Some(r_edit);
-        app.hit_map.menu_btn_career_starter = Some(r_starter);
-        render_menu_button(
+        let btns = [
+            crate::widgets::button_bar::ButtonSpec::new(
+                tr4(
+                    app.locale,
+                    "[D] 换牌组",
+                    "[D] 換牌組",
+                    "[D] Deck",
+                    "[D] デッキ",
+                ),
+                th.accent_alt,
+            ),
+            crate::widgets::button_bar::ButtonSpec::new(
+                tr4(app.locale, "[E] 工坊", "[E] 工坊", "[E] Edit", "[E] 編集"),
+                th.accent,
+            ),
+            crate::widgets::button_bar::ButtonSpec::new(
+                tr4(
+                    app.locale,
+                    "[Z] 新手牌组",
+                    "[Z] 新手牌組",
+                    "[Z] Starter",
+                    "[Z] 初期",
+                ),
+                th.positive,
+            ),
+        ];
+        let focused_idx = if app.hub_focus_bar && (1..=3).contains(&app.hub_btn_cursor) {
+            Some(app.hub_btn_cursor - 1)
+        } else {
+            None
+        };
+        let rects = crate::widgets::button_bar::render_button_bar(
             frame,
-            r_pick,
-            tr(app.locale, "[D] 换牌组", "[D] Deck"),
-            BorderType::Rounded,
-            Color::LightCyan,
-            false,
+            Rect::new(v[1].x, v[1].y, v[1].width, btn_h),
+            &btns,
+            focused_idx.unwrap_or(0),
+            focused_idx.is_some(),
+            crate::widgets::button_bar::ButtonOrientation::Horizontal,
+            1,
+            &th,
         );
-        render_menu_button(
-            frame,
-            r_edit,
-            tr(app.locale, "[E] 工坊", "[E] Edit"),
-            BorderType::Rounded,
-            Color::Yellow,
-            false,
-        );
-        render_menu_button(
-            frame,
-            r_starter,
-            tr(app.locale, "[Z] 新手牌组", "[Z] Starter"),
-            BorderType::Double,
-            Color::LightGreen,
-            true,
-        );
+        app.hit_map.menu_btn_deck_pick = rects.first().copied();
+        app.hit_map.menu_btn_deck_edit = rects.get(1).copied();
+        app.hit_map.menu_btn_career_starter = rects.get(2).copied();
     } else {
-        let half = v[1].width / 2;
-        let r_pick = Rect::new(v[1].x, v[1].y, half.saturating_sub(1), btn_h);
-        let r_edit = Rect::new(
-            v[1].x + half,
-            v[1].y,
-            v[1].width.saturating_sub(half),
-            btn_h,
-        );
-        app.hit_map.menu_btn_deck_pick = Some(r_pick);
-        app.hit_map.menu_btn_deck_edit = Some(r_edit);
-
-        let pick_lbl = if r_pick.width >= 20 {
-            tr(app.locale, "[D] 切换出战牌组", "[D] Switch Deck")
+        let pick_lbl = if v[1].width >= 48 {
+            tr4(
+                app.locale,
+                "[D] 换牌组",
+                "[D] 換牌組",
+                "[D] Deck",
+                "[D] デッキ",
+            )
         } else {
-            tr(app.locale, "[D] 换牌组", "[D] Deck")
+            tr4(app.locale, "[D] 牌组", "[D] 牌組", "[D] Deck", "[D] 枠")
         };
-        let edit_lbl = if r_edit.width >= 18 {
-            tr(app.locale, "[E] 工坊编辑牌组", "[E] Edit in Codex")
+        let edit_lbl = tr4(app.locale, "[E] 编辑", "[E] 編輯", "[E] Edit", "[E] 編集");
+        let back_lbl = tr4(
+            app.locale,
+            "[Esc] 标题",
+            "[Esc] 標題",
+            "[Esc] Title",
+            "[Esc] タイトル",
+        );
+        let btns = [
+            crate::widgets::button_bar::ButtonSpec::new(pick_lbl, th.accent_alt),
+            crate::widgets::button_bar::ButtonSpec::new(edit_lbl, th.accent),
+            crate::widgets::button_bar::ButtonSpec::new(back_lbl, th.text),
+        ];
+        let focused_idx = if app.hub_focus_bar && (1..=3).contains(&app.hub_btn_cursor) {
+            Some(app.hub_btn_cursor - 1)
         } else {
-            tr(app.locale, "[E] 改牌", "[E] Edit")
+            None
         };
-
-        render_menu_button(
+        let rects = crate::widgets::button_bar::render_button_bar(
             frame,
-            r_pick,
-            pick_lbl,
-            BorderType::Rounded,
-            Color::LightCyan,
-            false,
+            Rect::new(v[1].x, v[1].y, v[1].width, btn_h),
+            &btns,
+            focused_idx.unwrap_or(0),
+            focused_idx.is_some(),
+            crate::widgets::button_bar::ButtonOrientation::Horizontal,
+            1,
+            &th,
         );
-        render_menu_button(
-            frame,
-            r_edit,
-            edit_lbl,
-            BorderType::Rounded,
-            Color::Yellow,
-            false,
-        );
+        app.hit_map.menu_btn_deck_pick = rects.first().copied();
+        app.hit_map.menu_btn_deck_edit = rects.get(1).copied();
+        app.hit_map.menu_btn_back_title = rects.get(2).copied();
     }
 }
 
@@ -2553,7 +2687,7 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                 cols[0].width as usize,
             ),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         );
         for slot in 0..CUSTOM_DECK_SLOTS {
@@ -2579,9 +2713,7 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                 ),
                 cols[1].width as usize,
             ),
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         );
         let preset_len = app.catalog.presets().len();
         for p_idx in 0..preset_len {
@@ -2627,7 +2759,7 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     let valid = app.deck_is_valid(selected_ref);
     let footer_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray));
+        .border_style(Style::default().fg(th.border_subtle));
     let f_in = footer_block.inner(v[1]);
     frame.render_widget(footer_block, v[1]);
     if f_in.height > 0 && f_in.width > 0 {
@@ -2635,7 +2767,7 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
             Span::styled(
                 format!(" {} ", app.deck_label_for(selected_ref, app.locale)),
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
@@ -2649,11 +2781,7 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     tr(app.locale, "均力", "Avg"),
                     curve.avg_power
                 ),
-                Style::default().fg(if valid {
-                    Color::LightGreen
-                } else {
-                    Color::LightRed
-                }),
+                Style::default().fg(if valid { th.positive } else { th.negative }),
             ),
         ]);
         frame.render_widget(
@@ -2670,7 +2798,7 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     "[↑/↓/←/→]移动  [Enter]设为出战  [E]去工坊编辑  [Esc]关闭",
                     "[Arrows]Move  [Enter]Equip  [E]Edit in Workshop  [Esc]Close",
                 ),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             );
         }
     }
@@ -2683,6 +2811,7 @@ fn render_deck_picker_row(
     deck_ref: ActiveDeckRef,
     is_cursor: bool,
 ) {
+    let th = app.theme.palette();
     let cards = app.deck_cards_for(deck_ref);
     let valid = app.deck_is_valid(deck_ref);
     let free_battle_exempt = app.deck_picker_for_p2
@@ -2698,7 +2827,7 @@ fn render_deck_picker_row(
     } else {
         app.active_deck == deck_ref
     };
-    let cur = if is_cursor { ">" } else { " " };
+    let cur = if is_cursor { "▶" } else { " " };
     let star = if equipped {
         "★"
     } else if usable {
@@ -2736,31 +2865,27 @@ fn render_deck_picker_row(
     let text = format!("{cur}{star} {name}{count_tag}");
     let style = if is_cursor {
         Style::default()
-            .fg(Color::Black)
-            .bg(if valid {
-                Color::LightYellow
-            } else {
-                Color::Yellow
-            })
+            .fg(th.select_fg)
+            .bg(th.select_bg)
             .add_modifier(Modifier::BOLD)
     } else if equipped {
         Style::default()
-            .fg(Color::LightCyan)
+            .fg(th.p1)
+            .bg(th.panel_bg)
             .add_modifier(Modifier::BOLD)
     } else if valid {
-        Style::default().fg(Color::White)
+        Style::default().fg(th.text).bg(th.panel_bg)
     } else {
-        Style::default().fg(Color::DarkGray)
+        Style::default().fg(th.text_dim).bg(th.panel_bg)
     };
-    frame.buffer_mut().set_string(
-        rect.x,
-        rect.y,
-        truncate_ellipsis(&text, rect.width as usize),
-        style,
+    frame.render_widget(
+        Paragraph::new(truncate_ellipsis(&text, rect.width as usize)).style(style),
+        rect,
     );
 }
 
 fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
+    let th = app.theme.palette();
     let w = area.width.saturating_sub(6).min(76).max(46.min(area.width));
     let h = area
         .height
@@ -2775,7 +2900,8 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightCyan))
+        .border_style(Style::default().fg(th.border_focus))
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
         .title(format!(
             " {} ({}/20) [↑/↓选择 · Enter观看 · Esc关闭] ",
             tr(app.locale, "历史回放档案", "Replay History"),
@@ -2797,12 +2923,12 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     "尚无本地存档回放：完成任意一局对战后将自动记录在此（最多保留最近 20 局）。",
                     "No saved replays yet. Finish any match to archive it here (up to 20 matches).",
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_muted),
             )),
             Line::from(""),
             Line::from(Span::styled(
                 tr(app.locale, "按 [Esc] 返回模式大厅", "Press [Esc] to close"),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             )),
         ];
         frame.render_widget(Paragraph::new(msg).wrap(Wrap { trim: true }), inner);
@@ -2829,7 +2955,7 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         app.hit_map.menu_history_rows.push((idx, row_rect));
 
         let selected = idx == cursor;
-        let marker = if selected { ">" } else { " " };
+        let marker = if selected { "▶" } else { " " };
         let res_tag = match entry.winner {
             Some(Player::P1) => tr(app.locale, "胜", "W"),
             Some(Player::P2) => tr(app.locale, "负", "L"),
@@ -2848,20 +2974,19 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         );
         let style = if selected {
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.select_fg)
+                .bg(th.select_bg)
                 .add_modifier(Modifier::BOLD)
         } else {
             match entry.winner {
-                Some(Player::P1) => Style::default().fg(Color::LightGreen),
-                Some(Player::P2) => Style::default().fg(Color::LightRed),
-                None => Style::default().fg(Color::Gray),
+                Some(Player::P1) => Style::default().fg(th.positive).bg(th.panel_bg),
+                Some(Player::P2) => Style::default().fg(th.p2).bg(th.panel_bg),
+                None => Style::default().fg(th.text_muted).bg(th.panel_bg),
             }
         };
-        frame.buffer_mut().set_string(
-            row_rect.x,
-            row_y,
-            truncate_ellipsis(&text, row_rect.width as usize),
-            style,
+        frame.render_widget(
+            Paragraph::new(truncate_ellipsis(&text, row_rect.width as usize)).style(style),
+            row_rect,
         );
     }
 
@@ -2875,35 +3000,6 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
             "[Enter] 打开回放时间轴（可按 [A] 开启 AI Coach 复盘）  [Esc] 关闭",
             "[Enter] Open Replay Timeline (press [A] for AI Coach)  [Esc] Close",
         ),
-        Style::default().fg(Color::DarkGray),
+        Style::default().fg(th.text_dim),
     );
-}
-
-fn render_menu_button(
-    frame: &mut Frame,
-    rect: Rect,
-    label: &str,
-    border_type: BorderType,
-    color: Color,
-    bold: bool,
-) {
-    if rect.width == 0 || rect.height == 0 {
-        return;
-    }
-    let style = if bold {
-        Style::default().fg(color).add_modifier(Modifier::BOLD)
-    } else {
-        Style::default().fg(color)
-    };
-    if rect.height >= 3 {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_type(border_type)
-            .border_style(Style::default().fg(color));
-        let inner = block.inner(rect);
-        frame.render_widget(block, rect);
-        draw_centered_text(frame.buffer_mut(), inner, inner.y, label, style);
-    } else {
-        draw_centered_text(frame.buffer_mut(), rect, rect.y, label, style);
-    }
 }

@@ -48,7 +48,7 @@ fn print_help() {
          \tqbt [OPTIONS]\n\n\
          OPTIONS:\n\
          \t--lang <CODE>       Override startup language (zh-CN | zh-TW | en | ja)\n\
-         \t--theme <NAME>      Override retro theme (wireframe | ff7 | mako | gold-saucer | amber | mono)\n\
+         \t--theme <NAME>      Override theme (queens-blood | wireframe | ff7 | mako | gold-saucer | amber | mono)\n\
          \t--engine-p2 <CMD>   Mount external QBI stdio bot as P2 in Free Battle (e.g. \"python tools/sample_qbi_bot.py\")\n\
          \t--assets-dir <DIR>  Load/hot-reload .px sprites & palette.json from external assets dir\n\
          \t--data-dir <DIR>    Override local save directory (save.v1.json: deck/progress/replays)\n\
@@ -92,7 +92,7 @@ where
         if let Some(val) = arg.strip_prefix("--theme=") {
             let Some(th) = ThemeId::from_code(val) else {
                 return Err(format!(
-                    "Unsupported --theme value '{val}' (expected: wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
+                    "Unsupported --theme value '{val}' (expected: queens-blood | wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
                 ));
             };
             opts.theme = Some(th);
@@ -118,7 +118,7 @@ where
                 };
                 let Some(th) = ThemeId::from_code(&val) else {
                     return Err(format!(
-                        "Unsupported --theme value '{val}' (expected: wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
+                        "Unsupported --theme value '{val}' (expected: queens-blood | wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
                     ));
                 };
                 opts.theme = Some(th);
@@ -229,7 +229,7 @@ fn main() -> io::Result<()> {
     } else if opts.start_demo {
         app.start_demo_showcase();
     } else {
-        app.screen = ScreenMode::Menu;
+        app.screen = ScreenMode::Title;
     }
 
     let run_result = run_loop(&mut terminal, &mut app);

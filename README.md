@@ -2,9 +2,17 @@
 
 QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VII Rebirth*. It runs in Windows Terminal, Linux terminals, and macOS terminals, shipping as standalone single-file portable binaries (`qbt` and `qbt-engine`) with zero external runtime dependencies.
 
-The game includes a 166-card rules engine, Career and Free Play modes, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), six terminal themes, multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
+The game includes a 166-card rules engine, Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
 
-## What's New in v1.2.0
+## What's New in v2.0.0
+
+- **Royal Crimson & Antique Gold Title Screen & 7 Terminal Themes:** Launch into a dedicated *FF7 Rebirth*-inspired Queen's Blood title stage (pixel crown, 4-row gradient halfblock logo, subtle crimson ember shimmer, 5-item full-row highlighted menu, and a dynamic framed showcase card reacting to focus) with the new default `queens-blood` theme alongside `wireframe`, `ff7`, `mako`, `gold-saucer`, `amber`, and `mono`.
+- **Clean 3-Category Play Hub & Unified System Settings:** Organized modes into 3 tabs (`Career & Story`, `Free & Arcade`, `Workshop & Replay`), merged **Decks & Codex** with the **166-Card Pixel Gallery**, and consolidated language, 7 themes, controls/gamepad remapping, animation speed, render backdrop, and career reset into **System Settings**.
+- **Authentic *FF7 Rebirth* "Left List + Right 3-Section Dossier & Reward Strip":** Overhauled World Tour, Gold Saucer, Card Carnival selector, Shinra-8 Tournament, Daily Challenge, and Kalm Tutorial with full-row selection highlights, framed pixel portraits, 4-language opponent Banter, tactical rule briefings, and **first-win reward card pixel previews**.
+- **Full-Game 7-Theme Tabletop & Secondary Screen Unification:** Unified the 3×5 Tabletop, board/hand/inspector/5×5 widgets, Codex, Gallery, Honor Hall, Replay, Draft, and Puzzle Workshop under `ThemePalette` with high-contrast badges and clean responsive footers across `80×24`–`160×50` terminals (without ever altering the true-color RGB pixels of the 166 card sprites).
+- **Zero-Mouse `ButtonBar` & Unified `InputAction` Focus Architecture:** Fixed the match-settlement 3-button focus lock and routed all 24 screens/modals through unified `InputAction` + focusable `ButtonBar` widgets so keyboard, custom `[K]` bindings, mouse, and Xbox/PS/Switch/HID gamepads navigate every flow cleanly.
+
+## Highlights from v1.2.0
 
 - **Kalm Official 5-Lesson Interactive Tutorial:** *FF7 Rebirth* Chapter 2 Kalm opening onboarding across 5 guided micro-lessons (Territory & Pawns → R1–R3 Rank Escalation → Enhance/Enfeeble/Destroy → Replacement Cards → Pass & Lane Scoring) with highlighted hand/tile cues, gentle off-path coaching hints, 4-language dialogue, completion persistence, and graduation shortcut into World Tour Kalm.
 - **External `QBI` Bot Hosting (`--engine-p2`):** Plug any external `QBI` stdin/stdout executable or script into Free Battle as an opponent (`qbt --engine-p2 "qbt-engine qbi"` or `qbt --engine-p2 "python tools/sample_qbi_bot.py"`), strictly isolated behind `&BotView` with automatic fallback to the built-in AI and full frame-driven presentation. Includes zero-dependency Python 3 reference bot `tools/sample_qbi_bot.py`.
@@ -16,7 +24,7 @@ The game includes a 166-card rules engine, Career and Free Play modes, World Tou
 
 - **Full 166-Card `.px v2` Visual Overhaul:** Built-in `32×32` detail sprites, `16×16` board sprites, and up to 16-color per-card RGB palettes rendered via adaptive TrueColor Halfblock (still supports external `--assets-dir` & `Ctrl+R` hot-reload).
 - **Official *FF7 Rebirth* 4-Language Localization Calibration:** Aligned Card Carnival puzzles, Gold Saucer challenges & survival gauntlets, World Tour regions/challengers, Shinra-8 roster, and Blood Hunter ranks across `zh-CN` / `zh-TW` / `en` / `ja`.
-- **Six selectable terminal themes:** Wireframe, FF7 Classic, Mako, Gold Saucer, Amber CRT, and Monochrome (`--theme <name>` or `[K]` settings).
+- **Seven selectable terminal themes:** Queen's Blood Crimson & Gold (default), Wireframe, FF7 Classic, Mako, Gold Saucer, Amber CRT, and Monochrome (`--theme <name>` or System Settings `[K]`).
 - **Local hotseat two-player mode:** Opening mulligans and an anti-peek privacy curtain during terminal handoffs (`[V]` in Free Battle).
 - **Offline Unified-Seed Daily Challenge (`[Y]`):** Deterministic calendar-date seed (`YYYYMMDD`), curated terrain/rule modifiers, Bronze/Silver/Gold score targets, unified shared 15-card deck (with optional practice-deck toggle), and local completion/best-score persistence (`save.v1.json`) with zero network or accounts.
 - **Mako Draft Arena (`[U]`):** 15-round 3-choice curve-aware drafting with pixel art, rank/power, 5×5 influence pattern, and ability text; automatic legal 15-card deck build into a 5-win / 2-loss escalating gauntlet; automatic per-pick and per-turn checkpoint resume; two-step abandon confirmation (`[X]`).
@@ -74,7 +82,7 @@ cargo build --release -p qbt-tui --offline
 Useful options for `qbt`:
 
 - `qbt --lang <zh-CN|zh-TW|en|ja>` — choose the interface language.
-- `qbt --theme <wireframe|ff7|mako|gold-saucer|amber|mono>` — choose a terminal theme.
+- `qbt --theme <queens-blood|wireframe|ff7|mako|gold-saucer|amber|mono>` — choose a terminal theme (defaults to `queens-blood`).
 - `qbt --engine-p2 "<command>"` — host an external `QBI` bot opponent in Free Battle (e.g., `qbt --engine-p2 "python tools/sample_qbi_bot.py"` or `qbt --engine-p2 "qbt-engine qbi"`).
 - `qbt --gallery` — open the built-in 166-card sprite gallery.
 - `qbt --assets-dir <directory>` — load external `.px` assets and `palette.json`.

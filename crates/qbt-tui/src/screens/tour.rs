@@ -1,28 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! World Tour screen (33 challengers across 9 regions + Boss Shadowblood Queen):
-//! - Directly consumes `qbt_core::ChallengerCatalog::embedded()` (zero duplicate JSON parsing)
-//! - Region filter tabs (All, 9 regions, Boss) + defeated `★` progress persisted via `storage.rs`
-//! - Opponent dossier with signature card sprite, tactic summary, Boss B5 `#145` rule alert,
-//!   15-card opponent deck preview, and player Preset / Custom deck toggle.
+//! World Tour screen (33 challengers across 9 regions + Boss Shadowblood Queen),
+//! powered by the shared FF7 Rebirth `widgets/rb_dossier.rs` royal crimson-gold scaffold:
+//! - Unified top header with 9-region + Boss clickable inverted tabs
+//! - Left full-row highlighted challenger list (`★`/`●`/`×` + tier + scroll indicators)
+//! - Right 3-section RB dossier: opponent signature portrait + 4-locale Banter, rules &
+//!   15-card roster, first-clear reward card mini pixel preview + booster pack + Blood points
+//! - Bottom active deck summary + focusable 3-button `ButtonBar`.
 
 use crate::app::{App, difficulty_label};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
 use crate::ui::render_status_bar;
-use crate::widgets::{cost_short, draw_centered_text, tr, truncate_ellipsis, truncate_width};
+use crate::widgets::{
+    button_bar::ButtonSpec,
+    rb_dossier::{
+        DossierDeckBarSpec, DossierHeaderSpec, DossierIdentitySpec, DossierListRow,
+        DossierRewardSpec, DossierRowStatus, DossierTabItem, difficulty_stars,
+        render_compact_card_roster, render_dossier_header, render_dossier_list,
+        render_dossier_panel,
+    },
+    tr, tr4,
+};
 use qbt_ai::{BotDifficulty, BotStrategy};
 use qbt_core::{
     BOSS_PROGRESSION_REGION_ID, BanterCatalog, BossChallengerDef, CardId, CareerCatalog,
-    ChallengerCatalog, ChallengerDef, ChallengerDifficulty, DECK_SIZE, Locale, Rarity,
+    CareerUnlockKind, ChallengerCatalog, ChallengerDef, ChallengerDifficulty, Locale,
     SHADOWBLOOD_QUEEN_CARD_ID, is_boss_unlocked, is_region_unlocked,
 };
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::Style,
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
-use std::collections::BTreeMap;
 
 /// Lightweight borrowed view over either a standard World Tour challenger or a Boss encounter
 /// from `qbt_core::ChallengerCatalog::embedded()`.
@@ -165,11 +174,11 @@ pub fn tour_tab_id(idx: usize) -> &'static str {
 pub fn tour_tab_label(idx: usize, locale: Locale) -> &'static str {
     let cat = ChallengerCatalog::embedded();
     if idx == 0 {
-        tr(locale, "全部", "All")
+        tr4(locale, "全部", "全部", "All", "全て")
     } else if let Some(region) = cat.regions().get(idx - 1) {
         region.name(locale)
     } else {
-        tr(locale, "终极Boss", "Boss")
+        tr4(locale, "血之女王", "血之女王", "Boss", "ボス")
     }
 }
 
@@ -198,7 +207,7 @@ pub fn tour_find_by_npc_id(npc_id: &str) -> Option<TourEntry<'static>> {
 
 pub fn tour_region_label(region_id: &str, locale: Locale) -> &str {
     if region_id == "boss" {
-        return tr(locale, "终极Boss", "Boss");
+        return tr4(locale, "终极Boss", "終極Boss", "Final Boss", "最終ボス");
     }
     ChallengerCatalog::embedded()
         .region(region_id)
@@ -208,7 +217,7 @@ pub fn tour_region_label(region_id: &str, locale: Locale) -> &str {
 
 pub fn render_tour(frame: &mut Frame, app: &mut App, area: Rect) {
     let compact = area.height < 28 || area.width < 100;
-    let top_h: u16 = if compact { 2 } else { 3 };
+    let top_h: u16 = if compact { 2 } else { 4 };
 
     let root = Layout::default()
         .direction(Direction::Vertical)
@@ -231,14 +240,61 @@ pub fn render_tour(frame: &mut Frame, app: &mut App, area: Rect) {
         .filter(|e| app.storage.is_challenger_defeated(e.npc_id()))
         .count();
 
-    render_tour_header(frame, app, root[0], defeated, total, compact);
+    // 1. Unified Royal Header + 9-Region & Boss Clickable Inverted Tabs
+    let tab_count = tour_tab_count();
+    let tabs: Vec<DossierTabItem> = (0..tab_count)
+        .map(|idx| {
+            let tab_id = tour_tab_id(idx);
+            let locked = app.career_mode
+                && tab_id != "all"
+                && if tab_id == "boss" {
+                    !is_boss_unlocked(&app.career_progress)
+                } else {
+                    !is_region_unlocked(&app.career_progress, tab_id)
+                };
+            DossierTabItem {
+                label: tour_tab_label(idx, app.locale).to_string(),
+                active: idx == app.tour_region_idx,
+                locked,
+                danger: tab_id == "boss",
+            }
+        })
+        .collect();
 
-    let left_w: u16 = if area.width >= 132 {
-        44
+    let header_spec = DossierHeaderSpec {
+        title: tr4(
+            app.locale,
+            "世界巡回 · 九大区域与血之女王",
+            "世界巡迴 · 九大區域與血之女王",
+            "WORLD TOUR · 9 REGIONS & BOSS",
+            "ワールドツアー · 全9エリア＆ボス",
+        ),
+        frame_title: tr4(
+            app.locale,
+            " QUEEN'S BLOOD · 世界巡回 · [←/→]切区域 [↑/↓]选对手 [D]牌组 [Esc]返回 ",
+            " QUEEN'S BLOOD · 世界巡迴 · [←/→]切區域 [↑/↓]選對手 [D]牌組 [Esc]返回 ",
+            " QUEEN'S BLOOD · World Tour · [Lt/Rt]Region [Up/Dn]NPC [D]Deck [Esc]Back ",
+            " QUEEN'S BLOOD · ワールドツアー · [←/→]エリア [↑/↓]相手 [D]デッキ [Esc]戻る ",
+        ),
+        progress_badge: format!("★ {defeated}/{total}"),
+        progress_complete: defeated == total,
+        extra_spans: Vec::new(),
+        show_career_pill: true,
+    };
+
+    let tab_rects = render_dossier_header(frame, app, root[0], &header_spec, &tabs, compact);
+    for (idx, r) in tab_rects.into_iter().enumerate() {
+        if r.width > 0 && r.height > 0 {
+            app.hit_map.tour_region_tabs.push((idx, r));
+        }
+    }
+
+    let left_w: u16 = if area.width >= 134 {
+        42
     } else if area.width >= 104 {
-        36
+        35
     } else {
-        30
+        29
     };
     let body = Layout::default()
         .direction(Direction::Horizontal)
@@ -251,204 +307,73 @@ pub fn render_tour(frame: &mut Frame, app: &mut App, area: Rect) {
     render_status_bar(frame, app, root[2]);
 }
 
-fn render_tour_header(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    defeated: usize,
-    total: usize,
-    compact: bool,
-) {
-    let region_tab = tour_tab_label(app.tour_region_idx, app.locale);
-
-    let line = Line::from(vec![
-        Span::styled(
-            tr(
-                app.locale,
-                " 世界巡回 · 33 挑战者 + 血之女王 ",
-                " WORLD TOUR · 33 CHALLENGERS + BOSS ",
-            ),
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled("│ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(
-            format!("★ {defeated}/{total}"),
-            Style::default()
-                .fg(if defeated == total {
-                    Color::LightGreen
-                } else {
-                    Color::LightCyan
-                })
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(
-            format!("[←/→] {region_tab}"),
-            Style::default()
-                .fg(Color::Magenta)
-                .add_modifier(Modifier::BOLD),
-        ),
-    ]);
-
-    if compact {
-        frame.render_widget(Paragraph::new(line), area);
-    } else {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray))
-            .title(tr(
-                app.locale,
-                " World Tour · [←/→]区域筛选 [↑/↓]选对手 [D]换出战牌组 [E]编辑 [Enter]开战 [Esc]返回 ",
-                " World Tour · [Lt/Rt]Region [Up/Dn]Select [D]Deck [E]Edit [Enter]Battle [Esc]Back ",
-            ));
-        frame.render_widget(Paragraph::new(line).block(block), area);
-    }
-}
-
 fn render_challenger_list(frame: &mut Frame, app: &mut App, area: Rect, filtered: &[usize]) {
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::White))
-        .title(format!(
-            " {} ({}) ",
-            tr(app.locale, "区域与挑战者", "Regions & Challengers"),
-            filtered.len()
-        ));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    if inner.height < 3 || inner.width < 12 {
-        return;
-    }
-
-    // Region selector strip on top row (centered around current region tab)
-    let mut tab_x = inner.x;
-    let tab_count = tour_tab_count();
-    let start_tab = app.tour_region_idx.saturating_sub(1);
-    for offset in 0..tab_count {
-        let idx = (start_tab + offset) % tab_count;
-        let name = tour_tab_label(idx, app.locale);
-        let tab_id = tour_tab_id(idx);
-        let tab_locked = app.career_mode
-            && tab_id != "all"
-            && if tab_id == "boss" {
-                !is_boss_unlocked(&app.career_progress)
-            } else {
-                !is_region_unlocked(&app.career_progress, tab_id)
-            };
-        let chip = if tab_locked {
-            format!(" ×{name} ")
-        } else {
-            format!(" {name} ")
-        };
-        let w = (unicode_width::UnicodeWidthStr::width(chip.as_str()) as u16)
-            .min(inner.x + inner.width - tab_x);
-        if w < 3 {
-            break;
-        }
-        let rect = Rect::new(tab_x, inner.y, w, 1);
-        app.hit_map.tour_region_tabs.push((idx, rect));
-        let active = idx == app.tour_region_idx;
-        let style = if active {
-            Style::default()
-                .fg(Color::Black)
-                .bg(if tab_locked {
-                    Color::DarkGray
-                } else if tab_id == "boss" {
-                    Color::LightRed
+    let th = app.theme.palette();
+    let rows: Vec<DossierListRow> = filtered
+        .iter()
+        .filter_map(|&entry_idx| {
+            let ch = tour_entry(entry_idx)?;
+            let defeated = app.storage.is_challenger_defeated(ch.npc_id());
+            let locked = app.career_mode
+                && if ch.is_boss() {
+                    !is_boss_unlocked(&app.career_progress)
                 } else {
-                    Color::LightYellow
-                })
-                .add_modifier(Modifier::BOLD)
-        } else if tab_locked {
-            Style::default().fg(Color::DarkGray)
-        } else {
-            Style::default().fg(Color::Gray)
-        };
-        frame
-            .buffer_mut()
-            .set_string(tab_x, inner.y, truncate_width(&chip, w as usize), style);
-        tab_x = tab_x.saturating_add(w + 1);
-        if tab_x >= inner.x + inner.width {
-            break;
-        }
-    }
-
-    let list_y = inner.y + 1;
-    let visible = inner.height.saturating_sub(1) as usize;
-    if visible == 0 || filtered.is_empty() {
-        return;
-    }
-
-    let cursor = app.tour_cursor.min(filtered.len().saturating_sub(1));
-    let scroll = if cursor >= visible {
-        cursor + 1 - visible
-    } else {
-        0
-    };
-
-    for (slot, &entry_idx) in filtered.iter().skip(scroll).take(visible).enumerate() {
-        let Some(ch) = tour_entry(entry_idx) else {
-            continue;
-        };
-        let y = list_y + slot as u16;
-        let row_rect = Rect::new(inner.x, y, inner.width, 1);
-        app.hit_map.tour_rows.push((entry_idx, row_rect));
-
-        let selected = scroll + slot == cursor;
-        let defeated = app.storage.is_challenger_defeated(ch.npc_id());
-        let locked = app.career_mode
-            && if ch.is_boss() {
-                !is_boss_unlocked(&app.career_progress)
-            } else {
-                !is_region_unlocked(&app.career_progress, ch.region())
-            };
-        let mark = if locked {
-            "×"
-        } else if defeated {
-            "★"
-        } else {
-            "·"
-        };
-        let cur = if selected { ">" } else { " " };
-        let tier_tag = if ch.is_boss() {
-            "BOSS".to_string()
-        } else {
-            ch.tier_str().to_ascii_uppercase()
-        };
-        let keeper_tag = if ch.keeper() { "!" } else { "" };
-        let text = format!(
-            "{cur}{mark} [{tier_tag}{keeper_tag}] {}",
-            ch.display_name(app.locale)
-        );
-        let style = if selected {
-            Style::default()
-                .fg(if locked {
-                    Color::Gray
-                } else if ch.is_boss() {
-                    Color::LightRed
+                    !is_region_unlocked(&app.career_progress, ch.region())
+                };
+            let status = if locked {
+                DossierRowStatus::Locked
+            } else if ch.is_boss() {
+                if defeated {
+                    DossierRowStatus::Cleared
                 } else {
-                    Color::LightYellow
-                })
-                .add_modifier(Modifier::BOLD)
-        } else if locked {
-            Style::default().fg(Color::DarkGray)
-        } else if ch.is_boss() {
-            Style::default().fg(Color::LightRed)
-        } else if defeated {
-            Style::default().fg(Color::LightGreen)
-        } else {
-            Style::default().fg(Color::White)
-        };
-        frame.buffer_mut().set_string(
-            inner.x,
-            y,
-            truncate_ellipsis(&text, inner.width as usize),
-            style,
-        );
+                    DossierRowStatus::Boss
+                }
+            } else if defeated {
+                DossierRowStatus::Cleared
+            } else {
+                DossierRowStatus::Available
+            };
+            let tier_tag = if ch.is_boss() {
+                "BOSS".to_string()
+            } else if ch.keeper() {
+                format!("{}★", ch.tier_str().to_ascii_uppercase())
+            } else {
+                ch.tier_str().to_ascii_uppercase()
+            };
+            Some(DossierListRow {
+                title: ch.display_name(app.locale).to_string(),
+                subtitle: tour_region_label(ch.region(), app.locale).to_string(),
+                right_badge: tier_tag,
+                status,
+                right_badge_color: if ch.is_boss() { Some(th.p2) } else { None },
+                section_divider: None,
+            })
+        })
+        .collect();
+
+    let title = tour_tab_label(app.tour_region_idx, app.locale);
+    let foot = tr4(
+        app.locale,
+        "[←/→]区域 · [↓]操作栏 · [Esc]返回",
+        "[←/→]區域 · [↓]操作欄 · [Esc]返回",
+        "[Lt/Rt]Region · [Dn]Actions · [Esc]Back",
+        "[←/→]エリア · [↓]操作バー · [Esc]戻る",
+    );
+    let hits = render_dossier_list(
+        frame,
+        area,
+        title,
+        &rows,
+        app.tour_cursor,
+        !app.tour_focus_bar,
+        1,
+        &th,
+        Some(foot),
+    );
+    for (row_idx, rect) in hits {
+        if let Some(&entry_idx) = filtered.get(row_idx) {
+            app.hit_map.tour_rows.push((entry_idx, rect));
+        }
     }
 }
 
@@ -466,166 +391,103 @@ fn render_challenger_dossier(
     let Some(ch) = tour_entry(entry_idx) else {
         return;
     };
+    let th = app.theme.palette();
     let defeated = app.storage.is_challenger_defeated(ch.npc_id());
-
-    let outer = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::default().fg(if ch.is_boss() {
-            Color::LightRed
-        } else {
-            Color::DarkGray
-        }))
-        .title(format!(
-            " {} · {} ",
-            tr(app.locale, "挑战者情报", "Challenger Dossier"),
-            ch.display_name(app.locale)
-        ));
-    let inner = outer.inner(area);
-    frame.render_widget(outer, area);
-
-    if inner.height < 6 || inner.width < 20 {
-        return;
-    }
-
-    let v = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(if compact { 5 } else { 8 }),
-            Constraint::Min(4),
-            Constraint::Length(if compact { 4 } else { 5 }),
-        ])
-        .split(inner);
-
-    // 1. Dossier header + signature card sprite + Career lock & Banter intro
-    let region_name = tour_region_label(ch.region(), app.locale);
     let locked = app.career_mode
         && if ch.is_boss() {
             !is_boss_unlocked(&app.career_progress)
         } else {
             !is_region_unlocked(&app.career_progress, ch.region())
         };
-    let badge = if locked {
-        Span::styled(
-            tr(app.locale, " [× 生涯未解锁]", " [× CAREER LOCKED]"),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+
+    let (status_badge, status_color) = if locked {
+        (
+            tr4(
+                app.locale,
+                "[× 生涯未解锁]",
+                "[× 生涯未解鎖]",
+                "[× CAREER LOCKED]",
+                "[× 未解放]",
+            )
+            .to_string(),
+            th.negative,
         )
     } else if defeated {
-        Span::styled(
-            tr(app.locale, " [★ 已击败]", " [★ DEFEATED]"),
-            Style::default()
-                .fg(Color::LightGreen)
-                .add_modifier(Modifier::BOLD),
+        (
+            tr4(
+                app.locale,
+                "[★ 已击败]",
+                "[★ 已擊敗]",
+                "[★ DEFEATED]",
+                "[★ 撃破済]",
+            )
+            .to_string(),
+            th.positive,
         )
     } else if ch.is_boss() {
-        Span::styled(
-            tr(app.locale, " [终极 BOSS]", " [FINAL BOSS]"),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+        (
+            tr4(
+                app.locale,
+                "[终极 BOSS]",
+                "[終極 BOSS]",
+                "[FINAL BOSS]",
+                "[最終ボス]",
+            )
+            .to_string(),
+            th.p2,
         )
     } else {
-        Span::styled(
-            tr(app.locale, " [未击败]", " [UNDEFEATED]"),
-            Style::default().fg(Color::DarkGray),
+        (
+            tr4(app.locale, "[可挑战]", "[可挑戰]", "[OPEN]", "[挑戦可]").to_string(),
+            th.accent_alt,
         )
     };
 
-    let mut info = vec![
-        Line::from(vec![
-            Span::styled(
-                ch.display_name(app.locale).to_string(),
-                Style::default()
-                    .fg(if ch.is_boss() {
-                        Color::LightRed
-                    } else {
-                        Color::LightYellow
-                    })
-                    .add_modifier(Modifier::BOLD),
-            ),
-            badge,
-        ]),
-        Line::from(vec![
-            Span::styled(
-                format!("{region_name} · {}", ch.tier_str().to_ascii_uppercase()),
-                Style::default().fg(Color::LightCyan),
-            ),
-            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
-            Span::styled(
-                format!(
-                    "AI: {} ({})",
-                    ch.strategy_name(),
-                    difficulty_label(ch.difficulty_default(), app.locale)
-                ),
-                Style::default().fg(Color::Yellow),
-            ),
-        ]),
-        Line::from(Span::styled(
-            ch.tactic_text(app.locale).to_string(),
-            Style::default().fg(Color::White),
-        )),
-    ];
-    if locked {
+    let region_name = tour_region_label(ch.region(), app.locale);
+    let unlock_or_boss_alert = if locked {
         let stage_key = if ch.is_boss() {
             BOSS_PROGRESSION_REGION_ID
         } else {
             ch.region()
         };
-        if let Some(st) = CareerCatalog::embedded().region_stage(stage_key) {
+        CareerCatalog::embedded().region_stage(stage_key).map(|st| {
             let cur_r = app.blood_rank().rank;
             let cur_w = app.career_progress.defeated_challenger_count();
-            info.push(Line::from(Span::styled(
-                match app.locale {
-                    Locale::ZhCn => format!(
-                        "解锁条件：猎血者 Lv.{} 且击败 {} 位牌手（当前 Lv.{cur_r} · {cur_w} 胜）",
-                        st.min_rank, st.min_defeated
-                    ),
-                    Locale::ZhTw => format!(
-                        "解鎖條件：獵血者 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{cur_r} · {cur_w} 勝）",
-                        st.min_rank, st.min_defeated
-                    ),
-                    Locale::En => format!(
-                        "Unlock: Blood Rank Lv.{} & {} wins (now Lv.{cur_r} · {cur_w} wins)",
-                        st.min_rank, st.min_defeated
-                    ),
-                    Locale::Ja => format!(
-                        "解放条件：ランク Lv.{}＆{}勝（現在 Lv.{cur_r}・{cur_w}勝）",
-                        st.min_rank, st.min_defeated
-                    ),
-                },
-                Style::default()
-                    .fg(Color::LightRed)
-                    .add_modifier(Modifier::BOLD),
-            )));
-        }
-    } else if let Some(quote) = BanterCatalog::embedded().intro(ch.npc_id(), app.locale) {
-        info.push(Line::from(Span::styled(
-            format!("「{quote}」"),
-            Style::default().fg(Color::LightCyan),
-        )));
-    }
-    if ch.is_boss() {
-        info.push(Line::from(Span::styled(
-            tr(
+            let txt = match app.locale {
+                Locale::ZhCn => format!(
+                    "解锁条件：猎血者 Lv.{} 且击败 {} 位牌手（当前 Lv.{cur_r} · {cur_w} 胜）",
+                    st.min_rank, st.min_defeated
+                ),
+                Locale::ZhTw => format!(
+                    "解鎖條件：獵血者 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{cur_r} · {cur_w} 勝）",
+                    st.min_rank, st.min_defeated
+                ),
+                Locale::En => format!(
+                    "Unlock: Blood Rank Lv.{} & {} wins (now Lv.{cur_r} · {cur_w} wins)",
+                    st.min_rank, st.min_defeated
+                ),
+                Locale::Ja => format!(
+                    "解放条件：ランク Lv.{}＆{}勝（現在 Lv.{cur_r}・{cur_w}勝）",
+                    st.min_rank, st.min_defeated
+                ),
+            };
+            (txt, th.negative)
+        })
+    } else if ch.is_boss() {
+        Some((
+            tr4(
                 app.locale,
                 "★ 特殊开局：B5 (R2,C5) 预置 #145 血之女王（Shadowblood Queen）！",
+                "★ 特殊開局：B5 (R2,C5) 預置 #145 血之女王（Shadowblood Queen）！",
                 "★ Boss Setup: #145 Shadowblood Queen pre-placed on B5 (R2,C5)!",
-            ),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
-        )));
-    } else if let Some(reward_id) = ch.reward_card_id() {
-        info.push(Line::from(Span::styled(
-            format!(
-                "{}: #{reward_id:03} {}",
-                tr(app.locale, "参考奖品卡", "Reference Card"),
-                app.card_name(reward_id)
-            ),
-            Style::default().fg(Color::Gray),
-        )));
-    }
+                "★ 特殊開始：B5 (R2,C5) に #145 紅の女王を初期配置！",
+            )
+            .to_string(),
+            th.p2,
+        ))
+    } else {
+        None
+    };
 
     let sig_id = if ch.is_boss() {
         Some(SHADOWBLOOD_QUEEN_CARD_ID)
@@ -635,256 +497,205 @@ fn render_challenger_dossier(
             .copied()
             .or_else(|| ch.reward_card_id())
     };
-    let sig_card = sig_id.and_then(|id| app.card_def(id));
-    if !compact && v[0].width >= 48 && v[0].height >= 7 && sig_card.is_some() {
-        let h = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([Constraint::Length(14), Constraint::Min(28)])
-            .split(v[0]);
-        if let Some(def) = sig_card {
-            let spr = app.sprites.resolve(def);
-            render_sprite(
-                frame.buffer_mut(),
-                h[0],
-                &spr,
-                SpriteSize::Mini12,
-                app.graphics,
-                app.backdrop,
-                &def.short_name,
-            );
-        }
-        frame.render_widget(Paragraph::new(info).wrap(Wrap { trim: true }), h[1]);
+    let banter = if locked {
+        None
     } else {
-        frame.render_widget(Paragraph::new(info).wrap(Wrap { trim: true }), v[0]);
-    }
-
-    // 2. Opponent 15-card deck roster
-    let roster_block = Block::default()
-        .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
-        .title(tr(
-            app.locale,
-            " 对手专属 15 张牌组 ",
-            " Opponent 15-Card Deck ",
-        ));
-    let r_in = roster_block.inner(v[1]);
-    frame.render_widget(roster_block, v[1]);
-    if r_in.height > 0 && r_in.width > 0 {
-        let mut counts: BTreeMap<CardId, usize> = BTreeMap::new();
-        for &id in ch.deck() {
-            *counts.entry(id).or_insert(0) += 1;
-        }
-        let entries: Vec<(CardId, usize)> = counts.into_iter().collect();
-        let cols = if r_in.width >= 48 { 2 } else { 1 };
-        let rows_avail = r_in.height as usize;
-        let col_w = r_in.width / cols as u16;
-
-        for (idx, &(id, count)) in entries.iter().enumerate() {
-            let col = if cols == 2 {
-                idx / rows_avail.max(1)
-            } else {
-                0
-            };
-            let row = if cols == 2 {
-                idx % rows_avail.max(1)
-            } else {
-                idx
-            };
-            if col >= cols || row >= rows_avail {
-                continue;
-            }
-            let Some(def) = app.card_def(id) else {
-                continue;
-            };
-            let x = r_in.x + (col as u16) * col_w;
-            let y = r_in.y + row as u16;
-            let is_tactic = ch.tactic_cards().contains(&id);
-            let tactic_star = if is_tactic {
-                "★"
-            } else if app.sprites.has_px(id) {
-                "●"
-            } else {
-                "·"
-            };
-            let text = format!(
-                "{tactic_star} ×{count} {:<2} P:{:<2} {}",
-                cost_short(def),
-                def.power,
-                app.card_name(id)
-            );
-            let style = Style::default().fg(if is_tactic {
-                Color::LightYellow
-            } else if def.rarity == Rarity::Legendary {
-                Color::Magenta
-            } else {
-                Color::White
-            });
-            frame.buffer_mut().set_string(
-                x,
-                y,
-                truncate_ellipsis(&text, col_w.saturating_sub(1) as usize),
-                style,
-            );
-        }
-    }
-
-    // 3. Player loadout + Battle launch bar (Unified Active Battle Deck)
-    let act_block = Block::default()
-        .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
-        .title(tr(
-            app.locale,
-            " 出战配置 [D]选择牌组 [E]工坊编辑 [F]先手 [A]难度 ",
-            " Battle Setup [D]Pick Deck [E]Edit [F]First [A]Diff ",
-        ));
-    let a_in = act_block.inner(v[2]);
-    frame.render_widget(act_block, v[2]);
-    if a_in.height < 2 || a_in.width < 20 {
-        return;
-    }
-
-    let deck_valid = app.validate_active_deck_for_battle().is_ok();
-    let deck_len = app.active_deck_cards().len();
-    let deck_label = if deck_valid {
-        format!("{} ({deck_len}/{DECK_SIZE})", app.active_deck_label())
-    } else if app.career_mode && app.active_deck_is_valid() {
-        format!("{} (缺卡!按Z)", app.active_deck_label())
-    } else {
-        format!("{} ({deck_len}/{DECK_SIZE}!)", app.active_deck_label())
+        BanterCatalog::embedded()
+            .intro(ch.npc_id(), app.locale)
+            .map(str::to_string)
     };
 
-    let info_y = a_in.y;
-    let info_line = Line::from(vec![
-        Span::styled("[D] ", Style::default().fg(Color::DarkGray)),
-        Span::styled(
-            truncate_ellipsis(&deck_label, a_in.width.saturating_sub(26) as usize),
-            Style::default()
-                .fg(if deck_valid {
-                    Color::LightCyan
-                } else {
-                    Color::LightRed
-                })
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(
-            format!(
-                "[F]{} [A]{}",
-                app.menu_first_player.label(app.locale),
-                difficulty_label(app.ai_difficulty, app.locale)
-            ),
-            Style::default().fg(Color::Yellow),
-        ),
-    ]);
-    frame.render_widget(
-        Paragraph::new(info_line),
-        Rect::new(a_in.x, info_y, a_in.width, 1),
-    );
+    let identity = DossierIdentitySpec {
+        portrait_card_id: sig_id,
+        title: ch.display_name(app.locale).to_string(),
+        status_badge,
+        status_color,
+        meta_line: format!("{region_name} · {}", ch.tier_str().to_ascii_uppercase()),
+        difficulty_stars: Some(difficulty_stars(ch.difficulty_default(), ch.is_boss())),
+        style_tag: Some(format!(
+            "{} ({})",
+            ch.strategy_name(),
+            difficulty_label(ch.difficulty_default(), app.locale)
+        )),
+        banter_quote: banter,
+        alert_line: unlock_or_boss_alert,
+        is_boss: ch.is_boss(),
+    };
 
-    if a_in.height >= 3 {
-        let btn_y = a_in.y + 1;
-        let btn_h = a_in.height.saturating_sub(1).min(3);
-        let start_w = (a_in.width * 5) / 10;
-        let deck_w = (a_in.width * 3) / 10;
-        let edit_w = a_in.width.saturating_sub(start_w + deck_w);
-        let r_start = Rect::new(a_in.x, btn_y, start_w.saturating_sub(1), btn_h);
-        let r_deck = Rect::new(a_in.x + start_w, btn_y, deck_w.saturating_sub(1), btn_h);
-        let r_edit = Rect::new(a_in.x + start_w + deck_w, btn_y, edit_w, btn_h);
-        app.hit_map.tour_btn_start = Some(r_start);
-        app.hit_map.tour_btn_deck = Some(r_deck);
-        app.hit_map.tour_btn_edit_deck = Some(r_edit);
-
-        let start_lbl = if ch.is_boss() {
-            tr(
-                app.locale,
-                "[Enter] 挑战血之女王!",
-                "[Enter] Challenge Boss!",
-            )
-        } else {
-            tr(
-                app.locale,
-                "[Enter] 开始巡回对战",
-                "[Enter] Start Tour Match",
-            )
-        };
-        let deck_btn_lbl = if r_deck.width >= 15 {
-            tr(app.locale, "[D] 换出战牌组", "[D] Pick Deck")
-        } else {
-            tr(app.locale, "[D] 换牌组", "[D] Deck")
-        };
-        let edit_btn_lbl = tr(app.locale, "[E] 编辑", "[E] Edit");
-        if btn_h >= 3 {
-            render_box_btn(
-                frame,
-                r_start,
-                start_lbl,
-                BorderType::Double,
-                if ch.is_boss() {
-                    Color::LightRed
-                } else {
-                    Color::LightYellow
-                },
-            );
-            render_box_btn(
-                frame,
-                r_deck,
-                deck_btn_lbl,
-                BorderType::Rounded,
-                Color::LightCyan,
-            );
-            render_box_btn(
-                frame,
-                r_edit,
-                edit_btn_lbl,
-                BorderType::Rounded,
-                Color::Yellow,
-            );
-        } else {
-            draw_centered_text(
-                frame.buffer_mut(),
-                r_start,
-                btn_y,
-                start_lbl,
-                Style::default()
-                    .fg(Color::LightYellow)
-                    .add_modifier(Modifier::BOLD),
-            );
-            draw_centered_text(
-                frame.buffer_mut(),
-                r_deck,
-                btn_y,
-                deck_btn_lbl,
-                Style::default().fg(Color::LightCyan),
-            );
-            draw_centered_text(
-                frame.buffer_mut(),
-                r_edit,
-                btn_y,
-                edit_btn_lbl,
-                Style::default().fg(Color::Yellow),
-            );
+    // Career reward card + region booster info
+    let grant_kind = if ch.is_boss() {
+        CareerUnlockKind::Boss
+    } else {
+        CareerUnlockKind::Challenger
+    };
+    let grant = CareerCatalog::embedded().grant_for(grant_kind, ch.npc_id());
+    let reward_card_id = grant
+        .and_then(|g| g.reward_card_id)
+        .or_else(|| ch.reward_card_id())
+        .or(sig_id)
+        .unwrap_or(SHADOWBLOOD_QUEEN_CARD_ID);
+    let booster_n = grant.map(|g| g.booster_cards.len()).unwrap_or(0);
+    let extra_note = match app.locale {
+        Locale::ZhCn => {
+            if booster_n > 0 {
+                format!("+ {region_name}区域卡包 ({booster_n} 张) · 首次击败 +1 战血积分")
+            } else {
+                "首次击败 +1 战血积分 · 解锁后续区域挑战".to_string()
+            }
         }
-    }
-}
+        Locale::ZhTw => {
+            if booster_n > 0 {
+                format!("+ {region_name}區域卡包 ({booster_n} 張) · 首次擊敗 +1 戰血積分")
+            } else {
+                "首次擊敗 +1 戰血積分 · 解鎖後續區域挑戰".to_string()
+            }
+        }
+        Locale::En => {
+            if booster_n > 0 {
+                format!("+ {region_name} Booster ({booster_n} cards) · +1 Blood Point")
+            } else {
+                "+1 Blood Hunter Point on first victory".to_string()
+            }
+        }
+        Locale::Ja => {
+            if booster_n > 0 {
+                format!("+ {region_name}パック ({booster_n}枚) · 初勝利でバウター+1pt")
+            } else {
+                "初勝利でバウターポイント +1".to_string()
+            }
+        }
+    };
+    let reward = DossierRewardSpec::Card {
+        section_title: tr4(
+            app.locale,
+            "首次获胜战利品",
+            "首次獲勝戰利品",
+            "First-Victory Reward",
+            "初回勝利報酬",
+        )
+        .to_string(),
+        card_id: reward_card_id,
+        extra_note,
+        obtained: defeated,
+        status_label: if defeated {
+            tr4(
+                app.locale,
+                "[已获得 ✓]",
+                "[已獲得 ✓]",
+                "[OBTAINED ✓]",
+                "[獲得済 ✓]",
+            )
+            .to_string()
+        } else {
+            tr4(
+                app.locale,
+                "[首次获胜解锁 ★]",
+                "[首次獲勝解鎖 ★]",
+                "[FIRST-WIN UNLOCK ★]",
+                "[初勝利で解放 ★]",
+            )
+            .to_string()
+        },
+    };
 
-fn render_box_btn(
-    frame: &mut Frame,
-    rect: Rect,
-    label: &str,
-    border_type: BorderType,
-    color: Color,
-) {
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(border_type)
-        .border_style(Style::default().fg(color));
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
-    draw_centered_text(
-        frame.buffer_mut(),
-        inner,
-        inner.y,
-        label,
-        Style::default().fg(color).add_modifier(Modifier::BOLD),
+    let deck_bar = DossierDeckBarSpec {
+        show_deck: true,
+        extra_right: format!(
+            "[F]{} [A]{}",
+            app.menu_first_player.label(app.locale),
+            difficulty_label(app.ai_difficulty, app.locale)
+        ),
+    };
+
+    let start_lbl = if ch.is_boss() {
+        tr4(
+            app.locale,
+            "[Enter] 挑战血之女王!",
+            "[Enter] 挑戰血之女王!",
+            "[Enter] Challenge Boss!",
+            "[Enter] 女王に挑戦!",
+        )
+    } else {
+        tr4(
+            app.locale,
+            "[Enter] 迎战对手",
+            "[Enter] 迎戰對手",
+            "[Enter] Start Match",
+            "[Enter] 対戦開始",
+        )
+    };
+    let deck_lbl = tr4(
+        app.locale,
+        "[D] 切换牌组",
+        "[D] 切換牌組",
+        "[D] Pick Deck",
+        "[D] デッキ",
     );
+    let edit_lbl = tr4(app.locale, "[E] 编辑", "[E] 編輯", "[E] Edit", "[E] 編集");
+    let btns = [
+        ButtonSpec::new(start_lbl, if ch.is_boss() { th.p2 } else { th.accent }).enabled(!locked),
+        ButtonSpec::new(deck_lbl, th.accent_alt),
+        ButtonSpec::new(edit_lbl, th.warning),
+    ];
+
+    let panel_title = format!(
+        "{} · {}",
+        tr(app.locale, "挑战者情报", "Challenger Dossier"),
+        ch.display_name(app.locale)
+    );
+    let mid_title = tr4(
+        app.locale,
+        "牌局情报与对手 15 张卡组",
+        "牌局情報與對手 15 張卡組",
+        "Match Brief & Opponent 15-Card Deck",
+        "戦術メモ・相手15枚デッキ",
+    );
+    let tactic_text = ch.tactic_text(app.locale).to_string();
+    let opp_deck = ch.deck();
+    let tactic_cards = ch.tactic_cards();
+
+    let btn_rects = render_dossier_panel(
+        frame,
+        app,
+        area,
+        &panel_title,
+        &identity,
+        mid_title,
+        |frame, mid_area, th| {
+            let show_tactic_bar = mid_area.height >= 4 && !tactic_text.is_empty();
+            let roster_area = if show_tactic_bar {
+                let split = Layout::default()
+                    .direction(Direction::Vertical)
+                    .constraints([Constraint::Length(2), Constraint::Min(2)])
+                    .split(mid_area);
+                let line = Line::from(vec![
+                    Span::styled(
+                        tr4(app.locale, "战术: ", "戰術: ", "Tactic: ", "戦術: "),
+                        Style::default().fg(th.text_dim).bg(th.panel_bg),
+                    ),
+                    Span::styled(tactic_text, Style::default().fg(th.text).bg(th.panel_bg)),
+                ]);
+                frame.render_widget(
+                    Paragraph::new(line)
+                        .style(Style::default().bg(th.panel_bg))
+                        .wrap(Wrap { trim: true }),
+                    split[0],
+                );
+                split[1]
+            } else {
+                mid_area
+            };
+            render_compact_card_roster(frame, app, roster_area, opp_deck, tactic_cards, th);
+        },
+        &reward,
+        Some(&deck_bar),
+        &btns,
+        app.tour_btn_cursor.min(2),
+        app.tour_focus_bar,
+        compact,
+    );
+
+    app.hit_map.tour_btn_start = btn_rects.first().copied();
+    app.hit_map.tour_btn_deck = btn_rects.get(1).copied();
+    app.hit_map.tour_btn_edit_deck = btn_rects.get(2).copied();
 }

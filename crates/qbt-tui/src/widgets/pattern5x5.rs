@@ -2,11 +2,12 @@
 //! 5x5 relative influence and ability-effect range diagram with fixed 2-column pitch
 //! and player-side horizontal mirroring.
 
+use crate::theme::ThemePalette;
 use qbt_core::{Ability, Action, CardDef, Offset, Player};
 use ratatui::{
     Frame,
     layout::{Alignment, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::Paragraph,
 };
@@ -65,7 +66,13 @@ pub fn build_pattern_grid(card: &CardDef, player: Player) -> [[PatternCell; 5]; 
 
 /// Render a cleanly centered 5x5 influence & effect grid inside `area`.
 /// Uses strict 1-column safe glyphs with trailing spaces (2-column pitch).
-pub fn render_pattern_5x5(frame: &mut Frame, area: Rect, card: &CardDef, player: Player) {
+pub fn render_pattern_5x5(
+    frame: &mut Frame,
+    area: Rect,
+    card: &CardDef,
+    player: Player,
+    th: &ThemePalette,
+) {
     if area.width < 9 || area.height < 5 {
         return;
     }
@@ -82,30 +89,29 @@ pub fn render_pattern_5x5(frame: &mut Frame, area: Rect, card: &CardDef, player:
         let title = if area.width >= 12 { dir_tag } else { "5×5" };
         lines.push(Line::from(Span::styled(
             title,
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_muted),
         )));
     }
+
+    let center_style = Style::default().fg(th.text).add_modifier(Modifier::BOLD);
+    let both_style = Style::default()
+        .fg(th.replace_badge)
+        .add_modifier(Modifier::BOLD);
+    let inf_style = Style::default().fg(th.accent);
+    let eff_style = Style::default().fg(th.p2);
+    let empty_style = Style::default().fg(th.text_dim);
+    let legend_style = Style::default().fg(th.text_muted);
 
     for row in &grid {
         let mut spans: Vec<Span> = Vec::with_capacity(5);
         for (idx, cell) in row.iter().enumerate() {
             let trail = if idx + 1 < 5 { " " } else { "" };
             let (sym, style) = match cell {
-                PatternCell::Center => (
-                    "C",
-                    Style::default()
-                        .fg(Color::White)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                PatternCell::Both => (
-                    "#",
-                    Style::default()
-                        .fg(Color::Rgb(255, 165, 40))
-                        .add_modifier(Modifier::BOLD),
-                ),
-                PatternCell::Influence => ("■", Style::default().fg(Color::Yellow)),
-                PatternCell::Effect => ("◆", Style::default().fg(Color::LightRed)),
-                PatternCell::Empty => ("·", Style::default().fg(Color::DarkGray)),
+                PatternCell::Center => ("C", center_style),
+                PatternCell::Both => ("#", both_style),
+                PatternCell::Influence => ("■", inf_style),
+                PatternCell::Effect => ("◆", eff_style),
+                PatternCell::Empty => ("·", empty_style),
             };
             spans.push(Span::styled(format!("{sym}{trail}"), style));
         }
@@ -116,71 +122,46 @@ pub fn render_pattern_5x5(frame: &mut Frame, area: Rect, card: &CardDef, player:
     if area.height >= 9 && area.width >= 16 {
         lines.push(Line::from(""));
         lines.push(Line::from(vec![
-            Span::styled("■", Style::default().fg(Color::Yellow)),
-            Span::styled(" 占格  ", Style::default().fg(Color::Gray)),
-            Span::styled("◆", Style::default().fg(Color::LightRed)),
-            Span::styled(" 效果", Style::default().fg(Color::Gray)),
+            Span::styled("■", inf_style),
+            Span::styled(" 占格  ", legend_style),
+            Span::styled("◆", eff_style),
+            Span::styled(" 效果", legend_style),
         ]));
         lines.push(Line::from(vec![
-            Span::styled(
-                "#",
-                Style::default()
-                    .fg(Color::Rgb(255, 165, 40))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" 重叠  ", Style::default().fg(Color::Gray)),
-            Span::styled(
-                "C",
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" 自身", Style::default().fg(Color::Gray)),
+            Span::styled("#", both_style),
+            Span::styled(" 重叠  ", legend_style),
+            Span::styled("C", center_style),
+            Span::styled(" 自身", legend_style),
         ]));
     } else if area.height >= 9 && area.width >= 14 {
         lines.push(Line::from(""));
         lines.push(Line::from(vec![
-            Span::styled("■", Style::default().fg(Color::Yellow)),
-            Span::styled("占格 ", Style::default().fg(Color::Gray)),
-            Span::styled("◆", Style::default().fg(Color::LightRed)),
-            Span::styled("效果", Style::default().fg(Color::Gray)),
+            Span::styled("■", inf_style),
+            Span::styled("占格 ", legend_style),
+            Span::styled("◆", eff_style),
+            Span::styled("效果", legend_style),
         ]));
         lines.push(Line::from(vec![
-            Span::styled(
-                "#",
-                Style::default()
-                    .fg(Color::Rgb(255, 165, 40))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("重叠 ", Style::default().fg(Color::Gray)),
-            Span::styled(
-                "C",
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("自身", Style::default().fg(Color::Gray)),
+            Span::styled("#", both_style),
+            Span::styled("重叠 ", legend_style),
+            Span::styled("C", center_style),
+            Span::styled("自身", legend_style),
         ]));
     } else if area.height >= 8 && area.width >= 12 {
         lines.push(Line::from(vec![
-            Span::styled("■", Style::default().fg(Color::Yellow)),
-            Span::styled("占 ", Style::default().fg(Color::Gray)),
-            Span::styled("◆", Style::default().fg(Color::LightRed)),
-            Span::styled("效 ", Style::default().fg(Color::Gray)),
-            Span::styled(
-                "#",
-                Style::default()
-                    .fg(Color::Rgb(255, 165, 40))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("重", Style::default().fg(Color::Gray)),
+            Span::styled("■", inf_style),
+            Span::styled("占 ", legend_style),
+            Span::styled("◆", eff_style),
+            Span::styled("效 ", legend_style),
+            Span::styled("#", both_style),
+            Span::styled("重", legend_style),
         ]));
     } else if area.height >= 7 && area.width >= 9 {
         lines.push(Line::from(vec![
-            Span::styled("■", Style::default().fg(Color::Yellow)),
-            Span::styled("占 ", Style::default().fg(Color::Gray)),
-            Span::styled("◆", Style::default().fg(Color::LightRed)),
-            Span::styled("效", Style::default().fg(Color::Gray)),
+            Span::styled("■", inf_style),
+            Span::styled("占 ", legend_style),
+            Span::styled("◆", eff_style),
+            Span::styled("效", legend_style),
         ]));
     }
 

@@ -2,6 +2,28 @@
 
 All notable changes to **Queen's Blood TUI (QBT)** are documented in this file.
 
+## [2.0.0] — 2026-12-15
+
+### Added & Redesigned — Game-Grade UI Overhaul & Input Architecture (Wave 15–18)
+- **Royal Crimson & Antique Gold Title Screen & `QueensBlood` Default Theme (7 Themes Total):**
+  - Added a dedicated launch Title Screen (`screens/title.rs`) featuring a unified antique-gold double-bordered royal crimson-velvet stage, pixel gold crown + 4-row solid halfblock `QUEEN'S BLOOD` logo (3-row compact block logo on `80×24`), subtle 30fps crimson ember shimmer (auto-frozen under `AnimSpeed::Instant`), full-row crimson-gold inverted menu highlight (`Play`, `Decks & Codex`, `Honor & Stats`, `Settings`, `Exit`), and a live dynamic framed Queen's Blood showcase card reacting to menu focus.
+  - Added **`ThemeId::QueensBlood`** (`--theme queens-blood`) as the new default signature theme alongside `Wireframe`, `FF7Classic`, `Mako`, `GoldSaucer`, `AmberCrt`, and `Mono` (7 terminal themes total).
+- **Clean 3-Category Play Hub, Merged Decks/Gallery & Unified System Settings:**
+  - Replaced the flat 14-row launch menu with a clean 3-tab Play Hub (`screens/menu.rs`): **Career & Story** (Kalm Tutorial, World Tour, Shinra-8 Tournament, Gold Saucer, Card Carnival), **Free & Arcade** (Free Battle / Hotseat 2P / External QBI Bot, Daily Challenge, Mako Draft), and **Workshop & Replay** (Puzzle Workshop, Replay & AI Coach).
+  - Merged **Deck Workshop & 166-Card Codex** with the **166-Card Pixel Gallery** into dual tabs under `Decks & Codex` (preserving `[G]` shortcut), and unified language, 7 themes, keyboard/mouse/multi-protocol gamepad remapping, animation speed, backdrop/render mode, and safe career reset inside **System Settings** (`screens/controls_modal.rs`).
+- **Authentic *FF7 Rebirth* "Left Selection List + Right 3-Section Dossier & Reward Strip" Across 6 Core Modes (`widgets/rb_dossier.rs`):**
+  - Overhauled **World Tour** (9 regions + Boss), **Gold Saucer** (6 Special Challenges + 3 Survival Gauntlets), **Card Carnival** (22-puzzle selector), **Shinra-8 Tournament** (5+1 bracket + live opponent dossier), **Daily Challenge**, and **Kalm Tutorial** with a shared Rebirth-style layout: full-row themed selection bar on the left, and a 3-section dossier on the right (framed pixel portrait + 4-language Banter, rules & tactical briefing, and a **first-win reward card pixel preview** with regional booster packs / Blood points / medal targets / claimed badge).
+- **Full-Game 7-Theme Visual Unification:**
+  - Migrated the in-match **3×5 Tabletop**, `board`, `hand`, `inspector`, `pattern5x5`, `carnival` play-view, `codex`, `gallery`, `honor`, `replay`, `workshop`, `draft`, and modal overlays to `ThemePalette` (`panel_bg`, `card_matte`, `border_focus`, `select_bg`/`select_fg`, high-contrast `replace_badge`) while strictly preserving unmodified 24-bit RGB pixels on all 166 `.px v2` card sprites.
+  - Removed legacy startup debug telemetry from the status bar and standardized responsive zero-clip footers across `80×24`–`160×50` terminals.
+
+### Fixed — Input Focus & Zero-Mouse Navigation Architecture (Contract 5)
+- **Modularized `app/` State & Unified `InputAction` Routing:**
+  - Split monolithic `app.rs` into focused submodules (`app/{mod,modals,modes,mouse,tabletop}.rs`) and introduced reusable focusable **`widgets/button_bar.rs` (`ButtonBar`)**.
+  - Routed all 24 screens and modals through unified `InputAction` so custom `[K]` keybinds and Xbox / PlayStation / Switch / HID gamepads work seamlessly end-to-end without requiring a mouse or memorizing scattered hotkeys.
+- **Eliminated Finished Overlay & Modal Focus Dead-Ends:**
+  - Fixed the match-settlement 3-button focus bug (`finished_cursor`) where keyboard/gamepad users could not move past the first button (`Rematch` / `Replay` / `Return`), along with Carnival settlement, Mulligan bar, Pause/Confirm modals, and all mode-screen action docks, backed by full-matrix zero-mouse regression tests across all 7 themes and terminal sizes.
+
 ## [1.2.0] — 2026-12-14
 
 ### Added

@@ -7,7 +7,7 @@
 //! - Provides 2-step abandon confirmation modal (`[X]`) consistent with existing QBT modals.
 
 use crate::app::{App, difficulty_label, from_challenger_difficulty};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::ui::render_status_bar;
 use crate::widgets::{
     card_ability_inline, cost_label, cost_short, draw_centered_text,
@@ -20,7 +20,7 @@ use qbt_core::{
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
 };
@@ -467,24 +467,25 @@ fn render_candidate_card(
                 ])
                 .split(rows[0]);
             let spr = app.sprites.resolve(def);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 hsplit[0],
                 &spr,
                 sprite_size,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 &def.short_name,
             );
-            render_pattern_5x5(frame, hsplit[2], def, Player::P1);
+            render_pattern_5x5(frame, hsplit[2], def, Player::P1, &th);
         } else {
-            render_pattern_5x5(frame, rows[0], def, Player::P1);
+            render_pattern_5x5(frame, rows[0], def, Player::P1, &th);
         }
     }
 
     // 2. Rank / Power / Rarity / Owned copies
     let rarity_color = match def.rarity {
-        Rarity::Legendary => Color::Magenta,
+        Rarity::Legendary => th.replace_badge,
         Rarity::Standard => th.text_muted,
         Rarity::Token => th.p1,
     };
@@ -909,29 +910,14 @@ fn render_draft_gauntlet_hub(
             "[Enter] 対戦開始 / 再開",
         )
     };
-    if btn_rows[0].height >= 3 {
-        let btn = Block::default()
-            .borders(Borders::ALL)
-            .border_type(BorderType::Double)
-            .border_style(Style::default().fg(th.accent));
-        let b_in = btn.inner(btn_rows[0]);
-        frame.render_widget(btn, btn_rows[0]);
-        draw_centered_text(
-            frame.buffer_mut(),
-            b_in,
-            b_in.y,
-            primary_lbl,
-            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
-        );
-    } else {
-        draw_centered_text(
-            frame.buffer_mut(),
-            btn_rows[0],
-            btn_rows[0].y,
-            primary_lbl,
-            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
-        );
-    }
+    let pri_spec = crate::widgets::button_bar::ButtonSpec::new(primary_lbl, th.accent);
+    crate::widgets::button_bar::render_button_in_rect(
+        frame,
+        btn_rows[0],
+        &pri_spec,
+        !app.draft_focus_bar || app.draft_btn_cursor == 0,
+        &th,
+    );
 
     app.hit_map.draft_btn_abandon = Some(btn_rows[1]);
     let abandon_lbl = tr4(
@@ -941,12 +927,13 @@ fn render_draft_gauntlet_hub(
         "[X] Abandon Run  │  [Esc] Save & Return to Lobby",
         "[X] 挑戦放棄  │  [Esc] 保存してロビーへ",
     );
-    draw_centered_text(
-        frame.buffer_mut(),
+    let ab_spec = crate::widgets::button_bar::ButtonSpec::new(abandon_lbl, th.negative);
+    crate::widgets::button_bar::render_button_in_rect(
+        frame,
         btn_rows[1],
-        btn_rows[1].y,
-        abandon_lbl,
-        Style::default().fg(th.text_dim),
+        &ab_spec,
+        app.draft_focus_bar && app.draft_btn_cursor == 1,
+        &th,
     );
 }
 
@@ -1001,61 +988,26 @@ fn render_draft_abandon_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         rows[0],
     );
 
-    let btn_cols = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(rows[1]);
-    app.hit_map.draft_confirm_cancel = Some(btn_cols[0]);
-    app.hit_map.draft_confirm_ok = Some(btn_cols[1]);
-
-    let cancel_sel = app.draft_abandon_confirm_cursor == 0;
-    let ok_sel = app.draft_abandon_confirm_cursor == 1;
-
-    let b_cancel = Block::default()
-        .borders(Borders::ALL)
-        .border_type(if cancel_sel {
-            BorderType::Double
-        } else {
-            BorderType::Rounded
-        })
-        .border_style(Style::default().fg(if cancel_sel { th.accent } else { th.border }));
-    let c_in = b_cancel.inner(btn_cols[0]);
-    frame.render_widget(b_cancel, btn_cols[0]);
-    draw_centered_text(
-        frame.buffer_mut(),
-        c_in,
-        c_in.y,
-        tr4(app.locale, "保留进度", "保留進度", "Keep Run", "保持する"),
-        Style::default()
-            .fg(if cancel_sel { th.accent } else { th.text_muted })
-            .add_modifier(if cancel_sel {
-                Modifier::BOLD
-            } else {
-                Modifier::empty()
-            }),
+    let modal_btns = [
+        crate::widgets::button_bar::ButtonSpec::new(
+            tr4(app.locale, "保留进度", "保留進度", "Keep Run", "保持する"),
+            th.accent,
+        ),
+        crate::widgets::button_bar::ButtonSpec::new(
+            tr4(app.locale, "确认放弃", "確認放棄", "Abandon", "放棄する"),
+            th.negative,
+        ),
+    ];
+    let rects = crate::widgets::button_bar::render_button_bar(
+        frame,
+        rows[1],
+        &modal_btns,
+        app.draft_abandon_confirm_cursor,
+        true,
+        crate::widgets::button_bar::ButtonOrientation::Horizontal,
+        1,
+        &th,
     );
-
-    let b_ok = Block::default()
-        .borders(Borders::ALL)
-        .border_type(if ok_sel {
-            BorderType::Double
-        } else {
-            BorderType::Rounded
-        })
-        .border_style(Style::default().fg(if ok_sel { th.negative } else { th.border }));
-    let o_in = b_ok.inner(btn_cols[1]);
-    frame.render_widget(b_ok, btn_cols[1]);
-    draw_centered_text(
-        frame.buffer_mut(),
-        o_in,
-        o_in.y,
-        tr4(app.locale, "确认放弃", "確認放棄", "Abandon", "放棄する"),
-        Style::default()
-            .fg(if ok_sel { th.negative } else { th.text_muted })
-            .add_modifier(if ok_sel {
-                Modifier::BOLD
-            } else {
-                Modifier::empty()
-            }),
-    );
+    app.hit_map.draft_confirm_cancel = rects.first().copied();
+    app.hit_map.draft_confirm_ok = rects.get(1).copied();
 }

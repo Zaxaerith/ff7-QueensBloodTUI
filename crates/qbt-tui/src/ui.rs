@@ -14,9 +14,10 @@ use crate::screens::{
     menu::{render_deck_picker_modal, render_menu},
     replay::render_replay,
     tabletop::render_tabletop,
+    title::render_title,
     tour::render_tour,
     tournament::render_tournament,
-    tutorial::render_tutorial,
+    tutorial::{TutorialView, render_tutorial},
     workshop::render_workshop,
 };
 use crate::widgets::{tr4, truncate_width};
@@ -62,19 +63,26 @@ pub fn render(frame: &mut Frame, app: &mut App) {
                 "端末ウィンドウを広げるかフォントを縮小してください。[Q] で終了。",
             )),
         ])
-        .block(Block::default().borders(Borders::ALL).title(tr4(
-            app.locale,
-            " 窗口过小 ",
-            " 視窗過小 ",
-            " Window Too Small ",
-            " ウィンドウが小さすぎます ",
-        )))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(th.border))
+                .style(Style::default().bg(th.panel_bg).fg(th.text))
+                .title(tr4(
+                    app.locale,
+                    " 窗口过小 ",
+                    " 視窗過小 ",
+                    " Window Too Small ",
+                    " ウィンドウが小さすぎます ",
+                )),
+        )
         .wrap(Wrap { trim: true });
         frame.render_widget(msg, area);
         return;
     }
 
     match app.screen {
+        ScreenMode::Title => render_title(frame, app, area),
         ScreenMode::Menu => render_menu(frame, app, area),
         ScreenMode::Tabletop => render_tabletop(frame, app, area),
         ScreenMode::Gallery => render_gallery(frame, app, area),
@@ -107,21 +115,65 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         return;
     }
 
+    let wide = area.width >= 112;
     let hotkeys = match app.screen {
-        ScreenMode::Menu => tr4(
-            app.locale,
-            " │ [↑/↓]模式 [Enter]进 [Tab]生涯↔自由 [D]换牌 [?]教学 [Y]每日 [U]轮抽 [N]工坊 [L]语 [Q]退",
-            " │ [↑/↓]模式 [Enter]進 [Tab]生涯↔自由 [D]換牌 [?]教學 [Y]每日 [U]輪抽 [N]工坊 [L]語 [Q]退",
-            " │ [Up/Dn]Mode [Enter]Go [Tab]Pool [D]Deck [?]Tut [Y]Daily [U]Draft [N]Shop [L]Lang [Q]Quit",
-            " │ [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [?]入門 [Y]日替 [U]ドラフト [N]工房 [L]語 [Q]終了",
-        ),
-        ScreenMode::Codex => tr4(
-            app.locale,
-            " │ [Tab]生涯↔自由 [←/→]切焦 [1-8]槽位 [/]搜 [+/-]编组 [U]出战 [S]开战 [Esc]返回",
-            " │ [Tab]生涯↔自由 [←/→]切焦 [1-8]槽位 [/]搜 [+/-]編組 [U]出戰 [S]開戰 [Esc]返回",
-            " │ [Tab]Career/Free [Lt/Rt]Focus [1-8]Slot [/]Find [+/-]Edit [U]Equip [S]Play [Esc]Back",
-            " │ [Tab]プール切替 [←/→]移動 [1-8]枠 [/]検索 [+/-]編集 [U]装備 [S]対戦 [Esc]戻る",
-        ),
+        ScreenMode::Title => {
+            if wide {
+                tr4(
+                    app.locale,
+                    " │ [↑/↓]选择 [Enter]进入 [L]切换语言 [K]系统设置 [Q]退出",
+                    " │ [↑/↓]選擇 [Enter]進入 [L]切換語言 [K]系統設定 [Q]退出",
+                    " │ [Up/Dn]Select [Enter]Open [L]Language [K]Settings [Q]Quit",
+                    " │ [↑/↓]選択 [Enter]決定 [L]言語切替 [K]設定 [Q]終了",
+                )
+            } else {
+                tr4(
+                    app.locale,
+                    " │ [↑/↓]选 [Enter]进 [L]语言 [K]设置 [Q]退出",
+                    " │ [↑/↓]選 [Enter]進 [L]語言 [K]設定 [Q]退出",
+                    " │ [Up/Dn]Move [Enter]Go [L]Lang [K]Set [Q]Quit",
+                    " │ [↑/↓]選択 [Enter]決定 [L]言語 [K]設定 [Q]終了",
+                )
+            }
+        }
+        ScreenMode::Menu => {
+            if wide {
+                tr4(
+                    app.locale,
+                    " │ [←/→]分类 [↑/↓]模式 [Enter]进入 [Tab]生涯↔自由 [D]换牌组 [K]设置 [Esc]标题",
+                    " │ [←/→]分類 [↑/↓]模式 [Enter]進入 [Tab]生涯↔自由 [D]換牌組 [K]設定 [Esc]標題",
+                    " │ [Lt/Rt]Category [Up/Dn]Mode [Enter]Open [Tab]Pool [D]Deck [K]Settings [Esc]Title",
+                    " │ [←/→]分類 [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [K]設定 [Esc]タイトル",
+                )
+            } else {
+                tr4(
+                    app.locale,
+                    " │ [←/→]分类 [↑/↓]选 [Enter]进 [Tab]卡池 [D]牌组 [Esc]标题",
+                    " │ [←/→]分類 [↑/↓]選 [Enter]進 [Tab]卡池 [D]牌組 [Esc]標題",
+                    " │ [Lt/Rt]Tab [Up/Dn]Pick [Enter]Go [D]Deck [Esc]Title",
+                    " │ [←/→]分類 [↑/↓]選 [Enter]決定 [D]デッキ [Esc]戻る",
+                )
+            }
+        }
+        ScreenMode::Codex => {
+            if wide {
+                tr4(
+                    app.locale,
+                    " │ [Tab]生涯↔自由 [G]像素鉴赏 [←/→]切焦 [1-8]槽位 [/]搜 [+/-]编组 [U]出战 [Esc]返回",
+                    " │ [Tab]生涯↔自由 [G]像素鑑賞 [←/→]切焦 [1-8]槽位 [/]搜 [+/-]編組 [U]出戰 [Esc]返回",
+                    " │ [Tab]Pool [G]Gallery [Lt/Rt]Focus [1-8]Slot [/]Find [+/-]Edit [U]Equip [Esc]Back",
+                    " │ [Tab]切替 [G]鑑賞台 [←/→]移動 [1-8]枠 [/]検索 [+/-]編集 [U]装備 [Esc]戻る",
+                )
+            } else {
+                tr4(
+                    app.locale,
+                    " │ [G]鉴赏 [Tab]卡池 [/]搜 [+/-]编组 [Esc]返回",
+                    " │ [G]鑑賞 [Tab]卡池 [/]搜 [+/-]編組 [Esc]返回",
+                    " │ [G]Gallery [Tab]Pool [/]Find [+/-]Edit [Esc]Back",
+                    " │ [G]鑑賞 [Tab]切替 [/]検索 [+/-]編集 [Esc]戻る",
+                )
+            }
+        }
         ScreenMode::Carnival => match app.carnival_view {
             CarnivalView::Select => tr4(
                 app.locale,
@@ -209,41 +261,51 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             " │ [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [Z]戻す [V]解析 [T]試遊 [E/I]QBP1 [O]複製 [W/S]保存",
         ),
         ScreenMode::Tutorial => {
-            let play = app.tutorial_play.as_ref();
-            if play.is_some_and(|p| p.session.is_lesson_complete()) {
+            if app.tutorial_view == TutorialView::Select {
                 tr4(
                     app.locale,
-                    " │ [Enter]下一课/卡姆首战 [R]重练本课 [1-5]切课 [L]语言 [Esc]大厅",
-                    " │ [Enter]下一課/卡姆首戰 [R]重練本課 [1-5]切課 [L]語言 [Esc]大廳",
-                    " │ [Enter]Next/Kalm Debut [R]Retry [1-5]Lesson [L]Lang [Esc]Lobby",
-                    " │ [Enter]次へ/カーム初戦 [R]再挑戦 [1-5]課切替 [L]言語 [Esc]ロビー",
+                    " │ [↑/↓]选课 [Tab]底栏 [Enter]开始演练 [1-5]直达 [Esc]大厅",
+                    " │ [↑/↓]選課 [Tab]底欄 [Enter]開始演練 [1-5]直達 [Esc]大廳",
+                    " │ [Up/Dn]Lesson [Tab]Bar [Enter]Start [1-5]Jump [Esc]Hub",
+                    " │ [↑/↓]課選択 [Tab]操作 [Enter]開始 [1-5]直行 [Esc]ロビー",
                 )
             } else {
-                match play
-                    .map(|p| p.play_state)
-                    .unwrap_or(PlayInputState::SelectCard)
-                {
-                    PlayInputState::SelectCard => tr4(
+                let play = app.tutorial_play.as_ref();
+                if play.is_some_and(|p| p.session.is_lesson_complete()) {
+                    tr4(
                         app.locale,
-                        " │ [←/→]选牌 [Enter/1-5]锁牌 [P]过牌 [Tab]检视 [R]重开 [[/]]切课 [Esc]大厅",
-                        " │ [←/→]選牌 [Enter/1-5]鎖牌 [P]過牌 [Tab]檢視 [R]重開 [[/]]切課 [Esc]大廳",
-                        " │ [Lt/Rt]Hand [Enter/1-5]Lock [P]Pass [Tab]Insp [R]Retry [[/]]Lesson [Esc]Lobby",
-                        " │ [←/→]手札 [Enter/1-5]選択 [P]パス [Tab]確認 [R]再挑戦 [[/]]課 [Esc]ロビー",
-                    ),
-                    PlayInputState::PlaceCard => tr4(
-                        app.locale,
-                        " │ [方向键]移至★目标格 [Enter]落牌 [Esc/右键]退回选牌 [R]重开 [K]设置",
-                        " │ [方向鍵]移至★目標格 [Enter]落牌 [Esc/右鍵]退回選牌 [R]重開 [K]設定",
-                        " │ [Arrows]Aim ★Cell [Enter]Play [Esc/RClick]Back [R]Retry [K]Ctrl",
-                        " │ [矢印]★マス移動 [Enter]配置 [Esc/右クリック]戻る [R]再挑戦 [K]設定",
-                    ),
-                    PlayInputState::InspectBoard => tr4(
-                        app.locale,
-                        " │ [检视棋盘 · Esc/Tab 返回选牌] [方向键]查看卡牌 [R]重开 [K]设置",
-                        " │ [檢視棋盤 · Esc/Tab 返回選牌] [方向鍵]檢視卡牌 [R]重開 [K]設定",
-                        " │ [InspectBoard · Esc/Tab Return] [Arrows]Inspect [R]Retry [K]Ctrl",
-                        " │ [盤面確認 · Esc/Tab で戻る] [矢印]詳細確認 [R]再挑戦 [K]設定",
-                    ),
+                        " │ [Enter]下一课/卡姆首战 [R]重练本课 [1-5]切课 [L]语言 [Esc]大厅",
+                        " │ [Enter]下一課/卡姆首戰 [R]重練本課 [1-5]切課 [L]語言 [Esc]大廳",
+                        " │ [Enter]Next/Kalm Debut [R]Retry [1-5]Lesson [L]Lang [Esc]Lobby",
+                        " │ [Enter]次へ/カーム初戦 [R]再挑戦 [1-5]課切替 [L]言語 [Esc]ロビー",
+                    )
+                } else {
+                    match play
+                        .map(|p| p.play_state)
+                        .unwrap_or(PlayInputState::SelectCard)
+                    {
+                        PlayInputState::SelectCard => tr4(
+                            app.locale,
+                            " │ [←/→]选牌 [Enter/1-5]锁牌 [P]过牌 [Tab]检视 [R]重开 [[/]]切课 [Esc]大厅",
+                            " │ [←/→]選牌 [Enter/1-5]鎖牌 [P]過牌 [Tab]檢視 [R]重開 [[/]]切課 [Esc]大廳",
+                            " │ [Lt/Rt]Hand [Enter/1-5]Lock [P]Pass [Tab]Insp [R]Retry [[/]]Lesson [Esc]Lobby",
+                            " │ [←/→]手札 [Enter/1-5]選択 [P]パス [Tab]確認 [R]再挑戦 [[/]]課 [Esc]ロビー",
+                        ),
+                        PlayInputState::PlaceCard => tr4(
+                            app.locale,
+                            " │ [方向键]移至★目标格 [Enter]落牌 [Esc/右键]退回选牌 [R]重开 [K]设置",
+                            " │ [方向鍵]移至★目標格 [Enter]落牌 [Esc/右鍵]退回選牌 [R]重開 [K]設定",
+                            " │ [Arrows]Aim ★Cell [Enter]Play [Esc/RClick]Back [R]Retry [K]Ctrl",
+                            " │ [矢印]★マス移動 [Enter]配置 [Esc/右クリック]戻る [R]再挑戦 [K]設定",
+                        ),
+                        PlayInputState::InspectBoard => tr4(
+                            app.locale,
+                            " │ [检视棋盘 · Esc/Tab 返回选牌] [方向键]查看卡牌 [R]重开 [K]设置",
+                            " │ [檢視棋盤 · Esc/Tab 返回選牌] [方向鍵]檢視卡牌 [R]重開 [K]設定",
+                            " │ [InspectBoard · Esc/Tab Return] [Arrows]Inspect [R]Retry [K]Ctrl",
+                            " │ [盤面確認 · Esc/Tab で戻る] [矢印]詳細確認 [R]再挑戦 [K]設定",
+                        ),
+                    }
                 }
             }
         }
@@ -267,17 +329,17 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                 match app.game.phase {
                     Phase::Mulligan => tr4(
                         app.locale,
-                        " │ [Space/1-5]勾选 [A]全选 [Enter]确认 [K]设置 [L]语言 [Esc]主菜单",
-                        " │ [Space/1-5]勾選 [A]全選 [Enter]確認 [K]設定 [L]語言 [Esc]主選單",
-                        " │ [Space/1-5]Toggle [A]All [Enter]Confirm [K]Ctrl [L]Lang [Esc]Menu",
-                        " │ [Space/1-5]選択 [A]全選択 [Enter]開始 [K]設定 [L]言語 [Esc]ロビー",
+                        " │ [←/→]选牌 [↓]底栏 [Space/1-5]勾选 [Enter/A]确认 [Esc/B]暂停",
+                        " │ [←/→]選牌 [↓]底欄 [Space/1-5]勾選 [Enter/A]確認 [Esc/B]暫停",
+                        " │ [Lt/Rt]Card [Dn]Bar [Space/1-5]Mark [Enter/A]Go [Esc/B]Pause",
+                        " │ [←/→]選択 [↓]ボタン [Space/1-5]切替 [Enter/A]決定 [Esc/B]一時停止",
                     ),
                     Phase::Finished => tr4(
                         app.locale,
-                        " │ [V]本局回放 [Enter/R]再来一局 [H/Esc]主菜单 [K]设置 [L]语言 [Q]退出",
-                        " │ [V]本局回放 [Enter/R]再來一局 [H/Esc]主選單 [K]設定 [L]語言 [Q]退出",
-                        " │ [V]Replay [Enter/R]Rematch [H/Esc]Menu [K]Ctrl [L]Lang [Q]Quit",
-                        " │ [V]リプレイ [Enter/R]再戦 [H/Esc]ロビー [K]設定 [L]言語 [Q]終了",
+                        " │ [←/→]选按钮 [Enter/A]确认 [R]再战 [V]回放 [Esc/H/B]返回 [K]设置",
+                        " │ [←/→]選按鈕 [Enter/A]確認 [R]再戰 [V]回放 [Esc/H/B]返回 [K]設定",
+                        " │ [Lt/Rt]Button [Enter/A]Confirm [R]Rematch [V]Replay [Esc/B]Back",
+                        " │ [←/→]ボタン選択 [Enter/A]決定 [R]再戦 [V]リプレイ [Esc/B]戻る",
                     ),
                     Phase::Playing => {
                         if app.presenter.is_blocking() {
@@ -329,19 +391,34 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                 }
             }
         }
-        ScreenMode::Gallery => tr4(
-            app.locale,
-            " │ [S]4×2网格 [L]语言 [M]模式 [B]衬底 [Ctrl+R]重载 [G]返回 [Q]退出",
-            " │ [S]4×2網格 [L]語言 [M]模式 [B]襯底 [Ctrl+R]重載 [G]返回 [Q]退出",
-            " │ [S]4x2 Grid [L]Lang [M]Mode [B]Backdrop [Ctrl+R]Reload [G]Back [Q]Quit",
-            " │ [S]4×2一覧 [L]言語 [M]表示 [B]背景 [Ctrl+R]再読込 [G]戻る [Q]終了",
-        ),
+        ScreenMode::Gallery => {
+            if wide {
+                tr4(
+                    app.locale,
+                    " │ [C]牌组图鉴 [S]4×2网格 [L]语言 [M]模式 [B]衬底 [Ctrl+R]重载 [Esc]返回",
+                    " │ [C]牌組圖鑑 [S]4×2網格 [L]語言 [M]模式 [B]襯底 [Ctrl+R]重載 [Esc]返回",
+                    " │ [C]Codex [S]4x2 Grid [L]Lang [M]Mode [B]Backdrop [Ctrl+R]Reload [Esc]Back",
+                    " │ [C]図鑑 [S]4×2一覧 [L]言語 [M]表示 [B]背景 [Ctrl+R]再読込 [Esc]戻る",
+                )
+            } else {
+                tr4(
+                    app.locale,
+                    " │ [C]图鉴 [S]网格 [L]语言 [Esc]返回",
+                    " │ [C]圖鑑 [S]網格 [L]語言 [Esc]返回",
+                    " │ [C]Codex [S]Grid [L]Lang [Esc]Back",
+                    " │ [C]図鑑 [S]一覧 [L]言語 [Esc]戻る",
+                )
+            }
+        }
     };
     let th = app.theme.palette();
     let total_w = area.width as usize;
-    let hk_w = hotkeys.width();
 
-    if total_w > hk_w + 12 {
+    // Fit hotkey tokens cleanly on whole-token boundaries so narrow windows never clip mid-key like `[Q]退`.
+    let fitted_hotkeys = fit_status_hotkeys(hotkeys, total_w.saturating_sub(14));
+    let hk_w = fitted_hotkeys.width();
+
+    if hk_w > 0 && total_w > hk_w + 10 {
         let msg_budget = total_w - hk_w - 1;
         let msg = truncate_width(&app.status_line, msg_budget);
         let pad = msg_budget.saturating_sub(msg.width());
@@ -349,17 +426,47 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             Span::raw(" "),
             Span::styled(msg, Style::default().fg(th.status_fg)),
             Span::raw(" ".repeat(pad)),
-            Span::styled(hotkeys, Style::default().fg(th.text_dim)),
+            Span::styled(fitted_hotkeys, Style::default().fg(th.text_dim)),
         ]);
         frame.render_widget(Paragraph::new(line), area);
     } else {
-        let text = format!(" {}{}", app.status_line, hotkeys);
-        let line = Line::from(Span::styled(
-            truncate_width(&text, total_w),
-            Style::default().fg(th.status_fg),
-        ));
+        let msg = truncate_width(&app.status_line, total_w.saturating_sub(1));
+        let line = Line::from(vec![
+            Span::raw(" "),
+            Span::styled(msg, Style::default().fg(th.status_fg)),
+        ]);
         frame.render_widget(Paragraph::new(line), area);
     }
+}
+
+/// Drops trailing space-separated hotkey segments cleanly when the status bar is narrow,
+/// preventing truncated stubs such as `[Q]退` or `[Esc]返`.
+fn fit_status_hotkeys(hotkeys: &str, max_width: usize) -> String {
+    if hotkeys.width() <= max_width {
+        return hotkeys.to_string();
+    }
+    let trimmed = hotkeys.strip_prefix(" │ ").unwrap_or(hotkeys);
+    let mut out = String::from(" │ ");
+    let mut used = out.width();
+    let mut any = false;
+    for token in trimmed.split(' ') {
+        if token.is_empty() {
+            continue;
+        }
+        let sep_w = usize::from(any);
+        let tok_w = token.width();
+        if used + sep_w + tok_w > max_width {
+            break;
+        }
+        if any {
+            out.push(' ');
+            used += 1;
+        }
+        out.push_str(token);
+        used += tok_w;
+        any = true;
+    }
+    if any { out } else { String::new() }
 }
 
 #[cfg(test)]
@@ -507,6 +614,7 @@ mod tests {
     fn locale_toggle_and_three_ai_difficulties_work_end_to_end() {
         let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
         let mut app = App::new();
+        app.open_menu();
 
         // Toggle AI difficulty Easy -> Normal -> Hard -> Easy
         assert_eq!(app.ai_difficulty, BotDifficulty::Normal);
@@ -790,21 +898,19 @@ mod tests {
             let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
             let mut app = App::new();
             app.controls.anim_speed = crate::input::AnimSpeed::Instant;
+            app.open_menu();
 
             assert_eq!(app.screen, ScreenMode::Menu);
             terminal.draw(|f| render(f, &mut app)).unwrap();
             let menu_snap = buffer_to_string(terminal.backend());
             assert_no_banned_symbols(&menu_snap, &format!("Menu at ({w},{h})"));
-            assert_eq!(
-                app.hit_map.menu_items.len(),
-                crate::app::MenuItem::ALL.len()
-            );
+            assert_eq!(app.hit_map.menu_items.len(), app.hub_category.items().len());
             assert!(app.hit_map.menu_btn_start.is_some());
             assert!(app.hit_map.menu_btn_deck_pick.is_some());
             assert!(app.hit_map.menu_btn_deck_edit.is_some());
 
-            // Select Free Battle (mode #5), render Free Battle setup chips, toggle First Player, launch!
-            app.on_key(KeyEvent::new(KeyCode::Char('5'), KeyModifiers::NONE));
+            // Switch to Free & Arcade category -> Free Battle, toggle First Player, launch!
+            app.select_hub_item(crate::app::MenuItem::FreeBattle);
             assert_eq!(app.current_menu_item(), crate::app::MenuItem::FreeBattle);
             terminal.draw(|f| render(f, &mut app)).unwrap();
             assert!(app.hit_map.menu_btn_ai_diff.is_some());
@@ -964,16 +1070,19 @@ mod tests {
     fn hotkeys_and_mouse_hit_testing_work_across_all_screens() {
         let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
         let mut app = App::new();
+        app.open_menu();
+        app.hub_category = crate::app::HubCategory::Arcade;
+        app.hub_cursors[crate::app::HubCategory::Arcade.index()] = 1;
 
         terminal.draw(|f| render(f, &mut app)).unwrap();
-        let free_battle_row = app.hit_map.menu_items[4].1;
+        let free_battle_row = app.hit_map.menu_items[0].1;
         app.on_mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
             column: free_battle_row.x + 1,
             row: free_battle_row.y,
             modifiers: KeyModifiers::NONE,
         });
-        assert_eq!(app.menu_cursor, 4);
+        assert_eq!(app.current_menu_item(), crate::app::MenuItem::FreeBattle);
         terminal.draw(|f| render(f, &mut app)).unwrap();
 
         let start_btn = app.hit_map.menu_btn_start.unwrap();
@@ -1051,6 +1160,7 @@ mod tests {
         assert_eq!(puz_cat.len(), 22);
 
         let mut app = App::new();
+        app.open_menu();
         app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Carnival);
         assert_eq!(app.carnival_view, CarnivalView::Select);
@@ -1151,6 +1261,7 @@ mod tests {
         assert_eq!(tour_tab_count(), 11); // All + 9 regions + Boss
 
         let mut app = App::new();
+        app.open_menu();
         app.career_mode = false;
         app.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Tour);
@@ -1402,21 +1513,22 @@ mod tests {
         let mut app = App::new_with_dirs(None, Some(dir.clone()));
         assert_eq!(app.controls.anim_speed, AnimSpeed::Normal);
 
-        // Open [K] Controls modal, cycle speed -> Fast, style -> PlayStation, swap A<->B -> ON
+        // Open [K] System Settings modal, cycle speed -> Fast, style -> PlayStation, swap A<->B -> ON
         app.on_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE));
         assert!(app.controls_open);
-        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE)); // row 0: AnimSpeed -> Fast
+        app.controls_cursor = crate::screens::controls_modal::CONTROLS_MODAL_ANIM_ROW;
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE)); // AnimSpeed -> Fast
         assert_eq!(app.controls.anim_speed, AnimSpeed::Fast);
-        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)); // row 1: PromptStyle -> Xbox -> PS
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)); // PromptStyle -> Xbox -> PS
         app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
         app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
         assert_eq!(app.controls.prompt_style, GamepadPromptStyle::PlayStation);
-        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)); // row 2: swap_confirm_cancel -> true
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)); // swap_confirm_cancel -> true
         app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
         assert!(app.controls.swap_confirm_cancel);
 
-        // Rebind Confirm (row 3 + 4 = 7) to 'z' via live capture
-        app.controls_cursor = 3 + 4; // RebindableAction::Confirm
+        // Rebind Confirm (REBIND_START + 4) to 'z' via live capture
+        app.controls_cursor = crate::screens::controls_modal::CONTROLS_MODAL_REBIND_START + 4;
         app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE));
         assert_eq!(
@@ -1427,8 +1539,8 @@ mod tests {
             KeyToken::Char('z')
         );
 
-        // Rebind Cancel (row 3 + 5 = 8) gamepad button via live gamepad capture
-        app.controls_cursor = 3 + 5; // RebindableAction::Cancel
+        // Rebind Cancel (REBIND_START + 5) gamepad button via live gamepad capture
+        app.controls_cursor = crate::screens::controls_modal::CONTROLS_MODAL_REBIND_START + 5;
         app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         app.on_gamepad_button(GamepadButtonToken::LeftBumper);
         assert_eq!(
@@ -1743,6 +1855,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
 
         let mut app = App::new_with_dirs(None, Some(dir.clone()));
+        app.open_menu();
         app.career_mode = false;
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
 
@@ -1802,7 +1915,7 @@ mod tests {
         assert!(app.active_deck_label().contains("连锁神抽"));
 
         // 3. Launch Free Battle from Lobby with Custom Slot 2 and confirm all 15 cards match!
-        app.on_key(KeyEvent::new(KeyCode::Char('5'), KeyModifiers::NONE));
+        app.select_hub_item(crate::app::MenuItem::FreeBattle);
         app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Tabletop);
         assert_eq!(app.game.phase, Phase::Mulligan);
@@ -1854,6 +1967,7 @@ mod tests {
         use qbt_core::{ChallengerDifficulty, is_boss_unlocked, is_region_unlocked};
 
         let mut app = App::new();
+        app.open_menu();
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
         assert!(app.career_mode);
         assert_eq!(app.blood_rank().rank, 1);
@@ -1978,6 +2092,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
 
         let mut app = App::new_with_dirs(None, Some(dir.clone()));
+        app.open_menu();
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
 
         // Open Shinra-8 Tournament screen via [T] and render 5+1 bracket across all 6 sizes
@@ -2064,6 +2179,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
 
         let mut app = App::new_with_dirs(None, Some(dir.clone()));
+        app.open_menu();
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
 
         // 1. Open Gold Saucer [S], render both Challenges (6) & Survival (3) tabs across all 6 sizes
@@ -2234,7 +2350,8 @@ mod tests {
             replay: rep,
         });
 
-        // Enter Honor & Stats Hall via Menu hotkey `[H]`
+        // Enter Honor & Stats Hall via Play Hub hotkey `[H]`
+        app.open_menu();
         app.on_key(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Honor);
 
@@ -2392,7 +2509,8 @@ mod tests {
         assert_eq!(app.graphics, GraphicsMode::TextOnly);
         assert_eq!(app.backdrop, BackdropMode::TerminalNative);
 
-        // Open Honor Hall
+        // Open Honor Hall from Play Hub
+        app.open_menu();
         app.on_key(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Honor);
 
@@ -2474,6 +2592,7 @@ mod tests {
     #[test]
     fn free_battle_always_exempt_from_career_lock_even_when_career_mode_enabled() {
         let mut app = App::new();
+        app.open_menu();
         // Brand-new profile starts in Career Mode with only Starter + Sideboard owned.
         assert!(app.career_mode);
 
@@ -2490,8 +2609,8 @@ mod tests {
             "Fresh career should not own the dynamic preset cards"
         );
 
-        // Select Free Battle (mode #5) in Main Menu and render at 120x40
-        app.on_key(KeyEvent::new(KeyCode::Char('5'), KeyModifiers::NONE));
+        // Select Free Battle in Play Hub (Free & Arcade tab) and render at 120x40
+        app.select_hub_item(crate::app::MenuItem::FreeBattle);
         assert_eq!(app.current_menu_item(), crate::app::MenuItem::FreeBattle);
         {
             let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
@@ -2583,7 +2702,8 @@ mod tests {
             let mut app = App::new();
             app.locale = locale;
 
-            // 1. Main Menu
+            // 1. Play Hub (Main Menu)
+            app.open_menu();
             for (w, h) in sizes {
                 let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
                 term.draw(|f| render(f, &mut app)).unwrap();
@@ -2701,6 +2821,14 @@ mod tests {
             Some(ThemeId::AmberCrt)
         );
         assert_eq!(
+            parse_cli_args(["--theme", "queens-blood"]).unwrap().theme,
+            Some(ThemeId::QueensBlood)
+        );
+        assert_eq!(
+            parse_cli_args(["--theme=qb"]).unwrap().theme,
+            Some(ThemeId::QueensBlood)
+        );
+        assert_eq!(
             parse_cli_args(["--theme", "mono"]).unwrap().theme,
             Some(ThemeId::Mono)
         );
@@ -2718,17 +2846,17 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
 
         let mut app = App::new_with_dirs_and_opts(None, Some(dir.clone()), None, None);
-        assert_eq!(app.theme, ThemeId::Wireframe);
+        assert_eq!(app.theme, ThemeId::QueensBlood);
         app.open_controls_modal();
         app.controls_cursor = CONTROLS_MODAL_THEME_ROW;
         app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
-        assert_eq!(app.theme, ThemeId::FF7Classic);
+        assert_eq!(app.theme, ThemeId::Wireframe);
         app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
-        assert_eq!(app.theme, ThemeId::Mako);
+        assert_eq!(app.theme, ThemeId::FF7Classic);
         app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
         let reloaded = App::new_with_dirs_and_opts(None, Some(dir.clone()), None, None);
-        assert_eq!(reloaded.theme, ThemeId::Mako);
+        assert_eq!(reloaded.theme, ThemeId::FF7Classic);
 
         let overridden =
             App::new_with_dirs_and_opts(None, Some(dir.clone()), None, Some(ThemeId::GoldSaucer));
@@ -2795,11 +2923,9 @@ mod tests {
         app.set_active_deck(ActiveDeckRef::Preset(dynamic_idx));
         app.set_p2_deck(ActiveDeckRef::Custom(0));
 
-        // Navigate to FreeBattle and toggle Hotseat 2P via [V]
-        app.menu_cursor = MenuItem::ALL
-            .iter()
-            .position(|&m| m == MenuItem::FreeBattle)
-            .unwrap();
+        // Navigate to FreeBattle in Play Hub and toggle Hotseat 2P via [V]
+        app.open_menu();
+        app.select_hub_item(MenuItem::FreeBattle);
         app.on_key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE));
         assert!(app.menu_hotseat_2p);
 
@@ -3205,6 +3331,7 @@ mod tests {
     #[test]
     fn daily_challenge_screen_launch_and_local_record_across_sizes() {
         let mut app = App::new();
+        app.open_menu();
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
 
         // Open Daily Challenge via Menu hotkey [Y]
@@ -3246,6 +3373,7 @@ mod tests {
     #[test]
     fn mako_draft_15_round_picking_gauntlet_and_abandon_confirm_flow() {
         let mut app = App::new();
+        app.open_menu();
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
 
         // Open Mako Draft via Menu hotkey [U]
@@ -3369,6 +3497,7 @@ mod tests {
     #[test]
     fn puzzle_workshop_edit_solve_non_destructive_test_play_clone_and_qbp1_flow() {
         let mut app = App::new();
+        app.open_menu();
 
         // Open Puzzle Workshop via Menu hotkey [N]
         app.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
@@ -3495,10 +3624,8 @@ mod tests {
             P2EngineBackend::CustomQbi { .. }
         ));
 
-        app.menu_cursor = MenuItem::ALL
-            .iter()
-            .position(|&m| m == MenuItem::FreeBattle)
-            .unwrap();
+        app.open_menu();
+        app.select_hub_item(MenuItem::FreeBattle);
 
         for locale in Locale::ALL {
             app.locale = locale;
@@ -3570,11 +3697,9 @@ mod tests {
         let mut app =
             App::new_with_cli_opts(None, Some(data_dir.clone()), Some(Locale::ZhCn), None, None);
 
-        // 1. Lobby menu briefing for KalmTutorial renders cleanly across sizes & 4 locales
-        app.menu_cursor = MenuItem::ALL
-            .iter()
-            .position(|&m| m == MenuItem::KalmTutorial)
-            .unwrap();
+        // 1. Play Hub briefing for KalmTutorial renders cleanly across sizes & 4 locales
+        app.open_menu();
+        app.select_hub_item(MenuItem::KalmTutorial);
         for locale in Locale::ALL {
             app.locale = locale;
             let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
@@ -3584,9 +3709,23 @@ mod tests {
         }
         app.locale = Locale::ZhCn;
 
-        // 2. Press '?' from lobby to enter Lesson 1/5
+        // 2. Press '?' from lobby -> opens RB Tutorial Select syllabus -> Enter starts Lesson 1/5
         app.on_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Tutorial);
+        assert_eq!(app.tutorial_view, TutorialView::Select);
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Tutorial Select Dossier");
+            assert_eq!(
+                app.hit_map.tutorial_select_rows.len(),
+                TUTORIAL_LESSON_COUNT
+            );
+            assert!(app.hit_map.tutorial_select_btn_start.is_some());
+        }
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.tutorial_view, TutorialView::Play);
         assert_eq!(
             app.tutorial_play.as_ref().unwrap().session.lesson_index(),
             0
@@ -3762,5 +3901,1176 @@ mod tests {
         assert!(reloaded.is_tutorial_all_completed());
 
         let _ = std::fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn finished_overlay_three_buttons_keyboard_gamepad_and_mouse_hover() {
+        use crate::input::{AnimSpeed, GamepadButtonToken};
+        use crossterm::event::{MouseEvent, MouseEventKind};
+
+        fn enter_finished_match(app: &mut App) {
+            app.controls.anim_speed = AnimSpeed::Instant;
+            app.start_preset_match(true);
+            app.commit_mulligan();
+            pass_with_catalog(&mut app.game, Player::P1, app.catalog).unwrap();
+            if app.game.phase != Phase::Finished {
+                pass_with_catalog(&mut app.game, Player::P2, app.catalog).unwrap();
+            }
+            assert_eq!(app.game.phase, Phase::Finished);
+            app.show_finished_overlay = true;
+            app.finished_cursor = 0;
+        }
+
+        // 1. Pure keyboard: MoveRight -> Confirm enters Replay!
+        let mut app = App::new();
+        enter_finished_match(&mut app);
+        for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50), (121, 41)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, w, h);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Finished ButtonBar ({w},{h})"));
+        }
+        assert_eq!(app.finished_cursor, 0);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.finished_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.screen,
+            ScreenMode::Replay,
+            "Finished overlay button #1 must enter Replay via pure keyboard"
+        );
+
+        // 2. Pure keyboard: MoveRight twice -> Confirm returns to Menu!
+        enter_finished_match(&mut app);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.finished_cursor, 2);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.screen,
+            ScreenMode::Menu,
+            "Finished overlay button #2 must return to Menu via pure keyboard"
+        );
+
+        // 3. Multi-protocol gamepad: DPadRight -> South enters Replay!
+        enter_finished_match(&mut app);
+        app.on_gamepad_button(GamepadButtonToken::DPadRight);
+        assert_eq!(app.finished_cursor, 1);
+        app.on_gamepad_button(GamepadButtonToken::South);
+        assert_eq!(
+            app.screen,
+            ScreenMode::Replay,
+            "Gamepad DPadRight + South on Finished overlay must enter Replay"
+        );
+
+        // 4. Mouse hover over buttons #1 and #2 syncs `finished_cursor` live!
+        enter_finished_match(&mut app);
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let r_replay = app.hit_map.finished_btn_replay.unwrap();
+        let r_menu = app.hit_map.finished_btn_menu.unwrap();
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Moved,
+            column: r_replay.x + 1,
+            row: r_replay.y + 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.finished_cursor, 1);
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Moved,
+            column: r_menu.x + 1,
+            row: r_menu.y + 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.finished_cursor, 2);
+    }
+
+    #[test]
+    fn carnival_result_and_tutorial_complete_button_bars_keyboard_and_hover() {
+        use crate::screens::carnival::CarnivalView;
+        use crossterm::event::{MouseEvent, MouseEventKind};
+        use qbt_core::TutorialExpectedAction;
+
+        // 1. Card Carnival result overlay 4-button ButtonBar (Retry / Next / QBP1 / List)
+        let mut app = App::new();
+        app.open_carnival();
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.carnival_view, CarnivalView::Play);
+
+        // Pass immediately -> Failed result overlay with cursor on 0 (Retry)
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, "Carnival Result ButtonBar");
+            assert_eq!(app.hit_map.carnival_result_btns.len(), 4);
+        }
+        assert_eq!(app.carnival_play.as_ref().unwrap().result_cursor, 0);
+
+        // Navigate Right twice -> button #2 (Export QBP1) -> Confirm exports valid QBP1-
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.carnival_play.as_ref().unwrap().result_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.carnival_play.as_ref().unwrap().result_cursor, 2);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(
+            app.carnival_play
+                .as_ref()
+                .and_then(|p| p.last_export_code.as_deref())
+                .is_some_and(|c| c.starts_with("QBP1-"))
+        );
+
+        // Navigate Right -> button #3 (Back to List) -> Confirm returns to Carnival Select!
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.carnival_play.as_ref().unwrap().result_cursor, 3);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.carnival_view, CarnivalView::Select);
+
+        // 2. Kalm Tutorial Lesson Complete overlay 3-button ButtonBar + hover sync
+        app.open_tutorial();
+        while !app
+            .tutorial_play
+            .as_ref()
+            .unwrap()
+            .session
+            .is_lesson_complete()
+        {
+            let exp = app
+                .tutorial_play
+                .as_ref()
+                .unwrap()
+                .session
+                .current_step()
+                .unwrap()
+                .expected;
+            if let TutorialExpectedAction::Play {
+                hand_index,
+                row,
+                col,
+            } = exp
+            {
+                app.tutorial_play.as_mut().unwrap().hand_cursor = hand_index;
+                app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+                {
+                    let play = app.tutorial_play.as_mut().unwrap();
+                    play.board_row = row;
+                    play.board_col = col;
+                }
+                app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            }
+        }
+        assert_eq!(app.tutorial_play.as_ref().unwrap().complete_cursor, 0);
+        // Right -> button #1 (Retry) -> Confirm resets Lesson 1 to step 0!
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.tutorial_play.as_ref().unwrap().complete_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(
+            !app.tutorial_play
+                .as_ref()
+                .unwrap()
+                .session
+                .is_lesson_complete()
+        );
+        assert_eq!(app.tutorial_play.as_ref().unwrap().session.step_index(), 0);
+
+        // Complete Lesson 1 again, hover button #2 (Lobby), confirm -> Menu!
+        while !app
+            .tutorial_play
+            .as_ref()
+            .unwrap()
+            .session
+            .is_lesson_complete()
+        {
+            let exp = app
+                .tutorial_play
+                .as_ref()
+                .unwrap()
+                .session
+                .current_step()
+                .unwrap()
+                .expected;
+            app.tutorial_submit_action(exp);
+        }
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let r_menu = app.hit_map.tutorial_btn_menu.unwrap();
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Moved,
+            column: r_menu.x + 1,
+            row: r_menu.y + 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.tutorial_play.as_ref().unwrap().complete_cursor, 2);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Menu);
+    }
+
+    #[test]
+    fn mulligan_pure_keyboard_and_gamepad_button_bar_flow() {
+        use crate::input::{AnimSpeed, GamepadButtonToken};
+
+        let mut app = App::new();
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.start_preset_match(true);
+        assert_eq!(app.game.phase, Phase::Mulligan);
+        assert!(!app.mulligan_focus_buttons);
+
+        // Cancel during Mulligan opens Pause Menu (no accidental exit!)
+        app.on_gamepad_button(GamepadButtonToken::East);
+        assert!(app.pause_menu_open);
+        app.on_gamepad_button(GamepadButtonToken::East);
+        assert!(!app.pause_menu_open);
+        assert_eq!(app.game.phase, Phase::Mulligan);
+
+        // Down steps into bottom 2-button ButtonBar (default cursor 1 = Confirm)
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert!(app.mulligan_focus_buttons);
+        assert_eq!(app.mulligan_btn_cursor, 1);
+
+        // Left -> button #0 (Select All) -> Confirm marks all 5 cards!
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        assert_eq!(app.mulligan_btn_cursor, 0);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.mulligan_marks.iter().all(|&m| m));
+
+        // Render focused bottom ButtonBar across sizes with zero banned symbols
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, w, h);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Mulligan ButtonBar ({w},{h})"));
+            assert!(app.hit_map.mulligan_btn_toggle_all.is_some());
+            assert!(app.hit_map.mulligan_btn_confirm.is_some());
+        }
+
+        // Right -> button #1 (Commit Mulligan) -> Gamepad South starts Playing!
+        app.on_gamepad_button(GamepadButtonToken::DPadRight);
+        assert_eq!(app.mulligan_btn_cursor, 1);
+        app.on_gamepad_button(GamepadButtonToken::South);
+        assert_eq!(app.game.phase, Phase::Playing);
+    }
+
+    #[test]
+    fn custom_rebind_end_to_end_across_finished_tour_mulligan_and_pause() {
+        use crate::input::{AnimSpeed, KeyToken, RebindableAction};
+
+        let mut app = App::new();
+        app.controls.anim_speed = AnimSpeed::Instant;
+        // Rebind Confirm -> 'z', Cancel -> 'x', MoveRight -> 'o', MoveDown -> 'u'
+        app.controls
+            .rebind_keyboard(RebindableAction::Confirm, KeyToken::Char('z'));
+        app.controls
+            .rebind_keyboard(RebindableAction::Cancel, KeyToken::Char('x'));
+        app.controls
+            .rebind_keyboard(RebindableAction::MoveRight, KeyToken::Char('o'));
+        app.controls
+            .rebind_keyboard(RebindableAction::MoveDown, KeyToken::Char('u'));
+
+        // 1. World Tour: custom MoveRight ('o') switches region; custom Cancel ('x') returns to Menu
+        app.open_tour();
+        assert_eq!(app.screen, ScreenMode::Tour);
+        let region_before = app.tour_region_idx;
+        app.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
+        assert_ne!(
+            app.tour_region_idx, region_before,
+            "Custom MoveRight must work on World Tour"
+        );
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        assert_eq!(
+            app.screen,
+            ScreenMode::Menu,
+            "Custom Cancel must return from World Tour to Menu"
+        );
+
+        // 2. Mulligan: custom MoveDown ('u') -> custom Confirm ('z') starts match!
+        app.start_preset_match(true);
+        assert_eq!(app.game.phase, Phase::Mulligan);
+        app.on_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+        assert!(app.mulligan_focus_buttons);
+        app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE));
+        assert_eq!(
+            app.game.phase,
+            Phase::Playing,
+            "Custom MoveDown + Confirm must commit Mulligan"
+        );
+
+        // 3. Pause Menu: custom Cancel ('x') opens pause, custom MoveDown ('u') navigates, 'x' closes!
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        assert!(app.pause_menu_open);
+        assert_eq!(app.pause_menu_cursor, 0);
+        app.on_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+        assert_eq!(app.pause_menu_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        assert!(!app.pause_menu_open);
+
+        // 4. Finished Overlay: custom MoveRight ('o') -> button #1 (Replay) -> custom Confirm ('z')!
+        pass_with_catalog(&mut app.game, Player::P1, app.catalog).unwrap();
+        if app.game.phase != Phase::Finished {
+            pass_with_catalog(&mut app.game, Player::P2, app.catalog).unwrap();
+        }
+        assert_eq!(app.game.phase, Phase::Finished);
+        app.show_finished_overlay = true;
+        app.finished_cursor = 0;
+        app.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
+        assert_eq!(app.finished_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE));
+        assert_eq!(
+            app.screen,
+            ScreenMode::Replay,
+            "Custom MoveRight + Confirm on Finished overlay must enter Replay"
+        );
+    }
+
+    #[test]
+    fn title_screen_five_items_play_hub_three_categories_and_cancel_back() {
+        use crate::app::{HubCategory, MenuItem, TitleItem};
+        use crate::input::GamepadButtonToken;
+        use crate::theme::ThemeId;
+
+        let mut app = App::new();
+        assert_eq!(
+            app.screen,
+            ScreenMode::Title,
+            "Default launch must open ceremonial Title Screen"
+        );
+        assert_eq!(TitleItem::ALL.len(), 5);
+
+        // 1. Render Title Screen across all 4 target sizes, 4 locales & 6 themes
+        for locale in Locale::ALL {
+            app.locale = locale;
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("Title {locale:?} ({w},{h})"));
+                assert_eq!(app.hit_map.title_items.len(), 5);
+                assert!(app.hit_map.title_btn_locale.is_some());
+                assert!(snap.contains("QUEEN'S BLOOD"));
+            }
+        }
+        app.locale = Locale::ZhCn;
+        for theme in ThemeId::ALL {
+            app.theme = theme;
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Title {theme:?}"));
+        }
+        app.theme = ThemeId::Wireframe;
+
+        // 2. Pure keyboard/gamepad cycle across all 5 Title items & enter Play Hub
+        for expected in [1, 2, 3, 4, 0] {
+            app.on_gamepad_button(GamepadButtonToken::DPadDown);
+            assert_eq!(app.title_cursor, expected);
+        }
+        app.on_gamepad_button(GamepadButtonToken::South);
+        assert_eq!(app.screen, ScreenMode::Menu);
+        assert_eq!(app.hub_category, HubCategory::Story);
+
+        // 3. Cycle all 3 Play Hub categories via Right / RB / LB and check clean item counts & zero legacy clutter
+        let expected_tabs = [
+            (HubCategory::Story, 5usize),
+            (HubCategory::Arcade, 3usize),
+            (HubCategory::Workshop, 2usize),
+        ];
+        for (idx, (cat, expected_len)) in expected_tabs.iter().enumerate() {
+            assert_eq!(app.hub_category, *cat);
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("PlayHub {cat:?} ({w},{h})"));
+                assert_eq!(app.hit_map.hub_category_tabs.len(), 3);
+                assert_eq!(app.hit_map.menu_items.len(), *expected_len);
+                assert!(
+                    !snap.contains("[0]样张") && !snap.contains("5+..."),
+                    "PlayHub {cat:?} ({w},{h}) must not contain legacy clutter"
+                );
+            }
+            if idx + 1 < expected_tabs.len() {
+                app.on_gamepad_button(GamepadButtonToken::RightBumper);
+            }
+        }
+
+        // Switch back to Arcade -> select DailyChallenge -> enter -> Esc returns to Play Hub preserving Arcade!
+        app.on_gamepad_button(GamepadButtonToken::LeftBumper);
+        assert_eq!(app.hub_category, HubCategory::Arcade);
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(app.current_menu_item(), MenuItem::DailyChallenge);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Daily);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Menu);
+        assert_eq!(app.hub_category, HubCategory::Arcade);
+        assert_eq!(app.current_menu_item(), MenuItem::DailyChallenge);
+
+        // Press Cancel (Gamepad East) from Play Hub -> returns cleanly to Title Screen!
+        app.on_gamepad_button(GamepadButtonToken::East);
+        assert_eq!(app.screen, ScreenMode::Title);
+    }
+
+    #[test]
+    fn codex_and_gallery_dual_tab_switch_and_return_to_title() {
+        use crate::input::GamepadButtonToken;
+
+        let mut app = App::new();
+        assert_eq!(app.screen, ScreenMode::Title);
+
+        // Move to item #1 ("Decks & Codex") and open
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Codex);
+
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_eq!(app.hit_map.collection_tabs.len(), 2);
+            assert_no_banned_symbols(&buffer_to_string(term.backend()), "Codex DualTab");
+        }
+
+        // Switch Codex -> Gallery via Gamepad RB (NextTab)
+        app.on_gamepad_button(GamepadButtonToken::RightBumper);
+        assert_eq!(app.screen, ScreenMode::Gallery);
+
+        let codex_tab_rect = {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_eq!(app.hit_map.collection_tabs.len(), 2);
+            assert_no_banned_symbols(&buffer_to_string(term.backend()), "Gallery DualTab");
+            app.hit_map.collection_tabs[0].1
+        };
+
+        // Click Codex tab to return to Codex
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: codex_tab_rect.x + 1,
+            row: codex_tab_rect.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.screen, ScreenMode::Codex);
+
+        // Press Esc -> returns straight back to Title Screen!
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Title);
+    }
+
+    #[test]
+    fn title_settings_center_live_theme_locale_anim_and_persistence() {
+        use crate::input::AnimSpeed;
+        use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
+        use crate::storage::SaveStore;
+        use crate::theme::ThemeId;
+
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("qbt_w16_settings_{}_{stamp}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+
+        let mut app = App::new_with_dirs(None, Some(dir.clone()));
+        assert_eq!(app.screen, ScreenMode::Title);
+
+        // Select item #3 ("Settings") on Title Screen and confirm
+        app.title_cursor = 3;
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.controls_open);
+
+        // Row 0: Locale ZhCn -> ZhTw
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.locale, Locale::ZhTw);
+        // Row 1: Theme QueensBlood -> Wireframe -> FF7Classic
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.theme, ThemeId::Wireframe);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.theme, ThemeId::FF7Classic);
+        // Row 2: Graphics Halfblock -> TextOnly
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.graphics, GraphicsMode::TextOnly);
+        // Row 3: Backdrop SubtleFrame -> TerminalNative
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.backdrop, BackdropMode::TerminalNative);
+        // Row 4: AnimSpeed Normal -> Fast
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.controls.anim_speed, AnimSpeed::Fast);
+
+        // Render unified Settings Center across all 4 sizes with 3 footer buttons & zero banned symbols
+        for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Settings Center ({w},{h})"));
+            assert_eq!(app.hit_map.controls_footer_btns.len(), 3);
+        }
+
+        // Tab to footer ButtonBar -> default Save & Close (btn 2) -> Enter closes cleanly
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.controls_focus_bar);
+        assert_eq!(app.controls_btn_cursor, 2);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(!app.controls_open);
+
+        // Verify all 5 settings persisted cleanly to save.v1.json!
+        let reloaded = SaveStore::load(Some(dir.clone()));
+        assert_eq!(reloaded.data.locale, Locale::ZhTw);
+        assert_eq!(reloaded.data.theme, ThemeId::FF7Classic);
+        assert_eq!(reloaded.data.graphics, GraphicsMode::TextOnly);
+        assert_eq!(reloaded.data.backdrop, BackdropMode::TerminalNative);
+        assert_eq!(reloaded.data.controls.anim_speed, AnimSpeed::Fast);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn status_bar_never_clips_mid_token_and_replace_badge_high_contrast() {
+        use crate::theme::ThemeId;
+        use ratatui::style::Color;
+
+        // Every theme must use a high-contrast color for `⇄` (never dark ANSI Magenta or Black)
+        for theme in ThemeId::ALL {
+            let pal = theme.palette();
+            assert_ne!(
+                pal.replace_badge,
+                Color::Magenta,
+                "Theme {theme:?} replace_badge must not use dark ANSI Magenta"
+            );
+            assert_ne!(pal.replace_badge, Color::Black);
+        }
+
+        let mut app = App::new();
+        for locale in Locale::ALL {
+            app.locale = locale;
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                // Check Title Screen and Play Hub status bars for zero mid-token clipping
+                for open_hub in [false, true] {
+                    if open_hub {
+                        app.open_menu();
+                    } else {
+                        app.open_title();
+                    }
+                    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                    term.draw(|f| render(f, &mut app)).unwrap();
+                    let last_row = rect_to_text(term.backend().buffer(), Rect::new(0, h - 1, w, 1));
+                    let trimmed = last_row.trim_end();
+                    assert!(
+                        !trimmed.ends_with("[Q]退") && !trimmed.ends_with("[Esc]返"),
+                        "Status bar at ({w},{h}) {locale:?} clipped mid-token: {trimmed:?}"
+                    );
+                    assert_no_banned_symbols(trimmed, &format!("StatusBar ({w},{h})"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn royal_title_screen_showcase_card_sync_no_debug_log_and_ember_clock() {
+        use crate::input::AnimSpeed;
+        use crate::theme::ThemeId;
+        use std::time::Duration;
+
+        let mut app = App::new();
+        assert_eq!(app.screen, ScreenMode::Title);
+        assert_eq!(app.theme, ThemeId::QueensBlood);
+        let qb = ThemeId::QueensBlood.palette();
+
+        // 1. Stepping through all 5 Title menu items dynamically swaps the right physical showcase card
+        let expected_cards = ["#145", "#", "#143", "#012", "#086"];
+        for (idx, expected_id_marker) in expected_cards.iter().enumerate() {
+            app.title_cursor = idx;
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let buf = term.backend().buffer();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Royal Title item {idx}"));
+            // Multi-row solid block logo must be present (not single plain line)
+            assert!(
+                snap.contains("▄███▄"),
+                "Title Screen must render solid halfblock QUEEN'S BLOOD logo"
+            );
+            // Must NEVER leak startup debug log onto Title Screen
+            assert!(
+                !snap.contains("已加载 166 卡") && !snap.contains("Loaded 166"),
+                "Title Screen must NEVER emit debug sprite count log"
+            );
+            // Focused row must paint full-row royal crimson inverted highlight strip + gold left bar `▌`
+            let row_rect = app.hit_map.title_items[idx].1;
+            assert_eq!(buf[(row_rect.x, row_rect.y)].symbol(), "▌");
+            assert_eq!(buf[(row_rect.x, row_rect.y)].bg, qb.select_bg);
+            assert_eq!(
+                buf[(row_rect.x + row_rect.width - 1, row_rect.y)].bg,
+                qb.select_bg
+            );
+            // Right physical showcase card displays expected card #ID
+            assert!(
+                snap.contains(expected_id_marker),
+                "Title focus {idx} showcase card must contain {expected_id_marker}"
+            );
+        }
+
+        // 2. All 4 target sizes (80x24 .. 160x50) × 7 themes render cleanly with zero debug log & zero banned symbols
+        for theme in ThemeId::ALL {
+            app.theme = theme;
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("Royal Title {theme:?} ({w},{h})"));
+                assert!(
+                    snap.contains("▄███▄"),
+                    "Even {w}x{h} must render block logo"
+                );
+                assert!(
+                    !snap.contains("已加载 166 卡"),
+                    "Title ({w},{h}) must never leak debug status_line"
+                );
+            }
+        }
+
+        // 3. Ambient ember clock advances in Normal speed and stays frozen in Instant speed
+        app.theme = ThemeId::QueensBlood;
+        app.controls.anim_speed = AnimSpeed::Normal;
+        assert_eq!(app.ambient_elapsed_ms, 0);
+        app.tick(Duration::from_millis(240));
+        assert_eq!(app.ambient_elapsed_ms, 240);
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.tick(Duration::from_millis(500));
+        assert_eq!(
+            app.ambient_elapsed_ms, 240,
+            "Ambient ember clock must freeze when AnimSpeed::Instant"
+        );
+    }
+
+    #[test]
+    fn wave17_six_modes_rb_dossier_7_themes_4_locales_and_odd_sizes() {
+        use crate::app::GoldSaucerTab;
+        use crate::theme::ThemeId;
+
+        let sizes = [
+            (80, 24),
+            (85, 25),
+            (100, 30),
+            (111, 33),
+            (120, 40),
+            (160, 50),
+        ];
+
+        let mut app = App::new();
+        app.career_mode = false;
+
+        // 1. Verify all 6 modes render cleanly across all 7 themes & 6 sizes (incl. 80x24 & odd)
+        for theme in ThemeId::ALL {
+            app.theme = theme;
+            let pal = theme.palette();
+
+            // World Tour
+            app.open_tour();
+            for &(w, h) in &sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("W17 Tour {theme:?} ({w},{h})"));
+                assert!(!app.hit_map.tour_rows.is_empty());
+                assert!(app.hit_map.tour_btn_start.is_some());
+                assert!(app.hit_map.tour_btn_deck.is_some());
+                assert!(app.hit_map.tour_btn_edit_deck.is_some());
+                if (w, h) == (120, 40) {
+                    // Full-row highlight bar + First-Victory Reward Card section
+                    let row0 = app.hit_map.tour_rows[0].1;
+                    assert_eq!(term.backend().buffer()[(row0.x, row0.y)].symbol(), "▌");
+                    assert_eq!(term.backend().buffer()[(row0.x, row0.y)].bg, pal.select_bg);
+                    assert!(
+                        snap.contains("首次获胜战利品") && snap.contains("#"),
+                        "Tour dossier must render reward card section"
+                    );
+                }
+            }
+
+            // Gold Saucer (both Challenges & Survival tabs)
+            app.open_gold_saucer();
+            for tab in [GoldSaucerTab::Challenges, GoldSaucerTab::Survival] {
+                app.gold_saucer_tab = tab;
+                app.gold_saucer_cursor = 0;
+                for &(w, h) in &sizes {
+                    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                    term.draw(|f| render(f, &mut app)).unwrap();
+                    let snap = buffer_to_string(term.backend());
+                    assert_no_banned_symbols(
+                        &snap,
+                        &format!("W17 GoldSaucer {tab:?} {theme:?} ({w},{h})"),
+                    );
+                    assert!(!app.hit_map.gold_saucer_rows.is_empty());
+                    assert!(app.hit_map.gold_saucer_btn_primary.is_some());
+                    assert!(app.hit_map.gold_saucer_btn_deck.is_some());
+                    if (w, h) == (120, 40) {
+                        assert!(
+                            snap.contains("战利品") && snap.contains("#"),
+                            "Gold Saucer {tab:?} dossier must show reward card section"
+                        );
+                    }
+                }
+            }
+
+            // Card Carnival Select
+            app.open_carnival();
+            for &(w, h) in &sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("W17 Carnival {theme:?} ({w},{h})"));
+                assert!(!app.hit_map.carnival_rows.is_empty());
+                assert!(app.hit_map.carnival_btn_start.is_some());
+                assert!(app.hit_map.carnival_btn_import.is_some());
+                if (w, h) == (120, 40) {
+                    assert!(
+                        snap.contains("战利品") && snap.contains("#"),
+                        "Carnival select dossier must show reward card preview"
+                    );
+                }
+            }
+
+            // Shinra-8 Tournament
+            app.open_tournament();
+            for &(w, h) in &sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("W17 Tournament {theme:?} ({w},{h})"));
+                assert_eq!(app.hit_map.tournament_rows.len(), 6);
+                assert!(app.hit_map.tournament_btn_primary.is_some());
+                assert!(app.hit_map.tournament_btn_secondary.is_some());
+                assert!(app.hit_map.tournament_btn_deck.is_some());
+                if (w, h) == (120, 40) {
+                    assert!(
+                        snap.contains("夺冠战利品") && snap.contains("#"),
+                        "Tournament dossier must show championship reward card"
+                    );
+                }
+            }
+
+            // Daily Challenge
+            app.open_daily();
+            for &(w, h) in &sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("W17 Daily {theme:?} ({w},{h})"));
+                assert!(!app.hit_map.daily_rows.is_empty());
+                assert!(app.hit_map.daily_btn_start.is_some());
+                assert!(app.hit_map.daily_btn_deck_mode.is_some());
+            }
+
+            // Kalm Tutorial Select
+            app.open_tutorial();
+            assert_eq!(app.tutorial_view, TutorialView::Select);
+            for &(w, h) in &sizes {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("W17 TutorialSel {theme:?} ({w},{h})"));
+                assert_eq!(
+                    app.hit_map.tutorial_select_rows.len(),
+                    qbt_core::TUTORIAL_LESSON_COUNT
+                );
+                assert!(app.hit_map.tutorial_select_btn_start.is_some());
+                assert!(app.hit_map.tutorial_select_btn_back.is_some());
+            }
+        }
+
+        // 2. Verify all 4 locales render cleanly across all 6 modes without mid-token clipping
+        app.theme = ThemeId::QueensBlood;
+        for locale in Locale::ALL {
+            app.locale = locale;
+            let open_fns: [fn(&mut App); 6] = [
+                App::open_tour,
+                App::open_gold_saucer,
+                App::open_carnival,
+                App::open_tournament,
+                App::open_daily,
+                App::open_tutorial,
+            ];
+            for open_fn in open_fns {
+                open_fn(&mut app);
+                for (w, h) in [(80, 24), (100, 30), (120, 40)] {
+                    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                    term.draw(|f| render(f, &mut app)).unwrap();
+                    let snap = buffer_to_string(term.backend());
+                    assert_no_banned_symbols(&snap, &format!("W17 4-Locale {locale:?} ({w},{h})"));
+                    let last = rect_to_text(term.backend().buffer(), Rect::new(0, h - 1, w, 1));
+                    let trimmed = last.trim_end();
+                    assert!(
+                        !trimmed.ends_with("[Q]退") && !trimmed.ends_with("[Esc]返"),
+                        "Status bar clipped mid-token at ({w},{h}) {locale:?}: {trimmed:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wave17_contract5_six_modes_mouseless_keyboard_gamepad_and_hitbox_sync() {
+        use crate::app::GoldSaucerTab;
+        use crate::input::{AnimSpeed, GamepadButtonToken};
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+
+        // 1. World Tour: Tab -> ButtonBar -> Right -> Confirm (Deck Picker) -> Cancel -> Mouse click Deck
+        app.open_tour();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.tour_focus_bar);
+        app.on_gamepad_button(GamepadButtonToken::DPadRight);
+        assert_eq!(app.tour_btn_cursor, 1);
+        app.on_gamepad_button(GamepadButtonToken::South);
+        assert!(app.deck_picker_open);
+        app.on_gamepad_button(GamepadButtonToken::East);
+        assert!(!app.deck_picker_open);
+        // RB switches region even while ButtonBar was focused
+        let prev_reg = app.tour_region_idx;
+        app.on_gamepad_button(GamepadButtonToken::RightBumper);
+        assert_ne!(app.tour_region_idx, prev_reg);
+        // Mouse click rendered tour_btn_deck opens Deck Picker cleanly
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let deck_rect = app.hit_map.tour_btn_deck.unwrap();
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: deck_rect.x + 1,
+            row: deck_rect.y + 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(app.deck_picker_open);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+        // 2. Gold Saucer: RB -> Survival -> Down past 3 rows -> focus ButtonBar -> Right -> Confirm (Deck Picker)
+        app.open_gold_saucer();
+        assert_eq!(app.gold_saucer_tab, GoldSaucerTab::Challenges);
+        app.on_gamepad_button(GamepadButtonToken::RightBumper);
+        assert_eq!(app.gold_saucer_tab, GoldSaucerTab::Survival);
+        for _ in 0..3 {
+            app.on_gamepad_button(GamepadButtonToken::DPadDown);
+        }
+        assert!(app.gold_saucer_focus_bar);
+        app.on_gamepad_button(GamepadButtonToken::DPadRight);
+        assert_eq!(app.gold_saucer_btn_cursor, 1);
+        app.on_gamepad_button(GamepadButtonToken::South);
+        assert!(app.deck_picker_open);
+        app.on_gamepad_button(GamepadButtonToken::East);
+        assert!(!app.deck_picker_open);
+
+        // 3. Card Carnival Select: Tab -> Right (Import QBP1) -> Confirm -> Cancel -> Left -> Confirm (Play)
+        app.open_carnival();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.carnival_select_focus_bar);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.carnival_select_btn_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.carnival_import_mode);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(!app.carnival_import_mode);
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.carnival_view,
+            crate::screens::carnival::CarnivalView::Play
+        );
+
+        // 4. Shinra-8 Tournament: Tab -> ButtonBar -> Right x2 (Deck) -> Confirm -> Cancel -> Mouse click Start
+        app.open_tournament();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.tournament_focus_bar);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.tournament_btn_cursor, 2);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(app.deck_picker_open);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        let pri_rect = app.hit_map.tournament_btn_primary.unwrap();
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: pri_rect.x + 1,
+            row: pri_rect.y + 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+
+        // 5. Daily Challenge: click date row -> Tab -> ButtonBar -> Right -> Confirm (toggles deck) -> Left -> Confirm (Start)
+        app.open_daily();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let (target_date, date_rect) = app.hit_map.daily_rows[0];
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: date_rect.x + 1,
+            row: date_rect.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.daily_selected_date, target_date);
+        let shared_before = app.daily_use_shared_deck;
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.daily_focus_bar);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(app.daily_btn_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_ne!(app.daily_use_shared_deck, shared_before);
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.screen, ScreenMode::Tabletop);
+
+        // 6. Kalm Tutorial Select: Down -> Lesson 2 -> Tab -> Right (Back) -> Confirm -> Play Hub;
+        //    reopen -> Mouse click Start button -> TutorialView::Play!
+        app.open_tutorial();
+        assert_eq!(app.tutorial_view, TutorialView::Select);
+        app.on_gamepad_button(GamepadButtonToken::DPadDown);
+        assert_eq!(app.tutorial_select_cursor, 1);
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(app.tutorial_select_focus_bar);
+        app.on_gamepad_button(GamepadButtonToken::DPadRight);
+        assert_eq!(app.tutorial_select_btn_cursor, 1);
+        app.on_gamepad_button(GamepadButtonToken::South);
+        assert_eq!(app.screen, ScreenMode::Menu);
+
+        app.open_tutorial();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let start_rect = app.hit_map.tutorial_select_btn_start.unwrap();
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: start_rect.x + 1,
+            row: start_rect.y + 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.tutorial_view, TutorialView::Play);
+    }
+
+    #[test]
+    fn wave18_v2_full_matrix_all_screens_7_themes_and_5_sizes() {
+        use crate::app::{GoldSaucerTab, HubCategory, MatchKind};
+        use crate::input::AnimSpeed;
+        use crate::screens::carnival::CarnivalView;
+        use crate::theme::ThemeId;
+
+        const MATRIX_SIZES: [(u16, u16); 5] = [(80, 24), (85, 25), (100, 30), (120, 40), (160, 50)];
+
+        // 1. Verify initial status line across all 4 locales leaks ZERO dev debug load logs
+        for loc in Locale::ALL {
+            let app = App::new_with_dirs_and_lang(None, None, Some(loc));
+            for forbidden in ["已加载 166", "已載入 166", "Loaded 166", "166枚読込"] {
+                assert!(
+                    !app.status_line.contains(forbidden),
+                    "startup status_line leaked dev string `{forbidden}` for {loc:?}: {}",
+                    app.status_line
+                );
+            }
+        }
+
+        // 2. Verify Pixel Art Iron Rule: opaque .px v2 RGB pixels are NEVER tinted across themes
+        {
+            let app = App::new();
+            let cloud = app.card_def(86).expect("card #086 Cloud exists");
+            let spr = app.sprites.resolve(cloud);
+            let mut bufs = Vec::new();
+            for theme_id in [ThemeId::QueensBlood, ThemeId::Mako, ThemeId::AmberCrt] {
+                let th = theme_id.palette();
+                let mut buf = ratatui::buffer::Buffer::empty(Rect::new(0, 0, 32, 16));
+                crate::renderer::halfblock::render_sprite_on_bg(
+                    &mut buf,
+                    Rect::new(0, 0, 32, 16),
+                    &spr,
+                    crate::renderer::halfblock::SpriteSize::Detail24,
+                    GraphicsMode::Halfblock,
+                    crate::renderer::halfblock::BackdropMode::SubtleFrame,
+                    Some(th.card_matte),
+                    &cloud.short_name,
+                );
+                bufs.push((theme_id, buf));
+            }
+            // Compare all cells where symbol is '▀' or '▄' and both top/bottom pixels are opaque (non-matte):
+            // Specifically check the center of the sprite has identical truecolor fg/bg across themes!
+            let mut checked_opaque = 0usize;
+            for y in 0..16u16 {
+                for x in 0..32u16 {
+                    let top_px = spr.detail.get(x as usize, (y * 2) as usize);
+                    let bot_px = spr.detail.get(x as usize, (y * 2 + 1) as usize);
+                    if let (Some(t), Some(b)) = (top_px, bot_px) {
+                        let exp_fg = Color::Rgb(t.0, t.1, t.2);
+                        let exp_bg = Color::Rgb(b.0, b.1, b.2);
+                        for (tid, buf) in &bufs {
+                            let cell = &buf[(x, y)];
+                            assert_eq!(
+                                (cell.fg, cell.bg),
+                                (exp_fg, exp_bg),
+                                "pixel ({x},{y}) tinted under theme {tid:?}!"
+                            );
+                        }
+                        checked_opaque += 1;
+                    }
+                }
+            }
+            assert!(
+                checked_opaque > 50,
+                "expected >50 opaque sprite pixels verified, got {checked_opaque}"
+            );
+        }
+
+        // 3. Full Screen × 7 Themes × 5 Sizes Matrix Sweep
+        let assert_uniform_cells = |app: &App, label: &str| {
+            let first = app.hit_map.board_cells[0][0];
+            assert!(
+                first.width > 0 && first.height > 0,
+                "{label}: board cell (0,0) collapsed to {first:?}"
+            );
+            assert!(
+                first.width <= MAX_CELL_W && first.height <= MAX_CELL_H,
+                "{label}: board cell exceeded bounds {first:?}"
+            );
+            for (r, row_cells) in app.hit_map.board_cells.iter().enumerate().take(ROWS) {
+                for (c, &cell) in row_cells.iter().enumerate().take(COLS) {
+                    assert_eq!(
+                        (cell.width, cell.height),
+                        (first.width, first.height),
+                        "{label}: tile ({r},{c})={cell:?} != tile (0,0)={first:?}"
+                    );
+                }
+            }
+        };
+
+        let check_screen = |app: &mut App, name: &str, check_board: bool| {
+            for &theme in &ThemeId::ALL {
+                app.theme = theme;
+                for &(w, h) in &MATRIX_SIZES {
+                    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                    term.draw(|f| render(f, app)).unwrap();
+                    let snap = buffer_to_string(term.backend());
+                    let ctx = format!("{name} theme={theme:?} {w}x{h}");
+                    assert_no_banned_symbols(&snap, &ctx);
+                    for bad_leak in ["已加载 166", "已載入 166", "Loaded 166", "166枚読込"]
+                    {
+                        assert!(
+                            !snap.contains(bad_leak),
+                            "{ctx}: leaked forbidden dev string `{bad_leak}`"
+                        );
+                    }
+                    let bottom_line = snap.lines().last().unwrap_or("").trim_end();
+                    for bad_stub in ["[Q]退", "[Esc]返", "[Esc]退", "[K]设", "[L]语"] {
+                        assert!(
+                            !bottom_line.ends_with(bad_stub),
+                            "{ctx}: bottom status bar clipped mid-token `{bad_stub}` in `{bottom_line}`"
+                        );
+                    }
+                    if check_board {
+                        assert_uniform_cells(app, &ctx);
+                    }
+                }
+            }
+        };
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+
+        // 1. Title Screen
+        app.screen = ScreenMode::Title;
+        check_screen(&mut app, "Title", false);
+
+        // 2. Play Hub (Menu) across categories
+        app.screen = ScreenMode::Menu;
+        app.hub_category = HubCategory::Story;
+        check_screen(&mut app, "PlayHub::Story", false);
+        app.hub_category = HubCategory::Arcade;
+        check_screen(&mut app, "PlayHub::Arcade", false);
+
+        // 3. Tabletop (Playing demo showcase)
+        app.start_demo_showcase();
+        check_screen(&mut app, "Tabletop::Playing", true);
+
+        // 4. Tabletop (Mulligan)
+        app.start_preset_match(false);
+        assert_eq!(app.game.phase, Phase::Mulligan);
+        check_screen(&mut app, "Tabletop::Mulligan", true);
+
+        // 5. Tabletop (Finished 3-button scoreboard)
+        app.commit_mulligan();
+        app.match_kind = MatchKind::FullPreset;
+        app.game.phase = Phase::Finished;
+        app.show_finished_overlay = true;
+        check_screen(&mut app, "Tabletop::Finished", true);
+
+        // 6. World Tour
+        app.open_tour();
+        check_screen(&mut app, "WorldTour", false);
+
+        // 7. Shinra-8 Tournament
+        app.open_tournament();
+        check_screen(&mut app, "Tournament", false);
+
+        // 8 & 9. Gold Saucer (Challenges + Survival)
+        app.open_gold_saucer();
+        app.gold_saucer_tab = GoldSaucerTab::Challenges;
+        check_screen(&mut app, "GoldSaucer::Challenges", false);
+        app.gold_saucer_tab = GoldSaucerTab::Survival;
+        check_screen(&mut app, "GoldSaucer::Survival", false);
+
+        // 10 & 11. Card Carnival (Select + Play)
+        app.open_carnival();
+        assert_eq!(app.carnival_view, CarnivalView::Select);
+        check_screen(&mut app, "Carnival::Select", false);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.carnival_view, CarnivalView::Play);
+        check_screen(&mut app, "Carnival::Play", true);
+
+        // 12. Daily Challenge
+        app.open_daily();
+        check_screen(&mut app, "Daily", false);
+
+        // 13. Mako Draft
+        app.open_draft();
+        check_screen(&mut app, "MakoDraft", false);
+
+        // 14. Puzzle Workshop
+        app.open_workshop();
+        check_screen(&mut app, "PuzzleWorkshop", true);
+
+        // 15 & 16. Kalm Tutorial (Select + Play)
+        app.open_tutorial();
+        assert_eq!(app.tutorial_view, TutorialView::Select);
+        check_screen(&mut app, "Tutorial::Select", false);
+        app.open_tutorial_lesson(0);
+        assert_eq!(app.tutorial_view, TutorialView::Play);
+        check_screen(&mut app, "Tutorial::Play", true);
+
+        // 17. Codex & Deck Builder
+        app.open_codex();
+        check_screen(&mut app, "Codex", false);
+
+        // 18. Pixel Gallery (SingleDetail + GridAll)
+        app.open_gallery();
+        app.gallery_layout = GalleryLayout::SingleDetail;
+        check_screen(&mut app, "Gallery::Single", false);
+        app.gallery_layout = GalleryLayout::GridAll;
+        check_screen(&mut app, "Gallery::Grid", false);
+
+        // 19. Honor & Stats Hall
+        app.open_honor();
+        check_screen(&mut app, "Honor", false);
+
+        // 20. Replay Timeline
+        app.start_demo_showcase();
+        app.open_replay();
+        check_screen(&mut app, "Replay", true);
+
+        // 21. Unified System Settings Modal over Title Screen
+        app.screen = ScreenMode::Title;
+        app.open_controls_modal();
+        check_screen(&mut app, "SystemSettingsModal", false);
     }
 }

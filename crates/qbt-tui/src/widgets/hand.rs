@@ -6,11 +6,11 @@ use crate::app::{App, PlayInputState};
 use crate::widgets::{
     card_ability_inline, cost_short, draw_centered_text, tr4, truncate_ellipsis, truncate_width,
 };
-use qbt_core::{Locale, Player, Rarity, localized_rarity};
+use qbt_core::{Locale, Placement, Player, Rarity, localized_rarity};
 use ratatui::{
     Frame,
     layout::{Alignment, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Paragraph},
 };
@@ -32,6 +32,7 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
             .borders(Borders::TOP)
             .border_type(BorderType::Double)
             .border_style(Style::default().fg(th.accent))
+            .style(Style::default().bg(th.panel_bg))
             .title(masked_title);
         let inner = dock.inner(area);
         frame.render_widget(dock, area);
@@ -137,6 +138,7 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
         } else {
             th.border
         }))
+        .style(Style::default().bg(th.panel_bg))
         .title(title);
 
     let inner = dock.inner(area);
@@ -153,7 +155,7 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
                 "(No cards in hand — press [P] PASS or [R]/[N] to restart)",
                 "（手札がありません — [P]パス または [R]/[N]リスタート）",
             ))
-            .style(Style::default().fg(Color::DarkGray))
+            .style(Style::default().fg(th.text_dim))
             .alignment(Alignment::Center),
             inner,
         );
@@ -222,12 +224,12 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
                     let (tag, color) = if is_selected {
                         (
                             tr4(app.locale, "▲ 已选", "▲ 已選", "▲ PICK", "▲ 選択"),
-                            Color::LightYellow,
+                            th.border_focus,
                         )
                     } else {
                         (
                             tr4(app.locale, "▲ 浏览", "▲ 瀏覽", "▲ VIEW", "▲ 閲覧"),
-                            Color::LightCyan,
+                            th.p1,
                         )
                     };
                     draw_centered_text(
@@ -257,15 +259,16 @@ fn render_framed_hand_card(
     is_focused: bool,
     compact: bool,
 ) {
+    let th = app.theme.palette();
     let border_color = if is_selected {
-        Color::LightYellow
+        th.border_focus
     } else if is_focused {
-        Color::LightCyan
+        th.p1
     } else {
         match def.rarity {
-            Rarity::Legendary => Color::Magenta,
-            Rarity::Token => Color::Cyan,
-            Rarity::Standard => Color::Gray,
+            Rarity::Legendary => th.replace_badge,
+            Rarity::Token => th.accent_alt,
+            Rarity::Standard => th.border,
         }
     };
 
@@ -276,6 +279,11 @@ fn render_framed_hand_card(
     };
 
     let cost = cost_short(def);
+    let cost_color = if def.placement == Placement::Replace {
+        th.replace_badge
+    } else {
+        th.accent
+    };
     let inner_w = card_rect.width.saturating_sub(2) as usize;
     let top_title = if inner_w >= 9 {
         Line::from(vec![
@@ -283,17 +291,15 @@ fn render_framed_hand_card(
                 format!(" [{}] ", index + 1),
                 Style::default()
                     .fg(if is_selected {
-                        Color::LightYellow
+                        th.border_focus
                     } else {
-                        Color::White
+                        th.text
                     })
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!("{cost} "),
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(cost_color).add_modifier(Modifier::BOLD),
             ),
         ])
     } else {
@@ -302,25 +308,29 @@ fn render_framed_hand_card(
                 format!("[{}] ", index + 1),
                 Style::default()
                     .fg(if is_selected {
-                        Color::LightYellow
+                        th.border_focus
                     } else {
-                        Color::White
+                        th.text
                     })
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 cost,
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(cost_color).add_modifier(Modifier::BOLD),
             ),
         ])
     };
 
+    let card_bg = if is_selected || is_focused {
+        th.select_bg
+    } else {
+        th.card_matte
+    };
     let mut card_block = Block::default()
         .borders(Borders::ALL)
         .border_type(border_type)
         .border_style(Style::default().fg(border_color))
+        .style(Style::default().bg(card_bg))
         .title(top_title);
 
     if card_rect.height >= 3 && inner_w >= 5 {
@@ -332,11 +342,7 @@ fn render_framed_hand_card(
         let bottom_line = Line::from(Span::styled(
             power_badge,
             Style::default()
-                .fg(if is_selected {
-                    Color::LightYellow
-                } else {
-                    Color::LightCyan
-                })
+                .fg(if is_selected { th.border_focus } else { th.p1 })
                 .add_modifier(Modifier::BOLD),
         ));
         card_block = card_block.title_bottom(if card_rect.height == 3 {
@@ -353,13 +359,12 @@ fn render_framed_hand_card(
     }
 
     let name_style = Style::default()
-        .fg(if is_selected {
-            Color::LightYellow
-        } else if is_focused {
-            Color::LightCyan
+        .fg(if is_selected || is_focused {
+            th.select_fg
         } else {
-            Color::White
+            th.text
         })
+        .bg(card_bg)
         .add_modifier(Modifier::BOLD);
 
     // Line 0: Localized card name (always visible!)
@@ -389,23 +394,23 @@ fn render_framed_hand_card(
             c_inner,
             c_inner.y + 1,
             secondary,
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_muted).bg(card_bg),
         );
     }
 
     // Line 2: Rarity / concise role tag (on 5+ row lifted cards)
     if !compact && c_inner.height >= 3 {
         let color = match def.rarity {
-            Rarity::Legendary => Color::Magenta,
-            Rarity::Token => Color::Cyan,
-            Rarity::Standard => Color::Gray,
+            Rarity::Legendary => th.replace_badge,
+            Rarity::Token => th.accent_alt,
+            Rarity::Standard => th.text_muted,
         };
         draw_centered_text(
             frame.buffer_mut(),
             c_inner,
             c_inner.y + 2,
             localized_rarity(def.rarity, app.locale),
-            Style::default().fg(color),
+            Style::default().fg(color).bg(card_bg),
         );
     }
 
@@ -418,7 +423,7 @@ fn render_framed_hand_card(
             c_inner,
             c_inner.y + 3,
             &ability_summary,
-            Style::default().fg(Color::LightCyan),
+            Style::default().fg(th.p1).bg(card_bg),
         );
     }
 }
@@ -432,26 +437,27 @@ fn render_minimal_hand_slot(
     is_selected: bool,
     is_focused: bool,
 ) {
+    let th = app.theme.palette();
     let header_style = if is_selected {
         Style::default()
-            .fg(Color::Black)
-            .bg(Color::LightYellow)
+            .fg(th.select_fg)
+            .bg(th.select_bg)
             .add_modifier(Modifier::BOLD)
     } else if is_focused {
-        Style::default()
-            .fg(Color::LightCyan)
-            .add_modifier(Modifier::BOLD)
+        Style::default().fg(th.p1).add_modifier(Modifier::BOLD)
+    } else if def.placement == Placement::Replace {
+        Style::default().fg(th.replace_badge)
     } else {
-        Style::default().fg(Color::Yellow)
+        Style::default().fg(th.accent)
     };
     let top = format!("[{}]{} P{}", index + 1, cost_short(def), def.power);
     draw_centered_text(frame.buffer_mut(), rect, rect.y, &top, header_style);
     if rect.height >= 2 {
         let name_style = Style::default()
             .fg(if is_selected {
-                Color::LightYellow
+                th.border_focus
             } else {
-                Color::White
+                th.text
             })
             .add_modifier(Modifier::BOLD);
         draw_centered_text(

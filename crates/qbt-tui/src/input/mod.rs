@@ -23,7 +23,10 @@ pub enum InputAction {
     Cancel,
     InspectBoard,
     Pass,
+    #[allow(dead_code)]
     SkipAnim,
+    PrevTab,
+    NextTab,
     OpenControls,
     Rematch,
     ToggleLocale,
@@ -534,6 +537,103 @@ impl ControlConfig {
         None
     }
 
+    /// Resolve a `KeyEvent` inside modals & result overlays using full `ControlConfig.keyboard`
+    /// bindings (honoring both default arrows/Enter/Space/Esc/Backspace/WASD and custom rebinds).
+    pub fn resolve_overlay_key(&self, key: KeyEvent) -> Option<InputAction> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return None;
+        }
+        let token = KeyToken::from_key_code(key.code)?;
+        for act in RebindableAction::ALL {
+            if self
+                .keyboard
+                .get(&act)
+                .is_some_and(|keys| keys.contains(&token))
+            {
+                return Some(act.to_input_action());
+            }
+        }
+        None
+    }
+
+    /// Resolve a `KeyEvent` on secondary screens & lobbies:
+    /// - Always maps non-letter navigation keys (`Up/Down/Left/Right/Enter/Space/Esc/Backspace/Tab/F*`)
+    ///   according to `self.keyboard`.
+    /// - Also maps ANY user-customized letter binding (i.e. not in `default_keyboard_bindings()[act]`)
+    ///   so custom rebinds work uniformly across all 24 screens without hijacking default letter hotkeys.
+    pub fn resolve_screen_nav_key(&self, key: KeyEvent) -> Option<InputAction> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return None;
+        }
+        let token = KeyToken::from_key_code(key.code)?;
+        let is_non_letter = !matches!(token, KeyToken::Char(_));
+        let defaults = default_keyboard_bindings();
+
+        // Pass 1: user-customized bindings take highest priority even if bound to a letter
+        for act in [
+            RebindableAction::MoveUp,
+            RebindableAction::MoveDown,
+            RebindableAction::MoveLeft,
+            RebindableAction::MoveRight,
+            RebindableAction::Confirm,
+            RebindableAction::Cancel,
+            RebindableAction::InspectBoard,
+        ] {
+            if let Some(keys) = self.keyboard.get(&act)
+                && keys.contains(&token)
+            {
+                let is_custom = defaults
+                    .get(&act)
+                    .is_none_or(|def_keys| !def_keys.contains(&token));
+                if is_custom {
+                    return Some(act.to_input_action());
+                }
+            }
+        }
+
+        // Pass 2: standard non-letter navigation keys (`Up/Down/Left/Right/Enter/Space/Esc/Backspace/Tab`)
+        if is_non_letter {
+            for act in [
+                RebindableAction::MoveUp,
+                RebindableAction::MoveDown,
+                RebindableAction::MoveLeft,
+                RebindableAction::MoveRight,
+                RebindableAction::Confirm,
+                RebindableAction::Cancel,
+                RebindableAction::InspectBoard,
+            ] {
+                if self
+                    .keyboard
+                    .get(&act)
+                    .is_some_and(|keys| keys.contains(&token))
+                {
+                    return Some(act.to_input_action());
+                }
+            }
+        }
+        None
+    }
+
+    /// Resolve ONLY keys that were explicitly rebound away from defaults (used before global `q/l/m/b/g`).
+    pub fn resolve_custom_rebound_key(&self, key: KeyEvent) -> Option<InputAction> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return None;
+        }
+        let token = KeyToken::from_key_code(key.code)?;
+        let defaults = default_keyboard_bindings();
+        for act in RebindableAction::ALL {
+            if let Some(keys) = self.keyboard.get(&act)
+                && keys.contains(&token)
+                && defaults
+                    .get(&act)
+                    .is_none_or(|def_keys| !def_keys.contains(&token))
+            {
+                return Some(act.to_input_action());
+            }
+        }
+        None
+    }
+
     /// Check whether `key` triggers `OpenControls` (defaults to `k` / `K` / `F1`).
     pub fn is_open_controls_key(&self, key: KeyEvent) -> bool {
         if key.modifiers.contains(KeyModifiers::CONTROL) {
@@ -564,8 +664,11 @@ impl ControlConfig {
                 return Some(act.to_input_action());
             }
         }
+        if btn == GamepadButtonToken::LeftBumper {
+            return Some(InputAction::PrevTab);
+        }
         if btn == GamepadButtonToken::RightBumper {
-            return Some(InputAction::SkipAnim);
+            return Some(InputAction::NextTab);
         }
         None
     }

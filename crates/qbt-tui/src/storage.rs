@@ -954,7 +954,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
-        // 1. Legacy save without `theme` loads cleanly as Wireframe
+        // 1. Legacy save without `theme` loads cleanly as QueensBlood (new signature default)
         let legacy_json = serde_json::json!({
             "schema_version": 1,
             "custom_deck": [],
@@ -970,9 +970,10 @@ mod tests {
 
         let mut store = SaveStore::load(Some(dir.clone()));
         assert!(store.last_error.is_none());
-        assert_eq!(store.data.theme, ThemeId::Wireframe);
+        assert_eq!(store.data.theme, ThemeId::QueensBlood);
 
-        // 2. Roundtrip all 6 retro themes cleanly through save.v1.json
+        // 2. Roundtrip all 7 themes cleanly through save.v1.json
+        assert_eq!(ThemeId::ALL.len(), 7);
         for theme in ThemeId::ALL {
             store.set_theme(theme);
             let reloaded = SaveStore::load(Some(dir.clone()));

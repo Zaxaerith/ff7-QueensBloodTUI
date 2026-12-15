@@ -1,27 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Offline Unified-Seed Daily Challenge screen (`daily.rs`):
-//! - Reuses `qbt_core::daily` (`generate_daily_challenge`, `daily_seed`, `evaluate_daily_medal`)
-//! - Displays date (`YYYY-MM-DD`), unified seed, modifier rule summary, opponent & difficulty,
-//!   Bronze/Silver/Gold score targets, shared 15-card deck (with optional practice-deck toggle),
-//!   and local completion/best-score history without any network or account dependency.
+//! Offline Unified-Seed Daily Challenge screen (`daily.rs`),
+//! powered by the shared FF7 Rebirth `widgets/rb_dossier.rs` royal crimson-gold scaffold:
+//! - Unified royal header with date tabs (`[←] 前一天` | `[T] 今日` | `后一天 [→]`) & seed tag
+//! - Left rolling 7-day calendar & local records list with full-row crimson-gold highlight
+//! - Right 3-section RB dossier: opponent signature portrait + modifier rules, 15-card deck &
+//!   high-contrast curve, Bronze/Silver/Gold medal threshold progress strip, bottom `ButtonBar`.
 
 use crate::app::{App, difficulty_label, from_challenger_difficulty};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::theme::ThemePalette;
 use crate::ui::render_status_bar;
-use crate::widgets::{cost_short, draw_centered_text, tr4, truncate_ellipsis};
+use crate::widgets::{
+    button_bar::ButtonSpec,
+    rb_dossier::{
+        DossierHeaderSpec, DossierIdentitySpec, DossierListRow, DossierRewardSpec,
+        DossierRowStatus, DossierTabItem, difficulty_stars, render_compact_card_roster,
+        render_dossier_header, render_dossier_list, render_dossier_panel,
+    },
+    tr4,
+};
 use qbt_core::{
-    CardId, DECK_SIZE, DailyChallengeSpec, DailyMedal, Locale, Rarity,
-    analyze_deck_curve_with_catalog, format_daily_date, generate_daily_challenge,
-    validate_daily_date,
+    CardId, DECK_SIZE, DailyChallengeSpec, DailyMedal, Locale, analyze_deck_curve_with_catalog,
+    format_daily_date, generate_daily_challenge, validate_daily_date,
 };
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Paragraph, Wrap},
+    widgets::Paragraph,
 };
-use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Howard Hinnant civil-from-days algorithm (exact for all Gregorian dates, zero extra crates).
@@ -71,27 +78,29 @@ pub fn shift_yyyymmdd(date_yyyymmdd: u32, delta_days: i64) -> u32 {
     civil_yyyymmdd_from_unix_days(shifted)
 }
 
-pub const fn daily_medal_badge(medal: Option<DailyMedal>, locale: Locale) -> (&'static str, Color) {
+pub const fn daily_medal_badge(
+    medal: Option<DailyMedal>,
+    locale: Locale,
+    th: &ThemePalette,
+) -> (&'static str, Color) {
     match (locale, medal) {
         (Locale::ZhCn | Locale::ZhTw | Locale::Ja, Some(DailyMedal::Gold)) => {
-            ("★金", Color::LightYellow)
+            ("★金", th.border_focus)
         }
-        (Locale::ZhCn | Locale::ZhTw | Locale::Ja, Some(DailyMedal::Silver)) => {
-            ("●银", Color::White)
-        }
+        (Locale::ZhCn | Locale::ZhTw | Locale::Ja, Some(DailyMedal::Silver)) => ("●银", th.text),
         (Locale::ZhCn | Locale::ZhTw | Locale::Ja, Some(DailyMedal::Bronze)) => {
-            ("·铜", Color::Yellow)
+            ("·铜", th.accent_alt)
         }
-        (Locale::En, Some(DailyMedal::Gold)) => ("★GOLD", Color::LightYellow),
-        (Locale::En, Some(DailyMedal::Silver)) => ("●SLV", Color::White),
-        (Locale::En, Some(DailyMedal::Bronze)) => ("·BRZ", Color::Yellow),
-        (_, None) => ("--", Color::DarkGray),
+        (Locale::En, Some(DailyMedal::Gold)) => ("★GOLD", th.border_focus),
+        (Locale::En, Some(DailyMedal::Silver)) => ("●SLV", th.text),
+        (Locale::En, Some(DailyMedal::Bronze)) => ("·BRZ", th.accent_alt),
+        (_, None) => ("--", th.text_dim),
     }
 }
 
 pub fn render_daily(frame: &mut Frame, app: &mut App, area: Rect) {
     let compact = area.height < 28 || area.width < 100;
-    let top_h: u16 = if compact { 1 } else { 3 };
+    let top_h: u16 = if compact { 2 } else { 4 };
 
     let root = Layout::default()
         .direction(Direction::Vertical)
@@ -102,6 +111,7 @@ pub fn render_daily(frame: &mut Frame, app: &mut App, area: Rect) {
         ])
         .split(area);
 
+    app.hit_map.daily_rows.clear();
     app.hit_map.daily_btn_prev_day = None;
     app.hit_map.daily_btn_today = None;
     app.hit_map.daily_btn_next_day = None;
@@ -114,21 +124,22 @@ pub fn render_daily(frame: &mut Frame, app: &mut App, area: Rect) {
 
     render_daily_header(frame, app, root[0], date, today, spec.as_ref(), compact);
 
-    let left_w: u16 = if area.width >= 132 {
-        56
+    let left_w: u16 = if area.width >= 134 {
+        42
     } else if area.width >= 104 {
-        46
+        35
     } else {
-        38
+        29
     };
     let body = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Length(left_w), Constraint::Min(38)])
+        .constraints([Constraint::Length(left_w), Constraint::Min(44)])
         .split(root[1]);
 
+    render_daily_date_list(frame, app, body[0], date, today);
+
     if let Some(ref spec) = spec {
-        render_daily_briefing(frame, app, body[0], spec, date == today, compact);
-        render_daily_deck_and_actions(frame, app, body[1], spec, compact);
+        render_daily_dossier(frame, app, body[1], spec, date == today, compact);
     } else {
         let err_msg = tr4(
             app.locale,
@@ -137,7 +148,7 @@ pub fn render_daily(frame: &mut Frame, app: &mut App, area: Rect) {
             "Unable to generate Daily Challenge for selected date",
             "選択日のデイリーチャレンジを生成できません",
         );
-        frame.render_widget(Paragraph::new(err_msg), root[1]);
+        frame.render_widget(Paragraph::new(err_msg), body[1]);
     }
 
     render_status_bar(frame, app, root[2]);
@@ -145,7 +156,7 @@ pub fn render_daily(frame: &mut Frame, app: &mut App, area: Rect) {
 
 fn render_daily_header(
     frame: &mut Frame,
-    app: &App,
+    app: &mut App,
     area: Rect,
     date: u32,
     today: u32,
@@ -153,18 +164,6 @@ fn render_daily_header(
     compact: bool,
 ) {
     let th = app.theme.palette();
-    let date_str = format_daily_date(date);
-    let today_tag = if date == today {
-        tr4(app.locale, " [今日]", " [今日]", " [TODAY]", " [本日]")
-    } else {
-        tr4(
-            app.locale,
-            " [历史/预演]",
-            " [歷史/預演]",
-            " [ARCHIVE]",
-            " [過去/練習]",
-        )
-    };
     let cleared_days = app
         .storage
         .data
@@ -176,56 +175,170 @@ fn render_daily_header(
         .map(|s| format!("#{:08X}", s.seed))
         .unwrap_or_else(|| "--------".into());
 
-    let line = Line::from(vec![
-        Span::styled(
-            tr4(
+    let tabs = [
+        DossierTabItem {
+            label: tr4(
                 app.locale,
-                " 每日统一种子挑战 ",
-                " 每日統一種子挑戰 ",
-                " DAILY UNIFIED-SEED CHALLENGE ",
-                " デイリー共通シード挑戦 ",
+                "[←] 前一天",
+                "[←] 前一天",
+                "[<-] Prev Day",
+                "[←] 前日",
+            )
+            .to_string(),
+            active: false,
+            locked: false,
+            danger: false,
+        },
+        DossierTabItem {
+            label: format!(
+                "[T] {} {}",
+                tr4(app.locale, "今日", "今日", "Today", "本日"),
+                format_daily_date(today)
             ),
-            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled("│ ", Style::default().fg(th.text_dim)),
-        Span::styled(
-            date_str,
-            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(today_tag, Style::default().fg(th.warning)),
-        Span::styled(
-            format!(" │ Seed {seed_str} │ "),
-            Style::default().fg(th.text_dim),
-        ),
-        Span::styled(
-            match app.locale {
-                Locale::ZhCn => format!("累计通关 {cleared_days} 天"),
-                Locale::ZhTw => format!("累計通關 {cleared_days} 天"),
-                Locale::En => format!("{cleared_days}d cleared"),
-                Locale::Ja => format!("達成 {cleared_days} 日"),
-            },
-            Style::default().fg(th.positive),
-        ),
-    ]);
-
-    if compact {
-        frame.render_widget(Paragraph::new(line), area);
-    } else {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::default().fg(th.border))
-            .title(tr4(
+            active: date == today,
+            locked: false,
+            danger: false,
+        },
+        DossierTabItem {
+            label: tr4(
                 app.locale,
-                " 离线每日挑战 · 全球同日同种子 · 无联网无账号 ",
-                " 離線每日挑戰 · 全球同日同種子 · 無聯網無帳號 ",
-                " Offline Daily Challenge · Same Seed Worldwide · Zero Network ",
-                " オフライン・デイリー · 世界共通シード · 通信不要 ",
-            ));
-        frame.render_widget(Paragraph::new(line).block(block), area);
+                "后一天 [→]",
+                "後一天 [→]",
+                "Next Day [->]",
+                "翌日 [→]",
+            )
+            .to_string(),
+            active: false,
+            locked: false,
+            danger: false,
+        },
+    ];
+
+    let header_spec = DossierHeaderSpec {
+        title: tr4(
+            app.locale,
+            "每日统一种子挑战",
+            "每日統一種子挑戰",
+            "DAILY UNIFIED-SEED CHALLENGE",
+            "デイリー共通シード挑戦",
+        ),
+        frame_title: tr4(
+            app.locale,
+            " QUEEN'S BLOOD · 每日挑战 · 全球同日同种子 · [←/→]切日期 [T]今日 [U]切牌组 [Esc]返回 ",
+            " QUEEN'S BLOOD · 每日挑戰 · 全球同日同種子 · [←/→]切日期 [T]今日 [U]切牌組 [Esc]返回 ",
+            " QUEEN'S BLOOD · Daily Challenge · [Lt/Rt]Date [T]Today [U]Deck [Esc]Back ",
+            " QUEEN'S BLOOD · デイリー挑戦 · [←/→]日付 [T]本日 [U]デッキ [Esc]戻る ",
+        ),
+        progress_badge: match app.locale {
+            Locale::ZhCn => format!("★ 通关 {cleared_days} 天"),
+            Locale::ZhTw => format!("★ 通關 {cleared_days} 天"),
+            Locale::En => format!("★ {cleared_days}d Cleared"),
+            Locale::Ja => format!("★ 達成 {cleared_days} 日"),
+        },
+        progress_complete: cleared_days > 0,
+        extra_spans: vec![
+            Span::styled(" │ ", Style::default().fg(th.border_subtle).bg(th.panel_bg)),
+            Span::styled(
+                format!("Seed {seed_str}"),
+                Style::default()
+                    .fg(th.p1)
+                    .bg(th.panel_bg)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ],
+        show_career_pill: false,
+    };
+
+    let tab_rects = render_dossier_header(frame, app, area, &header_spec, &tabs, compact);
+    app.hit_map.daily_btn_prev_day = tab_rects.first().copied().filter(|r| r.width > 0);
+    app.hit_map.daily_btn_today = tab_rects.get(1).copied().filter(|r| r.width > 0);
+    app.hit_map.daily_btn_next_day = tab_rects.get(2).copied().filter(|r| r.width > 0);
+}
+
+fn render_daily_date_list(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    selected_date: u32,
+    today: u32,
+) {
+    let th = app.theme.palette();
+    // 7-day rolling window centered on `selected_date` (-3..=+3)
+    let dates: Vec<u32> = (-3..=3)
+        .map(|delta| shift_yyyymmdd(selected_date, delta))
+        .collect();
+    let cur_idx = 3usize;
+
+    let rows: Vec<DossierListRow> = dates
+        .iter()
+        .map(|&d| {
+            let rec = app.storage.daily_record(d);
+            let spec_title = generate_daily_challenge(d)
+                .ok()
+                .map(|s| s.title(app.locale).to_string())
+                .unwrap_or_default();
+            let (mbadge, mcol) = daily_medal_badge(rec.and_then(|r| r.best_medal), app.locale, &th);
+            let cleared = rec.is_some_and(|r| r.cleared);
+            let today_mark = if d == today {
+                tr4(app.locale, " · 今日", " · 今日", " · TODAY", " · 本日")
+            } else {
+                ""
+            };
+            let score_sub = match rec {
+                Some(r) => format!(
+                    "{spec_title} ({}-{})",
+                    r.best_player_score, r.best_opponent_score
+                ),
+                None => spec_title,
+            };
+            DossierListRow {
+                title: format!("{}{today_mark}", format_daily_date(d)),
+                subtitle: score_sub,
+                right_badge: mbadge.to_string(),
+                status: if cleared {
+                    DossierRowStatus::Cleared
+                } else if d == today {
+                    DossierRowStatus::Active
+                } else {
+                    DossierRowStatus::Available
+                },
+                right_badge_color: Some(if rec.is_some() { mcol } else { th.text_dim }),
+                section_divider: None,
+            }
+        })
+        .collect();
+
+    let hits = render_dossier_list(
+        frame,
+        area,
+        tr4(
+            app.locale,
+            "日期与战绩",
+            "日期與戰績",
+            "Daily Schedule",
+            "日付・戦績",
+        ),
+        &rows,
+        cur_idx,
+        !app.daily_focus_bar,
+        2,
+        &th,
+        Some(tr4(
+            app.locale,
+            "[←/→]切日期 · [T]今日 · [↓]操作栏",
+            "[←/→]切日期 · [T]今日 · [↓]操作欄",
+            "[Lt/Rt]Date · [T]Today · [Dn]Actions",
+            "[←/→]日付 · [T]本日 · [↓]操作バー",
+        )),
+    );
+    for (row_idx, rect) in hits {
+        if let Some(&d) = dates.get(row_idx) {
+            app.hit_map.daily_rows.push((d, rect));
+        }
     }
 }
 
-fn render_daily_briefing(
+fn render_daily_dossier(
     frame: &mut Frame,
     app: &mut App,
     area: Rect,
@@ -234,376 +347,166 @@ fn render_daily_briefing(
     compact: bool,
 ) {
     let th = app.theme.palette();
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Double)
-        .border_style(Style::default().fg(th.border_focus))
-        .title(format!(
-            " {} · {} ",
-            spec.formatted_date(),
-            truncate_ellipsis(spec.title(app.locale), 20)
-        ));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    if inner.width < 12 || inner.height < 6 {
-        return;
-    }
-
-    let date_bar_h: u16 = 1;
-    let rec_h: u16 = if compact { 4 } else { 6 };
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(date_bar_h),
-            Constraint::Min(5),
-            Constraint::Length(rec_h),
-        ])
-        .split(inner);
-
-    // 1. Date navigation strip
-    let btn_w = (chunks[0].width / 3).max(6);
-    let r_prev = Rect::new(chunks[0].x, chunks[0].y, btn_w, 1);
-    let r_today = Rect::new(chunks[0].x + btn_w, chunks[0].y, btn_w, 1);
-    let r_next = Rect::new(
-        chunks[0].x + btn_w * 2,
-        chunks[0].y,
-        chunks[0].width.saturating_sub(btn_w * 2),
-        1,
-    );
-    app.hit_map.daily_btn_prev_day = Some(r_prev);
-    app.hit_map.daily_btn_today = Some(r_today);
-    app.hit_map.daily_btn_next_day = Some(r_next);
-
-    draw_centered_text(
-        frame.buffer_mut(),
-        r_prev,
-        r_prev.y,
-        tr4(
-            app.locale,
-            "[←] 前一天",
-            "[←] 前一天",
-            "[<-] Prev",
-            "[←] 前日",
-        ),
-        Style::default().fg(th.text_muted),
-    );
-    draw_centered_text(
-        frame.buffer_mut(),
-        r_today,
-        r_today.y,
-        tr4(app.locale, "[T] 今日", "[T] 今日", "[T] Today", "[T] 本日"),
-        Style::default()
-            .fg(if is_today { th.accent } else { th.text_muted })
-            .add_modifier(if is_today {
-                Modifier::BOLD
-            } else {
-                Modifier::empty()
-            }),
-    );
-    draw_centered_text(
-        frame.buffer_mut(),
-        r_next,
-        r_next.y,
-        tr4(
-            app.locale,
-            "后一天 [→]",
-            "後一天 [→]",
-            "Next [->]",
-            "翌日 [→]",
-        ),
-        Style::default().fg(th.text_muted),
-    );
-
-    // 2. Modifier condition, opponent & medal targets (with signature card sprite when room allows)
     let opp_diff = from_challenger_difficulty(spec.difficulty);
-    let mut info_lines = vec![
-        Line::from(vec![
-            Span::styled(
-                tr4(
-                    app.locale,
-                    "规则主题: ",
-                    "規則主題: ",
-                    "Modifier: ",
-                    "ルール: ",
-                ),
-                Style::default().fg(th.text_dim),
-            ),
-            Span::styled(
-                spec.title(app.locale),
-                Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(Span::styled(
-            spec.summary(app.locale),
-            Style::default().fg(th.text),
-        )),
-        Line::from(vec![
-            Span::styled(
-                tr4(
-                    app.locale,
-                    "今日对手: ",
-                    "今日對手: ",
-                    "Opponent: ",
-                    "対戦相手: ",
-                ),
-                Style::default().fg(th.text_dim),
-            ),
-            Span::styled(
-                spec.opponent_name(app.locale),
-                Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                format!(" ({})", difficulty_label(opp_diff, app.locale)),
-                Style::default().fg(th.text_muted),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled(
-                tr4(
-                    app.locale,
-                    "勋章目标: ",
-                    "勳章目標: ",
-                    "Targets:  ",
-                    "目標点:   ",
-                ),
-                Style::default().fg(th.text_dim),
-            ),
-            Span::styled(
-                format!(
-                    "·{} {}  ",
-                    tr4(app.locale, "铜", "銅", "Brz", "銅"),
-                    spec.targets.bronze
-                ),
-                Style::default().fg(Color::Yellow),
-            ),
-            Span::styled(
-                format!(
-                    "●{} {}  ",
-                    tr4(app.locale, "银", "銀", "Slv", "銀"),
-                    spec.targets.silver
-                ),
-                Style::default().fg(Color::White),
-            ),
-            Span::styled(
-                format!(
-                    "★{} {}",
-                    tr4(app.locale, "金", "金", "Gld", "金"),
-                    spec.targets.gold
-                ),
-                Style::default()
-                    .fg(Color::LightYellow)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-    ];
+    let rec = app.storage.daily_record(spec.date_yyyymmdd);
+    let sig_id = spec.opponent_deck.last().copied();
 
-    if spec.no_turn_draw || !spec.bonus_player_hand.is_empty() || spec.extra_opening_draws > 0 {
-        let mut tags = Vec::new();
-        if spec.no_turn_draw {
-            tags.push(tr4(
-                app.locale,
-                "[禁用回合抽牌]",
-                "[禁用回合抽牌]",
-                "[No Turn Draw]",
-                "[ドロー無効]",
-            ));
-        }
-        if spec.extra_opening_draws > 0 {
-            tags.push(tr4(
-                app.locale,
-                "[起手7张]",
-                "[起手7張]",
-                "[7-Card Opening]",
-                "[初期手札7枚]",
-            ));
-        }
-        if !spec.bonus_player_hand.is_empty() {
-            tags.push(tr4(
-                app.locale,
-                "[附赠支援手牌]",
-                "[附贈支援手牌]",
-                "[Bonus Tokens]",
-                "[支援札追加]",
-            ));
-        }
-        info_lines.push(Line::from(Span::styled(
-            tags.join(" "),
-            Style::default().fg(th.accent_alt),
-        )));
-    }
-
-    let sig_card = spec
-        .opponent_deck
-        .last()
-        .copied()
-        .and_then(|id| app.card_def(id));
-    if !compact
-        && chunks[1].width >= 38
-        && chunks[1].height >= 7
-        && let Some(def) = sig_card
-    {
-        let split = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([Constraint::Min(22), Constraint::Length(14)])
-            .split(chunks[1]);
-        frame.render_widget(
-            Paragraph::new(info_lines).wrap(Wrap { trim: true }),
-            split[0],
-        );
-        let spr = app.sprites.resolve(def);
-        render_sprite(
-            frame.buffer_mut(),
-            split[1],
-            &spr,
-            SpriteSize::Mini12,
-            app.graphics,
-            app.backdrop,
-            &def.short_name,
-        );
-    } else {
-        frame.render_widget(
-            Paragraph::new(info_lines).wrap(Wrap { trim: true }),
-            chunks[1],
-        );
-    }
-
-    // 3. Local completion status & recent completed days
-    let rec_block = Block::default()
-        .borders(Borders::TOP)
-        .border_style(Style::default().fg(th.border))
-        .title(tr4(
+    let mut rule_tags = Vec::new();
+    if spec.no_turn_draw {
+        rule_tags.push(tr4(
             app.locale,
-            " 本地战绩 ",
-            " 本機戰績 ",
-            " Local Record ",
-            " ローカル記録 ",
+            "[禁用回合抽牌]",
+            "[禁用回合抽牌]",
+            "[No Turn Draw]",
+            "[ドロー無効]",
         ));
-    let r_in = rec_block.inner(chunks[2]);
-    frame.render_widget(rec_block, chunks[2]);
-    if r_in.height == 0 || r_in.width == 0 {
-        return;
+    }
+    if spec.extra_opening_draws > 0 {
+        rule_tags.push(tr4(
+            app.locale,
+            "[起手7张]",
+            "[起手7張]",
+            "[7-Card Opening]",
+            "[初期手札7枚]",
+        ));
+    }
+    if !spec.bonus_player_hand.is_empty() {
+        rule_tags.push(tr4(
+            app.locale,
+            "[附赠支援手牌]",
+            "[附贈支援手牌]",
+            "[Bonus Tokens]",
+            "[支援札追加]",
+        ));
     }
 
-    let mut rec_lines = Vec::new();
-    if let Some(rec) = app.storage.daily_record(spec.date_yyyymmdd) {
-        let (badge, badge_color) = daily_medal_badge(rec.best_medal, app.locale);
-        let status_txt = if rec.cleared {
-            tr4(app.locale, "已通关", "已通關", "CLEARED", "達成済")
+    let identity = DossierIdentitySpec {
+        portrait_card_id: sig_id,
+        title: format!("{} · {}", spec.formatted_date(), spec.title(app.locale)),
+        status_badge: if is_today {
+            tr4(app.locale, "[★ 今日]", "[★ 今日]", "[★ TODAY]", "[★ 本日]").to_string()
         } else {
-            tr4(app.locale, "未获胜", "未獲勝", "ATTEMPTED", "挑戦済")
-        };
-        rec_lines.push(Line::from(vec![
-            Span::styled(
-                format!("{status_txt} "),
-                Style::default()
-                    .fg(if rec.cleared { th.positive } else { th.warning })
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                format!("[{badge}] "),
-                Style::default()
-                    .fg(badge_color)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                match app.locale {
-                    Locale::ZhCn => format!(
-                        "最佳 {} vs {} ({}胜/{}战)",
-                        rec.best_player_score, rec.best_opponent_score, rec.wins, rec.attempts
-                    ),
-                    Locale::ZhTw => format!(
-                        "最佳 {} vs {} ({}勝/{}戰)",
-                        rec.best_player_score, rec.best_opponent_score, rec.wins, rec.attempts
-                    ),
-                    Locale::En => format!(
-                        "Best {}-{} ({}W/{}A)",
-                        rec.best_player_score, rec.best_opponent_score, rec.wins, rec.attempts
-                    ),
-                    Locale::Ja => format!(
-                        "最高 {}-{} ({}勝/{}戦)",
-                        rec.best_player_score, rec.best_opponent_score, rec.wins, rec.attempts
-                    ),
-                },
-                Style::default().fg(th.text),
-            ),
-        ]));
-    } else {
-        rec_lines.push(Line::from(Span::styled(
             tr4(
                 app.locale,
-                "尚未挑战当日题目 — 按 [Enter] 开始首战！",
-                "尚未挑戰當日題目 — 按 [Enter] 開始首戰！",
-                "Not yet attempted — press [Enter] to start!",
-                "未挑戦 — [Enter] で本日の挑戦を開始！",
-            ),
-            Style::default().fg(th.text_muted),
-        )));
-    }
+                "[历史/预演]",
+                "[歷史/預演]",
+                "[ARCHIVE]",
+                "[過去/練習]",
+            )
+            .to_string()
+        },
+        status_color: if is_today { th.border_focus } else { th.p1 },
+        meta_line: format!(
+            "vs {} ({}) · Seed #{:08X}",
+            spec.opponent_name(app.locale),
+            difficulty_label(opp_diff, app.locale),
+            spec.seed
+        ),
+        difficulty_stars: Some(difficulty_stars(opp_diff, false)),
+        style_tag: if rule_tags.is_empty() {
+            None
+        } else {
+            Some(rule_tags.join(" "))
+        },
+        banter_quote: Some(spec.summary(app.locale).to_string()),
+        alert_line: None,
+        is_boss: false,
+    };
 
-    // Show up to 2 recent recorded dates below
-    if r_in.height >= 2 {
-        let recent: Vec<String> = app
-            .storage
-            .data
-            .daily_records
-            .values()
-            .rev()
-            .take(3)
-            .map(|r| {
-                let (m, _) = daily_medal_badge(r.best_medal, app.locale);
-                format!(
-                    "{} {}({}-{})",
-                    format_daily_date(r.date_yyyymmdd),
-                    m,
-                    r.best_player_score,
-                    r.best_opponent_score
-                )
-            })
-            .collect();
-        if !recent.is_empty() {
-            rec_lines.push(Line::from(Span::styled(
-                truncate_ellipsis(
-                    &format!(
-                        "{}: {}",
-                        tr4(app.locale, "近期", "近期", "Recent", "履歴"),
-                        recent.join(" · ")
-                    ),
-                    r_in.width as usize,
+    let (headline, headline_color, cur_best) = if let Some(r) = rec {
+        let (badge, _) = daily_medal_badge(r.best_medal, app.locale, &th);
+        let status_txt = if r.cleared {
+            tr4(app.locale, "已通关", "已通關", "CLEARED", "達成済")
+        } else {
+            tr4(app.locale, "已尝试", "已嘗試", "ATTEMPTED", "挑戦済")
+        };
+        (
+            match app.locale {
+                Locale::ZhCn => format!(
+                    "{status_txt} [{badge}] · 最佳 {} vs {} ({}胜/{}战)",
+                    r.best_player_score, r.best_opponent_score, r.wins, r.attempts
                 ),
-                Style::default().fg(th.text_dim),
-            )));
-        }
-    }
+                Locale::ZhTw => format!(
+                    "{status_txt} [{badge}] · 最佳 {} vs {} ({}勝/{}戰)",
+                    r.best_player_score, r.best_opponent_score, r.wins, r.attempts
+                ),
+                Locale::En => format!(
+                    "{status_txt} [{badge}] · Best {}-{} ({}W/{}A)",
+                    r.best_player_score, r.best_opponent_score, r.wins, r.attempts
+                ),
+                Locale::Ja => format!(
+                    "{status_txt} [{badge}] · 最高 {}-{} ({}勝/{}戦)",
+                    r.best_player_score, r.best_opponent_score, r.wins, r.attempts
+                ),
+            },
+            if r.cleared { th.positive } else { th.warning },
+            r.best_player_score.max(0) as usize,
+        )
+    } else {
+        (
+            tr4(
+                app.locale,
+                "尚未挑战当日题目 — 按 [Enter] 开始全球同题首战！",
+                "尚未挑戰當日題目 — 按 [Enter] 開始全球同題首戰！",
+                "Not yet attempted — press [Enter] for the unified-seed match!",
+                "未挑戦 — [Enter] で本日の共通シード対戦を開始！",
+            )
+            .to_string(),
+            th.accent,
+            0,
+        )
+    };
 
-    frame.render_widget(Paragraph::new(rec_lines).wrap(Wrap { trim: true }), r_in);
-}
+    let reward = DossierRewardSpec::Banner {
+        section_title: tr4(
+            app.locale,
+            "铜/银/金勋章目标与本地战绩",
+            "銅/銀/金勳章目標與本機戰績",
+            "Bronze / Silver / Gold Targets & Record",
+            "銅・銀・金目標点＆ローカル記録",
+        )
+        .to_string(),
+        headline,
+        headline_color,
+        detail: match app.locale {
+            Locale::ZhCn => format!(
+                "·铜 {}  ●银 {}  ★金 {}",
+                spec.targets.bronze, spec.targets.silver, spec.targets.gold
+            ),
+            Locale::ZhTw => format!(
+                "·銅 {}  ●銀 {}  ★金 {}",
+                spec.targets.bronze, spec.targets.silver, spec.targets.gold
+            ),
+            Locale::En => format!(
+                "·Brz {}  ●Slv {}  ★Gld {}",
+                spec.targets.bronze, spec.targets.silver, spec.targets.gold
+            ),
+            Locale::Ja => format!(
+                "·銅 {}  ●銀 {}  ★金 {}",
+                spec.targets.bronze, spec.targets.silver, spec.targets.gold
+            ),
+        },
+        progress_ratio: Some((cur_best, spec.targets.gold.max(1) as usize)),
+    };
 
-fn render_daily_deck_and_actions(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    spec: &DailyChallengeSpec,
-    compact: bool,
-) {
-    let th = app.theme.palette();
     let use_shared = app.daily_use_shared_deck;
     let deck_cards: Vec<CardId> = if use_shared {
         spec.shared_deck.clone()
     } else {
         app.active_deck_cards()
     };
-    let deck_title = if use_shared {
+    let mid_title = if use_shared {
         tr4(
             app.locale,
-            " 当日统一公共牌组 (15张 · 公平标准) ",
-            " 當日統一公共牌組 (15張 · 公平標準) ",
-            " Unified Daily Deck (15 · Standard) ",
-            " 本日の共通デッキ (15枚 · 標準) ",
+            "当日统一公共牌组 (15张 · 公平标准)",
+            "當日統一公共牌組 (15張 · 公平標準)",
+            "Unified Daily Deck (15 · Standard)",
+            "本日の共通デッキ (15枚 · 標準)",
         )
         .to_string()
     } else {
         format!(
-            " {} ({}) ",
+            "{} ({})",
             tr4(
                 app.locale,
                 "自选练习牌组",
@@ -615,171 +518,100 @@ fn render_daily_deck_and_actions(
         )
     };
 
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::default().fg(th.border))
-        .title(truncate_ellipsis(&deck_title, area.width as usize));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    if inner.width < 12 || inner.height < 6 {
-        return;
-    }
-
-    let action_h: u16 = if compact { 3 } else { 5 };
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Min(4), Constraint::Length(action_h)])
-        .split(inner);
-
-    // 1. Curve summary + grouped deck list
-    let mut lines = Vec::new();
-    if deck_cards.len() == DECK_SIZE {
-        let curve = analyze_deck_curve_with_catalog(&deck_cards, app.catalog);
-        lines.push(Line::from(Span::styled(
-            format!(
-                "R1:{}  R2:{}  R3:{}  ⇄:{}  ★Leg:{}",
-                curve.ranks.rank1,
-                curve.ranks.rank2,
-                curve.ranks.rank3,
-                curve.ranks.replace,
-                curve.rarities.legendary
-            ),
-            Style::default().fg(th.accent_alt),
-        )));
-    }
-
-    let mut counts: BTreeMap<CardId, usize> = BTreeMap::new();
-    for &id in &deck_cards {
-        *counts.entry(id).or_insert(0) += 1;
-    }
-
-    let max_deck_lines = chunks[0].height.saturating_sub(lines.len() as u16) as usize;
-    let two_cols = chunks[0].width >= 48 && counts.len() > max_deck_lines;
-    if two_cols {
-        let entries: Vec<(CardId, usize)> = counts.into_iter().collect();
-        let col_w = (chunks[0].width as usize) / 2;
-        for row_idx in 0..max_deck_lines {
-            let mut spans = Vec::new();
-            for col in 0..2 {
-                let idx = row_idx + col * max_deck_lines;
-                if let Some(&(cid, qty)) = entries.get(idx) {
-                    let badge = app
-                        .card_def(cid)
-                        .map(cost_short)
-                        .unwrap_or_else(|| "R?".into());
-                    let is_leg = app
-                        .card_def(cid)
-                        .is_some_and(|c| c.rarity == Rarity::Legendary);
-                    let cell_txt = format!("{qty}x [{badge}] {}", app.card_name(cid));
-                    let clipped = truncate_ellipsis(&cell_txt, col_w.saturating_sub(1));
-                    let pad = col_w
-                        .saturating_sub(unicode_width::UnicodeWidthStr::width(clipped.as_str()));
-                    spans.push(Span::styled(
-                        format!("{clipped}{}", " ".repeat(pad)),
-                        Style::default().fg(if is_leg { th.accent } else { th.text }),
-                    ));
-                }
-            }
-            if !spans.is_empty() {
-                lines.push(Line::from(spans));
-            }
-        }
-    } else {
-        for (cid, qty) in counts.into_iter().take(max_deck_lines) {
-            let badge = app
-                .card_def(cid)
-                .map(cost_short)
-                .unwrap_or_else(|| "R?".into());
-            let is_leg = app
-                .card_def(cid)
-                .is_some_and(|c| c.rarity == Rarity::Legendary);
-            let txt = format!("{qty}x [{badge}] #{cid:03} {}", app.card_name(cid));
-            lines.push(Line::from(Span::styled(
-                truncate_ellipsis(&txt, chunks[0].width as usize),
-                Style::default().fg(if is_leg { th.accent } else { th.text }),
-            )));
-        }
-    }
-    frame.render_widget(Paragraph::new(lines), chunks[0]);
-
-    // 2. Action buttons: Deck mode toggle + Start / Replay
-    let act_rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(if compact { 1 } else { 2 }),
-            Constraint::Min(2),
-        ])
-        .split(chunks[1]);
-
-    let deck_toggle_rect = Rect::new(act_rows[0].x, act_rows[0].y, act_rows[0].width, 1);
-    app.hit_map.daily_btn_deck_mode = Some(deck_toggle_rect);
-    let toggle_lbl = if use_shared {
-        tr4(
-            app.locale,
-            "[U] 切换牌组: 统一公共牌组 -> 自选练习",
-            "[U] 切換牌組: 統一公共牌組 -> 自選練習",
-            "[U] Deck: Unified Daily -> Practice Deck",
-            "[U] デッキ: 共通デッキ -> 練習デッキ",
-        )
-    } else {
-        tr4(
-            app.locale,
-            "[U] 切换牌组: 自选练习 -> 统一公共牌组",
-            "[U] 切換牌組: 自選練習 -> 統一公共牌組",
-            "[U] Deck: Practice Deck -> Unified Daily",
-            "[U] デッキ: 練習デッキ -> 共通デッキ",
-        )
-    };
-    draw_centered_text(
-        frame.buffer_mut(),
-        deck_toggle_rect,
-        deck_toggle_rect.y,
-        toggle_lbl,
-        Style::default().fg(th.accent_alt),
-    );
-
-    let start_rect = act_rows[1];
-    app.hit_map.daily_btn_start = Some(start_rect);
-    let already_played = app.storage.daily_record(spec.date_yyyymmdd).is_some();
+    let already_played = rec.is_some();
     let start_lbl = if already_played {
         tr4(
             app.locale,
-            "[Enter] 再次挑战今日题目",
-            "[Enter] 再次挑戰今日題目",
-            "[Enter] Replay Daily Challenge",
-            "[Enter] デイリーに再挑戦",
+            "[Enter] 再次挑战今日",
+            "[Enter] 再次挑戰今日",
+            "[Enter] Replay Daily",
+            "[Enter] デイリー再挑戦",
         )
     } else {
         tr4(
             app.locale,
             "[Enter] 开始每日挑战",
             "[Enter] 開始每日挑戰",
-            "[Enter] Start Daily Challenge",
-            "[Enter] デイリー挑戦開始",
+            "[Enter] Start Daily",
+            "[Enter] デイリー開始",
+        )
+    };
+    let toggle_lbl = if use_shared {
+        tr4(
+            app.locale,
+            "[U] 统一卡组 → 练习卡组",
+            "[U] 統一卡組 → 練習卡組",
+            "[U] Unified -> Practice",
+            "[U] 共通 → 練習デッキ",
+        )
+    } else {
+        tr4(
+            app.locale,
+            "[U] 练习卡组 → 统一卡组",
+            "[U] 練習卡組 → 統一卡組",
+            "[U] Practice -> Unified",
+            "[U] 練習 → 共通デッキ",
         )
     };
 
-    if start_rect.height >= 3 {
-        let btn = Block::default()
-            .borders(Borders::ALL)
-            .border_type(BorderType::Double)
-            .border_style(Style::default().fg(th.accent));
-        let b_in = btn.inner(start_rect);
-        frame.render_widget(btn, start_rect);
-        draw_centered_text(
-            frame.buffer_mut(),
-            b_in,
-            b_in.y,
-            start_lbl,
-            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
-        );
-    } else {
-        draw_centered_text(
-            frame.buffer_mut(),
-            start_rect,
-            start_rect.y,
-            start_lbl,
-            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
-        );
-    }
+    let btns = [
+        ButtonSpec::new(start_lbl, th.accent),
+        ButtonSpec::new(toggle_lbl, th.accent_alt),
+    ];
+
+    let rects = render_dossier_panel(
+        frame,
+        app,
+        area,
+        &format!("{} · {}", spec.formatted_date(), spec.title(app.locale)),
+        &identity,
+        &mid_title,
+        |frame, mid_area, th| {
+            let show_curve = deck_cards.len() == DECK_SIZE && mid_area.height >= 3;
+            let roster_area = if show_curve {
+                let curve = analyze_deck_curve_with_catalog(&deck_cards, app.catalog);
+                let split = Layout::default()
+                    .direction(Direction::Vertical)
+                    .constraints([Constraint::Length(1), Constraint::Min(2)])
+                    .split(mid_area);
+                let curve_line = Line::from(vec![
+                    Span::styled(
+                        format!(
+                            "R1:{}  R2:{}  R3:{}  ",
+                            curve.ranks.rank1, curve.ranks.rank2, curve.ranks.rank3
+                        ),
+                        Style::default().fg(th.text_muted).bg(th.panel_bg),
+                    ),
+                    Span::styled(
+                        format!("⇄:{}  ", curve.ranks.replace),
+                        Style::default()
+                            .fg(th.replace_badge)
+                            .bg(th.panel_bg)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!("★Leg:{}", curve.rarities.legendary),
+                        Style::default().fg(th.accent).bg(th.panel_bg),
+                    ),
+                ]);
+                frame.render_widget(
+                    Paragraph::new(curve_line).style(Style::default().bg(th.panel_bg)),
+                    split[0],
+                );
+                split[1]
+            } else {
+                mid_area
+            };
+            render_compact_card_roster(frame, app, roster_area, &deck_cards, &[], th);
+        },
+        &reward,
+        None,
+        &btns,
+        app.daily_btn_cursor.min(1),
+        app.daily_focus_bar,
+        compact,
+    );
+
+    app.hit_map.daily_btn_start = rects.first().copied();
+    app.hit_map.daily_btn_deck_mode = rects.get(1).copied();
 }

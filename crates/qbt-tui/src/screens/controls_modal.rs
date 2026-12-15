@@ -1,38 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Reusable centered wireframe overlays:
-//! - In-game `[K]` Controls & Presentation Settings modal (keyboard/gamepad rebinding,
-//!   gamepad prompt style Auto/Xbox/PS/Switch, Confirm<->Cancel swap, animation speed, reset)
-//! - Lightweight Match Pause Menu (Resume / Restart / Controls / Return to Menu or Puzzle List)
-//!   triggered when pressing Cancel in `SelectCard` to prevent accidental match exits.
+//! Unified System Settings Center & Lightweight Match Pause Menu (`screens/controls_modal.rs`):
+//! - System Settings Center (reachable from Title Screen -> Settings OR globally via `[K]`):
+//!   - Section 1 — Display & Language: Language (4 locales), Color Theme (7 themes live preview),
+//!     Graphics Mode (Halfblock/TextOnly), Backdrop (Dark Frame/Transparent), Animation Speed.
+//!   - Section 2 — Controls & Multi-Protocol Gamepad: Controller status, Prompt Style
+//!     (Auto/Xbox/PS/Switch), Confirm<->Cancel Swap, 9 Rebindable Actions.
+//!   - Bottom focusable `ButtonBar`: `[Reset Defaults]` · `[Career Safe Reset]` · `[Save & Close]`.
+//! - Match Pause Menu: Resume / Restart / Settings / Return to Hub.
 
 use crate::app::{App, ControlsCaptureMode, PauseMenuOption, ScreenMode};
 use crate::input::RebindableAction;
-use crate::widgets::{draw_centered_text, tr4, truncate_ellipsis};
+use crate::widgets::{
+    button_bar::{ButtonOrientation, ButtonSpec, render_button_bar},
+    draw_centered_text, tr4, truncate_ellipsis,
+};
 use qbt_core::Locale;
 use ratatui::{
     Frame,
-    layout::{Alignment, Rect},
-    style::{Color, Modifier, Style},
-    text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
+    layout::{Constraint, Direction, Layout, Rect},
+    style::{Modifier, Style},
+    widgets::{Block, BorderType, Borders, Clear},
 };
 
-/// Row index of the 6-theme selector inside `[K]` Controls & Presentation modal.
-pub const CONTROLS_MODAL_THEME_ROW: usize = 3 + RebindableAction::ALL.len();
-
-/// Total rows in `[K]` Controls & Presentation modal:
-/// 0 = AnimSpeed, 1 = GamepadPromptStyle, 2 = SwapConfirmCancel,
-/// 3..12 = 9 RebindableActions, 12 = Color Theme (6 retro terminal themes).
-pub const CONTROLS_MODAL_ROWS: usize = CONTROLS_MODAL_THEME_ROW + 1;
+/// Row indices inside the unified System Settings Center:
+/// 0 = Locale, 1 = Color Theme, 2 = Graphics Mode, 3 = Backdrop, 4 = Animation Speed,
+/// 5 = Gamepad Prompt Style, 6 = Swap Confirm/Cancel,
+/// 7..16 = 9 RebindableActions (`RebindableAction::ALL`).
+pub const CONTROLS_MODAL_LOCALE_ROW: usize = 0;
+pub const CONTROLS_MODAL_THEME_ROW: usize = 1;
+pub const CONTROLS_MODAL_GRAPHICS_ROW: usize = 2;
+pub const CONTROLS_MODAL_BACKDROP_ROW: usize = 3;
+pub const CONTROLS_MODAL_ANIM_ROW: usize = 4;
+pub const CONTROLS_MODAL_PROMPT_ROW: usize = 5;
+pub const CONTROLS_MODAL_SWAP_ROW: usize = 6;
+pub const CONTROLS_MODAL_REBIND_START: usize = 7;
+pub const CONTROLS_MODAL_ROWS: usize = CONTROLS_MODAL_REBIND_START + RebindableAction::ALL.len();
 
 pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
+    app.hit_map.controls_modal_rows.clear();
+    app.hit_map.controls_footer_btns.clear();
+
     let th = app.theme.palette();
-    let w = area.width.saturating_sub(4).min(76).max(52.min(area.width));
+    let w = area.width.saturating_sub(4).min(80).max(56.min(area.width));
     let h = area
         .height
         .saturating_sub(2)
-        .min(20)
-        .max(15.min(area.height));
+        .min(24)
+        .max(16.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
     let y = area.y + area.height.saturating_sub(h) / 2;
     let modal = Rect::new(x, y, w, h);
@@ -40,10 +54,10 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(Clear, modal);
     let title = tr4(
         app.locale,
-        " [K] 操控与演出设置 [↑/↓选择 · Enter改键/切换 · T换主题 · R恢复默认 · Esc关闭] ",
-        " [K] 操控與演出設定 [↑/↓選擇 · Enter改鍵/切換 · T換主題 · R恢復預設 · Esc關閉] ",
-        " [K] Controls & Presentation [Up/Dn · Enter Edit · T Theme · R Reset · Esc Close] ",
-        " [K] 操作・演出設定 [↑/↓選択 · Enter変更 · Tテーマ · R初期化 · Esc閉じる] ",
+        " 系统设置中心 [K] · 显示/语言/主题/操控与手柄 ",
+        " 系統設定中心 [K] · 顯示/語言/主題/操控與手把 ",
+        " System Settings [K] · Display, Theme & Controls ",
+        " システム設定 [K] · 表示・テーマ・操作とパッド ",
     );
     let block = Block::default()
         .borders(Borders::ALL)
@@ -53,9 +67,25 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         .title(truncate_ellipsis(title, w.saturating_sub(2) as usize));
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
-    if inner.height < 4 || inner.width < 24 {
+    if inner.height < 6 || inner.width < 28 {
         return;
     }
+
+    let footer_btn_h: u16 = if inner.height >= 16 { 3 } else { 1 };
+    let capture_h: u16 = if app.controls_capture != ControlsCaptureMode::None {
+        1
+    } else {
+        0
+    };
+    let sections = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(1),
+            Constraint::Min(4),
+            Constraint::Length(capture_h),
+            Constraint::Length(footer_btn_h),
+        ])
+        .split(inner);
 
     // Connected controller status line at top
     let pad_info = match &app.gamepad_connected_name {
@@ -83,31 +113,27 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         },
         None => tr4(
             app.locale,
-            "手柄状态: 未检测到手柄（即插即用支持 Xbox / PS4 / PS5 / Switch / HID）",
-            "手把狀態: 未偵測到手把（即插即用支援 Xbox / PS4 / PS5 / Switch / HID）",
+            "手柄状态: 未检测到手柄（即插即用：Xbox / PS4 / PS5 / Switch / HID）",
+            "手把狀態: 未偵測到手把（即插即用：Xbox / PS4 / PS5 / Switch / HID）",
             "Controller: None detected (plug & play: Xbox / PS4 / PS5 / Switch / HID)",
             "コントローラー: 未接続（Xbox / PS4 / PS5 / Switch / HID 自動対応）",
         )
         .to_string(),
     };
     frame.buffer_mut().set_string(
-        inner.x,
-        inner.y,
-        truncate_ellipsis(&pad_info, inner.width as usize),
+        sections[0].x,
+        sections[0].y,
+        truncate_ellipsis(&pad_info, sections[0].width as usize),
         Style::default().fg(if app.gamepad_connected_name.is_some() {
-            Color::LightGreen
+            th.positive
         } else {
-            Color::DarkGray
+            th.text_dim
         }),
     );
 
-    let list_y = inner.y + 1;
-    let footer_h: u16 = if app.controls_capture != ControlsCaptureMode::None {
-        2
-    } else {
-        1
-    };
-    let visible = inner.height.saturating_sub(1 + footer_h) as usize;
+    // Scrollable settings list (Display & Language + Controls & Gamepad)
+    let list_area = sections[1];
+    let visible = list_area.height as usize;
     let cursor = app.controls_cursor.min(CONTROLS_MODAL_ROWS - 1);
     let scroll = if cursor >= visible && visible > 0 {
         cursor + 1 - visible
@@ -120,63 +146,29 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         if row_idx >= CONTROLS_MODAL_ROWS {
             break;
         }
-        let y_pos = list_y + slot as u16;
-        let selected = row_idx == cursor;
-        let mark = if selected { "> " } else { "  " };
+        let y_pos = list_area.y + slot as u16;
+        app.hit_map
+            .controls_modal_rows
+            .push((row_idx, Rect::new(list_area.x, y_pos, list_area.width, 1)));
+        let selected = !app.controls_focus_bar && row_idx == cursor;
+        let mark = if selected { "▸ " } else { "  " };
 
-        let (label, value_text, accent) = match row_idx {
-            0 => (
+        let (section_tag, label, value_text, accent) = match row_idx {
+            CONTROLS_MODAL_LOCALE_ROW => (
+                tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
                 tr4(
                     app.locale,
-                    "对局演出速度",
-                    "對局演出速度",
-                    "Animation Speed",
-                    "演出スピード",
+                    "界面语言 [L]",
+                    "介面語言 [L]",
+                    "Language [L]",
+                    "表示言語 [L]",
                 )
                 .to_string(),
-                format!("< {} >", app.controls.anim_speed.label(app.locale)),
-                Color::LightYellow,
+                format!("< {} >", app.locale.label()),
+                th.accent_alt,
             ),
-            1 => (
-                tr4(
-                    app.locale,
-                    "手柄提示风格",
-                    "手把提示風格",
-                    "Gamepad Prompts",
-                    "ボタン表記",
-                )
-                .to_string(),
-                format!("< {} >", app.controls.prompt_style.label(app.locale)),
-                Color::LightCyan,
-            ),
-            2 => (
-                tr4(
-                    app.locale,
-                    "手柄确认/取消互换 (A↔B / ×↔○)",
-                    "手把確認/取消互換 (A↔B / ×↔○)",
-                    "Swap Confirm/Cancel (A<->B)",
-                    "決定/キャンセル入替 (A↔B / ×↔○)",
-                )
-                .to_string(),
-                if app.controls.swap_confirm_cancel {
-                    tr4(app.locale, "< 开启 ON >", "< 開啟 ON >", "< ON >", "< ON >").to_string()
-                } else {
-                    tr4(
-                        app.locale,
-                        "< 关闭 OFF >",
-                        "< 關閉 OFF >",
-                        "< OFF >",
-                        "< OFF >",
-                    )
-                    .to_string()
-                },
-                if app.controls.swap_confirm_cancel {
-                    Color::LightGreen
-                } else {
-                    Color::Gray
-                },
-            ),
-            n if n == CONTROLS_MODAL_THEME_ROW => (
+            CONTROLS_MODAL_THEME_ROW => (
+                tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
                 tr4(
                     app.locale,
                     "终端配色主题 [T]",
@@ -188,8 +180,95 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                 format!("< {} >", app.theme.label(app.locale)),
                 th.accent,
             ),
+            CONTROLS_MODAL_GRAPHICS_ROW => (
+                tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
+                tr4(
+                    app.locale,
+                    "图形渲染模式 [M]",
+                    "圖形渲染模式 [M]",
+                    "Graphics Mode [M]",
+                    "描画モード [M]",
+                )
+                .to_string(),
+                format!("< {} >", app.graphics.label()),
+                th.p1,
+            ),
+            CONTROLS_MODAL_BACKDROP_ROW => (
+                tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
+                tr4(
+                    app.locale,
+                    "立绘衬底背景 [B]",
+                    "立繪襯底背景 [B]",
+                    "Sprite Backdrop [B]",
+                    "立絵背景 [B]",
+                )
+                .to_string(),
+                format!("< {} >", app.backdrop.label()),
+                th.p1,
+            ),
+            CONTROLS_MODAL_ANIM_ROW => (
+                tr4(app.locale, "[演出]", "[演出]", "[FX]", "[演出]"),
+                tr4(
+                    app.locale,
+                    "对局演出速度",
+                    "對局演出速度",
+                    "Animation Speed",
+                    "演出スピード",
+                )
+                .to_string(),
+                format!("< {} >", app.controls.anim_speed.label(app.locale)),
+                th.border_focus,
+            ),
+            CONTROLS_MODAL_PROMPT_ROW => (
+                tr4(app.locale, "[手柄]", "[手把]", "[PAD]", "[PAD]"),
+                tr4(
+                    app.locale,
+                    "手柄提示风格",
+                    "手把提示風格",
+                    "Gamepad Prompts",
+                    "パッド表記",
+                )
+                .to_string(),
+                format!("< {} >", app.controls.prompt_style.label(app.locale)),
+                th.accent_alt,
+            ),
+            CONTROLS_MODAL_SWAP_ROW => (
+                tr4(app.locale, "[手柄]", "[手把]", "[PAD]", "[PAD]"),
+                tr4(
+                    app.locale,
+                    "确认/取消互换",
+                    "確認/取消互換",
+                    "Swap Confirm/Cancel",
+                    "決定/キャンセル入替",
+                )
+                .to_string(),
+                if app.controls.swap_confirm_cancel {
+                    tr4(
+                        app.locale,
+                        "< 开启 (B/○ 确认) >",
+                        "< 開啟 (B/○ 確認) >",
+                        "< ON (East Confirm) >",
+                        "< ON (○/A 決定) >",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "< 关闭 (A/× 确认) >",
+                        "< 關閉 (A/× 確認) >",
+                        "< OFF (South Confirm) >",
+                        "< OFF (×/B 決定) >",
+                    )
+                    .to_string()
+                },
+                if app.controls.swap_confirm_cancel {
+                    th.positive
+                } else {
+                    th.text_muted
+                },
+            ),
             n => {
-                let act = RebindableAction::ALL[n - 3];
+                let act = RebindableAction::ALL[n - CONTROLS_MODAL_REBIND_START];
                 let kb = app.controls.primary_key_label(act);
                 let gp = app.controls.gamepad_label(act, app.gamepad_detected_style);
                 let capturing = matches!(
@@ -209,6 +288,7 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     format!("KB:[{kb}]  PAD:[{gp}]")
                 };
                 (
+                    tr4(app.locale, "[改键]", "[改鍵]", "[KEY]", "[設定]"),
                     act.label(app.locale).to_string(),
                     val,
                     if capturing { th.negative } else { th.text },
@@ -216,8 +296,8 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
             }
         };
 
-        let left_w = (inner.width / 2).max(16) as usize;
-        let left_str = truncate_ellipsis(&format!("{mark}{label}"), left_w);
+        let left_w = ((list_area.width as usize) * 52 / 100).max(20);
+        let left_str = truncate_ellipsis(&format!("{mark}{section_tag} {label}"), left_w);
         let style_left = if selected {
             Style::default().fg(th.accent).add_modifier(Modifier::BOLD)
         } else {
@@ -231,9 +311,9 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
 
         frame
             .buffer_mut()
-            .set_string(inner.x, y_pos, left_str, style_left);
-        let right_x = inner.x + left_w as u16;
-        let right_w = inner.width.saturating_sub(left_w as u16) as usize;
+            .set_string(list_area.x, y_pos, left_str, style_left);
+        let right_x = list_area.x + left_w as u16;
+        let right_w = list_area.width.saturating_sub(left_w as u16) as usize;
         if right_w > 0 {
             frame.buffer_mut().set_string(
                 right_x,
@@ -244,40 +324,72 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         }
     }
 
-    let foot_y = inner.y + inner.height - footer_h;
-    if app.controls_capture != ControlsCaptureMode::None {
+    if capture_h > 0 {
         draw_centered_text(
             frame.buffer_mut(),
-            inner,
-            foot_y,
+            sections[2],
+            sections[2].y,
             tr4(
                 app.locale,
-                "捕获模式：按任意键盘按键重绑键盘，或按手柄按键重绑手柄；[Esc] 取消",
-                "捕獲模式：按任意鍵盤按鍵重綁鍵盤，或按手把按鍵重綁手把；[Esc] 取消",
-                "Capture: press any key for KB or any gamepad btn for Pad; [Esc] cancel",
-                "入力待機：キーまたはパッドボタンを押して割当変更；[Esc] キャンセル",
+                "捕获模式：按任意键盘键重绑键盘，或按手柄按键重绑手柄；[Esc] 取消",
+                "捕獲模式：按任意鍵盤鍵重綁鍵盤，或按手把按鍵重綁手把；[Esc] 取消",
+                "Capture: press any key for KB or gamepad btn for Pad; [Esc] cancel",
+                "入力待機：キーまたはパッドボタンで割当変更；[Esc] キャンセル",
             ),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         );
     }
-    draw_centered_text(
-        frame.buffer_mut(),
-        inner,
-        inner.y + inner.height - 1,
-        tr4(
-            app.locale,
-            "[Enter/←/→] 修改/重绑  ·  [T] 切主题  ·  [R] 恢复默认  ·  [Esc/K] 保存并关闭",
-            "[Enter/←/→] 修改/重綁  ·  [T] 切主題  ·  [R] 恢復預設  ·  [Esc/K] 儲存並關閉",
-            "[Enter/Lt/Rt] Edit  ·  [T] Theme  ·  [R] Reset  ·  [Esc/K] Save & Close",
-            "[Enter/←/→] 変更  ·  [T] テーマ  ·  [R] 初期化  ·  [Esc/K] 保存して閉じる",
+
+    // Bottom focusable 3-button ButtonBar: [Reset Defaults] · [Career Safe Reset] · [Save & Close]
+    let footer_btns = [
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[R] 恢复默认",
+                "[R] 恢復預設",
+                "[R] Reset Defaults",
+                "[R] 初期化",
+            ),
+            th.warning,
         ),
-        Style::default().fg(th.text_dim),
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "生涯安全重置",
+                "生涯安全重置",
+                "Reset Career",
+                "キャリア初期化",
+            ),
+            th.negative,
+        ),
+        ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[Esc] 保存并关闭",
+                "[Esc] 儲存並關閉",
+                "[Esc] Save & Close",
+                "[Esc] 保存して閉じる",
+            ),
+            th.positive,
+        ),
+    ];
+    let rects = render_button_bar(
+        frame,
+        sections[3],
+        &footer_btns,
+        app.controls_btn_cursor,
+        app.controls_focus_bar,
+        ButtonOrientation::Horizontal,
+        1,
+        &th,
     );
+    app.hit_map.controls_footer_btns = rects;
 }
 
-pub fn render_pause_menu_modal(frame: &mut Frame, app: &App, area: Rect) {
+pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
+    app.hit_map.pause_menu_rows.clear();
     let th = app.theme.palette();
     let w = area.width.saturating_sub(6).min(48).max(34.min(area.width));
     let h = area
@@ -319,10 +431,10 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &App, area: Rect) {
     } else {
         tr4(
             app.locale,
-            "返回主菜单（放弃本局）",
-            "返回主選單（放棄本局）",
-            "Return to Main Menu",
-            "ロビーへ戻る（降参）",
+            "返回模式大厅（放弃本局）",
+            "返回模式大廳（放棄本局）",
+            "Return to Play Hub",
+            "ハブへ戻る（降参）",
         )
     };
 
@@ -351,44 +463,48 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &App, area: Rect) {
             PauseMenuOption::Controls,
             tr4(
                 app.locale,
-                "操控与演出设置 [K]",
-                "操控與演出設定 [K]",
-                "Controls & Presentation [K]",
-                "操作・演出設定 [K]",
+                "系统设置 [K]",
+                "系統設定 [K]",
+                "System Settings [K]",
+                "システム設定 [K]",
             ),
         ),
         (PauseMenuOption::ReturnToMenu, exit_label),
     ];
 
-    let mut lines = Vec::with_capacity(options.len() + 2);
     for (idx, (_, lbl)) in options.iter().enumerate() {
+        let row_y = inner.y + idx as u16;
+        if row_y >= inner.y + inner.height.saturating_sub(1) {
+            break;
+        }
+        let row_rect = Rect::new(inner.x, row_y, inner.width, 1);
+        app.hit_map.pause_menu_rows.push((idx, row_rect));
         let selected = idx == app.pause_menu_cursor;
-        let prefix = if selected { "> " } else { "  " };
-        let style = if selected {
-            Style::default()
-                .fg(Color::LightYellow)
-                .add_modifier(Modifier::BOLD)
+        let text = if selected {
+            format!("▸ {lbl}")
         } else {
-            Style::default().fg(Color::White)
+            format!("  {lbl}")
         };
-        lines.push(Line::from(Span::styled(format!("{prefix}{lbl}"), style)));
+        let style = if selected {
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(th.text)
+        };
+        draw_centered_text(frame.buffer_mut(), row_rect, row_y, &text, style);
     }
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        tr4(
-            app.locale,
-            "[↑/↓]选择  [Enter]确认  [Esc]继续对局",
-            "[↑/↓]選擇  [Enter]確認  [Esc]繼續對局",
-            "[Up/Dn]Select  [Enter]Confirm  [Esc]Resume",
-            "[↑/↓]選択  [Enter]決定  [Esc]再開",
-        ),
-        Style::default().fg(Color::DarkGray),
-    )));
-
-    frame.render_widget(
-        Paragraph::new(lines)
-            .alignment(Alignment::Center)
-            .wrap(Wrap { trim: true }),
-        inner,
-    );
+    if inner.height >= 2 {
+        draw_centered_text(
+            frame.buffer_mut(),
+            inner,
+            inner.y + inner.height - 1,
+            tr4(
+                app.locale,
+                "[↑/↓]选择  [Enter/A]确认  [Esc/B]继续对局",
+                "[↑/↓]選擇  [Enter/A]確認  [Esc/B]繼續對局",
+                "[Up/Dn]Select  [Enter/A]Confirm  [Esc/B]Resume",
+                "[↑/↓]選択  [Enter/A]決定  [Esc/B]再開",
+            ),
+            Style::default().fg(th.text_dim),
+        );
+    }
 }

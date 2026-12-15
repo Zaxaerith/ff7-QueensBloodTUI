@@ -11,8 +11,9 @@
 //!   the 22 official Card Carnival stages without modifying official data.
 
 use crate::app::{App, CodexFilter};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::storage::WORKSHOP_DRAFT_SLOTS;
+use crate::theme::ThemePalette;
 use crate::ui::render_status_bar;
 use crate::widgets::{
     board::{compute_board_geometry, render_replay_board_cell, render_replay_lane_score},
@@ -165,28 +166,28 @@ pub fn workshop_filtered_cards(
     ids
 }
 
-fn readiness_badge(r: WorkshopReadiness, locale: Locale) -> (&'static str, Color) {
+fn readiness_badge(
+    r: WorkshopReadiness,
+    locale: Locale,
+    th: &ThemePalette,
+) -> (&'static str, Color) {
     match (locale, r) {
-        (Locale::ZhCn, WorkshopReadiness::ShareablePuzzle) => {
-            ("可玩+可分享QBP1", Color::LightGreen)
-        }
-        (Locale::ZhCn, WorkshopReadiness::PlayablePuzzle) => ("可玩/可求解", Color::LightCyan),
-        (Locale::ZhCn, WorkshopReadiness::PlayablePositionOnly) => ("仅局面草稿", Color::Yellow),
-        (Locale::ZhCn, WorkshopReadiness::DraftIncomplete) => ("未完成草稿", Color::LightRed),
-        (Locale::ZhTw, WorkshopReadiness::ShareablePuzzle) => {
-            ("可玩+可分享QBP1", Color::LightGreen)
-        }
-        (Locale::ZhTw, WorkshopReadiness::PlayablePuzzle) => ("可玩/可求解", Color::LightCyan),
-        (Locale::ZhTw, WorkshopReadiness::PlayablePositionOnly) => ("僅局面草稿", Color::Yellow),
-        (Locale::ZhTw, WorkshopReadiness::DraftIncomplete) => ("未完成草稿", Color::LightRed),
-        (Locale::En, WorkshopReadiness::ShareablePuzzle) => ("SHAREABLE QBP1", Color::LightGreen),
-        (Locale::En, WorkshopReadiness::PlayablePuzzle) => ("PLAYABLE/SOLVE", Color::LightCyan),
-        (Locale::En, WorkshopReadiness::PlayablePositionOnly) => ("POSITION DRAFT", Color::Yellow),
-        (Locale::En, WorkshopReadiness::DraftIncomplete) => ("INCOMPLETE", Color::LightRed),
-        (Locale::Ja, WorkshopReadiness::ShareablePuzzle) => ("共有可 QBP1", Color::LightGreen),
-        (Locale::Ja, WorkshopReadiness::PlayablePuzzle) => ("試遊・解析可", Color::LightCyan),
-        (Locale::Ja, WorkshopReadiness::PlayablePositionOnly) => ("局面下書き", Color::Yellow),
-        (Locale::Ja, WorkshopReadiness::DraftIncomplete) => ("未完成下書き", Color::LightRed),
+        (Locale::ZhCn, WorkshopReadiness::ShareablePuzzle) => ("可玩+可分享QBP1", th.positive),
+        (Locale::ZhCn, WorkshopReadiness::PlayablePuzzle) => ("可玩/可求解", th.p1),
+        (Locale::ZhCn, WorkshopReadiness::PlayablePositionOnly) => ("仅局面草稿", th.warning),
+        (Locale::ZhCn, WorkshopReadiness::DraftIncomplete) => ("未完成草稿", th.negative),
+        (Locale::ZhTw, WorkshopReadiness::ShareablePuzzle) => ("可玩+可分享QBP1", th.positive),
+        (Locale::ZhTw, WorkshopReadiness::PlayablePuzzle) => ("可玩/可求解", th.p1),
+        (Locale::ZhTw, WorkshopReadiness::PlayablePositionOnly) => ("僅局面草稿", th.warning),
+        (Locale::ZhTw, WorkshopReadiness::DraftIncomplete) => ("未完成草稿", th.negative),
+        (Locale::En, WorkshopReadiness::ShareablePuzzle) => ("SHAREABLE QBP1", th.positive),
+        (Locale::En, WorkshopReadiness::PlayablePuzzle) => ("PLAYABLE/SOLVE", th.p1),
+        (Locale::En, WorkshopReadiness::PlayablePositionOnly) => ("POSITION DRAFT", th.warning),
+        (Locale::En, WorkshopReadiness::DraftIncomplete) => ("INCOMPLETE", th.negative),
+        (Locale::Ja, WorkshopReadiness::ShareablePuzzle) => ("共有可 QBP1", th.positive),
+        (Locale::Ja, WorkshopReadiness::PlayablePuzzle) => ("試遊・解析可", th.p1),
+        (Locale::Ja, WorkshopReadiness::PlayablePositionOnly) => ("局面下書き", th.warning),
+        (Locale::Ja, WorkshopReadiness::DraftIncomplete) => ("未完成下書き", th.negative),
     }
 }
 
@@ -327,7 +328,7 @@ fn render_workshop_header(
     compact: bool,
 ) {
     let th = app.theme.palette();
-    let (badge, badge_color) = readiness_badge(report.readiness, app.locale);
+    let (badge, badge_color) = readiness_badge(report.readiness, app.locale, &th);
     let side_txt = if app.workshop.edit_owner == Player::P1 {
         "P1"
     } else {
@@ -387,6 +388,7 @@ fn render_workshop_header(
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(th.border))
+            .style(Style::default().bg(th.panel_bg))
             .title(tr4(
                 app.locale,
                 " 可视化残局工坊 · [1-3]棋子 [P]放卡 [A]手牌 [+/-]地形 [V]DFS求解 [T]试玩 [E/I]QBP1 [O]克隆官关 ",
@@ -409,6 +411,7 @@ fn render_workshop_board(
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
         .border_style(Style::default().fg(th.border_focus))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr4(
             app.locale,
             " 3×5 残局编辑盘面（方向键/点击选格 · 1-3棋子 · P置卡 · +/-地形 · 0清空） ",
@@ -469,7 +472,15 @@ fn render_workshop_board(
 
         let lane_rows = score.as_ref().map(|s| s.rows[r]).unwrap_or([0, 0]);
         let lane_bonuses = score.as_ref().map(|s| s.bonuses[r]).unwrap_or([0, 0]);
-        render_replay_lane_score(frame, col_chunks[0], r, Player::P1, lane_rows, lane_bonuses);
+        render_replay_lane_score(
+            frame,
+            col_chunks[0],
+            r,
+            Player::P1,
+            lane_rows,
+            lane_bonuses,
+            &th,
+        );
         render_replay_lane_score(
             frame,
             col_chunks[COLS + 1],
@@ -477,6 +488,7 @@ fn render_workshop_board(
             Player::P2,
             lane_rows,
             lane_bonuses,
+            &th,
         );
 
         for c in 0..COLS {
@@ -566,6 +578,7 @@ fn render_workshop_hands_dock(frame: &mut Frame, app: &App, area: Rect, compact:
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(truncate_ellipsis(&title, area.width as usize));
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -643,6 +656,7 @@ fn render_workshop_sidebar(
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr4(
             app.locale,
             " 格位检视 · 校验与求解 ",
@@ -743,13 +757,14 @@ fn render_workshop_sidebar(
                 .constraints([Constraint::Length(14), Constraint::Min(14)])
                 .split(chunks[0]);
             let spr = app.sprites.resolve(def);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 split[0],
                 &spr,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 &def.short_name,
             );
             frame.render_widget(
@@ -1224,20 +1239,21 @@ fn render_card_picker_modal(
                 .constraints([Constraint::Length(13), Constraint::Min(10)])
                 .split(r_parts[0]);
             let spr = app.sprites.resolve(def);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 hsplit[0],
                 &spr,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 &def.short_name,
             );
-            render_pattern_5x5(frame, hsplit[1], def, app.workshop.edit_owner);
+            render_pattern_5x5(frame, hsplit[1], def, app.workshop.edit_owner, &th);
         }
 
         let rarity_color = match def.rarity {
-            Rarity::Legendary => Color::Magenta,
+            Rarity::Legendary => th.replace_badge,
             Rarity::Standard => th.text_muted,
             Rarity::Token => th.p1,
         };

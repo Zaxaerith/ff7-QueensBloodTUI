@@ -114,6 +114,7 @@ fn to_color(rgb: Rgb) -> Color {
 /// - Otherwise uses crisp aspect-ratio-preserving nearest-neighbor downscaling whenever
 ///   `area.width >= 10 && area.height >= 5`.
 /// - Smoothly falls back to unicode-width-safe text on ultra-compact areas (e.g., `80×24`).
+#[allow(dead_code)]
 pub fn render_sprite(
     buf: &mut Buffer,
     area: Rect,
@@ -121,6 +122,32 @@ pub fn render_sprite(
     size: SpriteSize,
     mode: GraphicsMode,
     backdrop: BackdropMode,
+    fallback_label: &str,
+) {
+    render_sprite_on_bg(
+        buf,
+        area,
+        sprite,
+        size,
+        mode,
+        backdrop,
+        None,
+        fallback_label,
+    );
+}
+
+/// Like [`render_sprite`], but allows mounting a sprite over an explicit themed card matte
+/// (e.g. royal burgundy velvet `Rgb(38, 22, 30)`) so dark silhouettes pop cleanly without tinting
+/// any opaque sprite pixels.
+#[allow(clippy::too_many_arguments)]
+pub fn render_sprite_on_bg(
+    buf: &mut Buffer,
+    area: Rect,
+    sprite: &LoadedSprite,
+    size: SpriteSize,
+    mode: GraphicsMode,
+    backdrop: BackdropMode,
+    matte_override: Option<Color>,
     fallback_label: &str,
 ) {
     if area.width == 0 || area.height == 0 {
@@ -139,12 +166,15 @@ pub fn render_sprite(
 
     let native_cw = grid.width as u16;
     let native_ch = grid.height.div_ceil(2) as u16;
-    let bg_matte = backdrop.bg_color();
+    let (eff_backdrop, bg_matte) = match matte_override {
+        Some(c) if backdrop == BackdropMode::SubtleFrame => (BackdropMode::SubtleFrame, c),
+        _ => (backdrop, backdrop.bg_color()),
+    };
 
     if area.width >= native_cw && area.height >= native_ch {
         let ox = area.x + (area.width - native_cw) / 2;
         let oy = area.y + (area.height - native_ch) / 2;
-        blit_halfblock_native(buf, ox, oy, grid, backdrop, bg_matte);
+        blit_halfblock_native(buf, ox, oy, grid, eff_backdrop, bg_matte);
         return;
     }
 
@@ -163,7 +193,16 @@ pub fn render_sprite(
     let dst_ch = dst_px_h.div_ceil(2) as u16;
     let ox = area.x + area.width.saturating_sub(dst_cw) / 2;
     let oy = area.y + area.height.saturating_sub(dst_ch) / 2;
-    blit_halfblock_scaled(buf, ox, oy, grid, dst_px_w, dst_px_h, backdrop, bg_matte);
+    blit_halfblock_scaled(
+        buf,
+        ox,
+        oy,
+        grid,
+        dst_px_w,
+        dst_px_h,
+        eff_backdrop,
+        bg_matte,
+    );
 }
 
 fn compute_scaled_pixel_dims(src_w: usize, src_h: usize, area: Rect) -> (usize, usize) {

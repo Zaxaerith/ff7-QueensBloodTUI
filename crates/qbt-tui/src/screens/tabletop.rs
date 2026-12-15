@@ -7,7 +7,7 @@ use crate::app::{
     App, HotseatCurtain, HotseatCurtainReason, MatchKind, PlayInputState, difficulty_label,
 };
 use crate::presenter::BannerSpec;
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::screens::daily::daily_medal_badge;
 use crate::ui::render_status_bar;
 use crate::widgets::{
@@ -15,13 +15,14 @@ use crate::widgets::{
     inspector::render_inspector, tr, tr4, truncate_ellipsis, truncate_width,
 };
 use qbt_core::{
-    DraftStatus, GoldSaucerCatalog, Locale, Phase, Player, Rarity, ScorePolicy, SurvivalMedal,
-    TournamentCatalog, format_daily_date, generate_daily_challenge, score_breakdown_with_catalog,
+    DraftStatus, GoldSaucerCatalog, Locale, Phase, Placement, Player, Rarity, ScorePolicy,
+    SurvivalMedal, TournamentCatalog, format_daily_date, generate_daily_challenge,
+    score_breakdown_with_catalog,
 };
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Clear, Paragraph},
 };
@@ -290,7 +291,7 @@ fn render_presentation_banner(frame: &mut Frame, app: &App, board_area: Rect, ba
         )),
         Line::from(Span::styled(
             truncate_ellipsis(&banner.subtitle, inner.width as usize),
-            Style::default().fg(Color::White),
+            Style::default().fg(th.text),
         )),
     ];
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), inner);
@@ -606,12 +607,12 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
                     app.game.hands[1].len(),
                 ),
             },
-            Style::default().fg(Color::Gray),
+            Style::default().fg(th.text_muted),
         ),
     ];
 
     if app.game.no_turn_draw {
-        spans.push(Span::styled(" │ ", Style::default().fg(Color::DarkGray)));
+        spans.push(Span::styled(" │ ", Style::default().fg(th.text_dim)));
         spans.push(Span::styled(
             tr4(
                 app.locale,
@@ -621,16 +622,16 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
                 "[ドロー無]",
             ),
             Style::default()
-                .fg(Color::LightMagenta)
+                .fg(th.replace_badge)
                 .add_modifier(Modifier::BOLD),
         ));
     }
 
     if area.width >= 104 {
-        spans.push(Span::styled(" │ ", Style::default().fg(Color::DarkGray)));
+        spans.push(Span::styled(" │ ", Style::default().fg(th.text_dim)));
         spans.push(Span::styled(
             app.locale.code(),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         ));
     }
 
@@ -735,6 +736,7 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(mode_title);
     frame.render_widget(Paragraph::new(Line::from(spans)).block(block), area);
 }
@@ -826,7 +828,7 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             chunks[0],
             chunks[0].y,
             &truncate_ellipsis(&line, chunks[0].width as usize),
-            Style::default().fg(Color::LightCyan),
+            Style::default().fg(th.accent_alt),
         );
     }
 
@@ -853,7 +855,7 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         chunks[0],
         hint_y,
         hint_text,
-        Style::default().fg(Color::Gray),
+        Style::default().fg(th.text_muted),
     );
 
     let hand = app.game.hands[actor.index()].clone();
@@ -896,13 +898,13 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             };
             let card_name = app.card_name(card_id);
             let border_color = if is_marked {
-                Color::LightYellow
+                th.border_focus
             } else if is_cursor {
-                Color::LightCyan
-            } else if def.rarity == Rarity::Legendary {
-                Color::Magenta
+                th.p1
+            } else if def.rarity == Rarity::Legendary || def.placement == Placement::Replace {
+                th.replace_badge
             } else {
-                Color::DarkGray
+                th.border
             };
             let border_type = if is_cursor || is_marked {
                 BorderType::Double
@@ -916,15 +918,21 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 tr(app.locale, " 保留 ", " KEEP ")
             };
             let status_color = if is_marked {
-                Color::LightYellow
+                th.border_focus
             } else {
-                Color::DarkGray
+                th.text_dim
+            };
+            let card_bg = if is_marked || is_cursor {
+                th.select_bg
+            } else {
+                th.card_matte
             };
 
             let c_block = Block::default()
                 .borders(Borders::ALL)
                 .border_type(border_type)
                 .border_style(Style::default().fg(border_color))
+                .style(Style::default().bg(card_bg))
                 .title(format!(" [{}] {} ", i + 1, cost_short(def)))
                 .title_bottom(
                     Line::from(Span::styled(
@@ -946,13 +954,14 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 if c_inner.width >= 12 && c_inner.height >= 8 {
                     let spr_area = Rect::new(c_inner.x, c_inner.y, c_inner.width, 6);
                     let spr = app.sprites.resolve(def);
-                    render_sprite(
+                    render_sprite_on_bg(
                         frame.buffer_mut(),
                         spr_area,
                         &spr,
                         SpriteSize::Mini12,
                         app.graphics,
                         app.backdrop,
+                        Some(card_bg),
                         &def.short_name,
                     );
                     draw_centered_text(
@@ -961,11 +970,12 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                         c_inner.y + 6,
                         &card_name,
                         Style::default()
-                            .fg(if is_marked {
-                                Color::LightYellow
+                            .fg(if is_marked || is_cursor {
+                                th.select_fg
                             } else {
-                                Color::White
+                                th.text
                             })
+                            .bg(card_bg)
                             .add_modifier(Modifier::BOLD),
                     );
                     draw_centered_text(
@@ -973,29 +983,29 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                         c_inner,
                         c_inner.y + 7,
                         &format!("PWR {}", def.power),
-                        Style::default().fg(Color::LightCyan),
+                        Style::default().fg(th.p1).bg(card_bg),
                     );
                 } else {
                     let mut lines = vec![Line::from(Span::styled(
                         truncate_width(&card_name, c_inner.width as usize),
                         Style::default()
-                            .fg(if is_marked {
-                                Color::LightYellow
+                            .fg(if is_marked || is_cursor {
+                                th.select_fg
                             } else {
-                                Color::White
+                                th.text
                             })
                             .add_modifier(Modifier::BOLD),
                     ))];
                     if c_inner.height >= 2 {
                         lines.push(Line::from(Span::styled(
                             format!("PWR {}", def.power),
-                            Style::default().fg(Color::LightCyan),
+                            Style::default().fg(th.p1),
                         )));
                     }
                     if c_inner.height >= 3 {
                         lines.push(Line::from(Span::styled(
                             truncate_width(&def.short_name, c_inner.width as usize),
-                            Style::default().fg(Color::DarkGray),
+                            Style::default().fg(th.text_muted),
                         )));
                     }
                     let y_pad = c_inner.height.saturating_sub(lines.len() as u16) / 2;
@@ -1016,9 +1026,9 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 let tag_y = card_rect.y + card_rect.height;
                 if tag_y < chunks[1].y + chunks[1].height {
                     let (tag, color) = if is_marked {
-                        (tr(app.locale, "▲ 待换", "▲ SWAP"), Color::LightYellow)
+                        (tr(app.locale, "▲ 待换", "▲ SWAP"), th.border_focus)
                     } else {
-                        (tr(app.locale, "▲ 检视", "▲ VIEW"), Color::LightCyan)
+                        (tr(app.locale, "▲ 检视", "▲ VIEW"), th.p1)
                     };
                     draw_centered_text(
                         frame.buffer_mut(),
@@ -1032,39 +1042,60 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         }
     }
 
-    let btn_w = chunks[2].width.min(34);
-    let btn_x = chunks[2].x + chunks[2].width.saturating_sub(btn_w) / 2;
-    let btn_rect = Rect::new(btn_x, chunks[2].y, btn_w, 3);
-    app.hit_map.mulligan_btn_confirm = Some(btn_rect);
-
-    let confirm_label = if swapped == 0 {
-        tr(
+    let all_marked = app.mulligan_marks.iter().take(hand.len()).all(|&m| m);
+    let toggle_all_label = if all_marked {
+        tr4(
             app.locale,
-            "[Enter] 保留全部手牌 · 开局",
-            "[Enter] Keep Hand · Start",
+            "[A] 清空勾选",
+            "[A] 清空勾選",
+            "[A] Clear All",
+            "[A] 全解除",
         )
     } else {
-        tr(
+        tr4(
             app.locale,
-            "[Enter] 确认换牌 · 进入对局",
-            "[Enter] Commit Mulligan",
+            "[A] 全选换牌",
+            "[A] 全選換牌",
+            "[A] Select All",
+            "[A] 全選択",
         )
     };
-    let btn_block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::LightGreen));
-    let btn_inner = btn_block.inner(btn_rect);
-    frame.render_widget(btn_block, btn_rect);
-    draw_centered_text(
-        frame.buffer_mut(),
-        btn_inner,
-        btn_inner.y,
-        confirm_label,
-        Style::default()
-            .fg(Color::LightGreen)
-            .add_modifier(Modifier::BOLD),
+    let confirm_label = if swapped == 0 {
+        tr4(
+            app.locale,
+            "[Enter] 保留开局",
+            "[Enter] 保留開局",
+            "[Enter] Keep & Start",
+            "[Enter] そのまま開始",
+        )
+    } else {
+        tr4(
+            app.locale,
+            "[Enter] 确认换牌",
+            "[Enter] 確認換牌",
+            "[Enter] Commit Mulligan",
+            "[Enter] 交換して開始",
+        )
+    };
+    let btns = [
+        crate::widgets::button_bar::ButtonSpec::new(toggle_all_label, th.accent),
+        crate::widgets::button_bar::ButtonSpec::new(confirm_label, th.positive),
+    ];
+    let bar_w = chunks[2].width.min(54);
+    let bar_x = chunks[2].x + chunks[2].width.saturating_sub(bar_w) / 2;
+    let bar_area = Rect::new(bar_x, chunks[2].y, bar_w, chunks[2].height.min(3));
+    let rects = crate::widgets::button_bar::render_button_bar(
+        frame,
+        bar_area,
+        &btns,
+        app.mulligan_btn_cursor,
+        app.mulligan_focus_buttons,
+        crate::widgets::button_bar::ButtonOrientation::Horizontal,
+        1,
+        &th,
     );
+    app.hit_map.mulligan_btn_toggle_all = rects.first().copied();
+    app.hit_map.mulligan_btn_confirm = rects.get(1).copied();
 }
 
 fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) {
@@ -1188,11 +1219,11 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 "行  P1战力 加分 得分 │ 得分 加分 P2战力",
                 "Ln  P1 Pwr  Bon  Pts │ Pts  Bon  P2 Pwr",
             ),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_muted),
         )),
         Line::from(Span::styled(
             "─────────────────────┼────────────────────",
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.border_subtle),
         )),
     ];
 
@@ -1207,18 +1238,14 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         let p1_win = p1_pow > p2_pow;
         let p2_win = p2_pow > p1_pow;
         let p1_style = if p1_win {
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD)
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(Color::DarkGray)
+            Style::default().fg(th.text_dim)
         };
         let p2_style = if p2_win {
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD)
+            Style::default().fg(th.p2).add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(Color::DarkGray)
+            Style::default().fg(th.text_dim)
         };
 
         let p1_b_str = if p1_bon != 0 {
@@ -1235,12 +1262,12 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         let p2_mark = if p2_win { "<" } else { " " };
 
         table_lines.push(Line::from(vec![
-            Span::styled(format!("L{} ", r + 1), Style::default().fg(Color::Gray)),
+            Span::styled(format!("L{} ", r + 1), Style::default().fg(th.text_muted)),
             Span::styled(
                 format!("{p1_pow:>4}  {p1_b_str} {p1_aw:>3}{p1_mark}"),
                 p1_style,
             ),
-            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" │ ", Style::default().fg(th.border_subtle)),
             Span::styled(
                 format!("{p2_mark}{p2_aw:<3} {p2_b_str}  {p2_pow:<4}"),
                 p2_style,
@@ -1250,27 +1277,27 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
 
     table_lines.push(Line::from(Span::styled(
         "─────────────────────┼────────────────────",
-        Style::default().fg(Color::DarkGray),
+        Style::default().fg(th.border_subtle),
     )));
 
     let diff = score.scores[0] - score.scores[1];
     table_lines.push(Line::from(vec![
         Span::styled(
             tr(app.locale, "总分  ", "TOTAL "),
-            Style::default().fg(Color::White),
+            Style::default().fg(th.text),
         ),
         Span::styled(
             format!("P1 {:>3}", score.scores[0]),
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         ),
-        Span::styled("   vs   ", Style::default().fg(Color::DarkGray)),
+        Span::styled("   vs   ", Style::default().fg(th.text_dim)),
         Span::styled(
-            format!("{:<3} AI", score.scores[1]),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+            format!(
+                "{:<3} {}",
+                score.scores[1],
+                if app.is_hotseat() { "P2" } else { "AI" }
+            ),
+            Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
         ),
         Span::styled(format!(" ({diff:+})"), Style::default().fg(banner_color)),
     ]));
@@ -1282,7 +1309,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 "[!] 触发「赢家通吃」计分规则",
                 "[!] Winner-Takes-Both scoring active",
             ),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(th.accent),
         )));
     }
 
@@ -1305,12 +1332,12 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                     tr(app.locale, "生存战累计分", "Survival Total")
                 ),
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             )));
         }
         if let Some(date) = rw.daily_date {
-            let (badge, badge_color) = daily_medal_badge(rw.daily_medal, app.locale);
+            let (badge, badge_color) = daily_medal_badge(rw.daily_medal, app.locale, &th);
             let best_tag = if rw.daily_is_new_best {
                 tr4(
                     app.locale,
@@ -1369,7 +1396,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                     ),
                 ),
                 Style::default()
-                    .fg(Color::LightGreen)
+                    .fg(th.positive)
                     .add_modifier(Modifier::BOLD),
             )));
         }
@@ -1404,7 +1431,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                     ),
                 },
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             )));
         }
@@ -1435,7 +1462,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             table_lines.push(Line::from(Span::styled(
                 truncate_ellipsis(&txt, sections[1].width as usize),
                 Style::default()
-                    .fg(Color::LightGreen)
+                    .fg(th.positive)
                     .add_modifier(Modifier::BOLD),
             )));
         }
@@ -1444,7 +1471,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             let line_txt = format!("「{quote}」 — {speaker}");
             table_lines.push(Line::from(Span::styled(
                 truncate_ellipsis(&line_txt, sections[1].width as usize),
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(th.accent_alt),
             )));
         }
     }
@@ -1454,36 +1481,24 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         sections[1],
     );
 
-    let gap: u16 = 1;
-    let btn_w = sections[2].width.saturating_sub(gap * 2) / 3;
-    let total_w = btn_w * 3 + gap * 2;
-    let bx = sections[2].x + sections[2].width.saturating_sub(total_w) / 2;
-
-    let r_rematch = Rect::new(bx, sections[2].y, btn_w, 3);
-    let r_replay = Rect::new(bx + btn_w + gap, sections[2].y, btn_w, 3);
-    let r_menu = Rect::new(bx + (btn_w + gap) * 2, sections[2].y, btn_w, 3);
-    app.hit_map.finished_btn_rematch = Some(r_rematch);
-    app.hit_map.finished_btn_replay = Some(r_replay);
-    app.hit_map.finished_btn_menu = Some(r_menu);
-
     let primary_lbl = match &app.match_kind {
         MatchKind::Tournament { .. } => {
             if rewards.as_ref().is_some_and(|r| r.tournament_can_advance) {
-                tr(app.locale, "[Ent] 晋级下轮", "[Ent] Next Rnd")
+                tr(app.locale, "[R] 晋级下轮", "[R] Next Rnd")
             } else if rewards
                 .as_ref()
                 .is_some_and(|r| r.tournament_can_exhibition)
             {
-                tr(app.locale, "[Ent] 红十三EX", "[Ent] Red XIII")
+                tr(app.locale, "[R] 红十三EX", "[R] Red XIII")
             } else if rewards.as_ref().is_some_and(|r| r.tournament_can_retry) {
-                tr(app.locale, "[Ent] 重赛重试", "[Ent] Retry")
+                tr(app.locale, "[R] 重赛重试", "[R] Retry")
             } else {
-                tr(app.locale, "[Ent] 新届锦标", "[Ent] New Run")
+                tr(app.locale, "[R] 新届锦标", "[R] New Run")
             }
         }
         MatchKind::GoldSaucerSurvival { .. } => {
             if rewards.as_ref().is_some_and(|r| r.survival_can_advance) {
-                tr(app.locale, "[Ent] 下轮生存", "[Ent] Next Rnd")
+                tr(app.locale, "[R] 下轮生存", "[R] Next Rnd")
             } else {
                 tr(app.locale, "[R] 再战生存", "[R] Retry Run")
             }
@@ -1499,23 +1514,36 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             if rewards.as_ref().is_some_and(|r| r.draft_can_advance) {
                 tr4(
                     app.locale,
-                    "[Ent] 下一战",
-                    "[Ent] 下一戰",
-                    "[Ent] Next Match",
-                    "[Ent] 次の対戦",
+                    "[R] 下一战",
+                    "[R] 下一戰",
+                    "[R] Next Match",
+                    "[R] 次の対戦",
                 )
             } else {
                 tr4(
                     app.locale,
-                    "[Ent] 轮抽大厅",
-                    "[Ent] 輪抽大廳",
-                    "[Ent] Draft Hub",
-                    "[Ent] ドラフトへ",
+                    "[R] 轮抽大厅",
+                    "[R] 輪抽大廳",
+                    "[R] Draft Hub",
+                    "[R] ドラフトへ",
                 )
             }
         }
-        _ => tr(app.locale, "[R] 再来一局", "[R] Rematch"),
+        _ => tr4(
+            app.locale,
+            "[R] 再来一局",
+            "[R] 再來一局",
+            "[R] Rematch",
+            "[R] 再戦",
+        ),
     };
+    let replay_lbl = tr4(
+        app.locale,
+        "[V] 本局回放",
+        "[V] 本局回放",
+        "[V] Replay",
+        "[V] リプレイ",
+    );
     let back_lbl = match &app.match_kind {
         MatchKind::Tournament { .. } => tr(app.locale, "[H] 锦标赛树", "[H] Bracket"),
         MatchKind::GoldSaucerChallenge { .. } | MatchKind::GoldSaucerSurvival { .. } => {
@@ -1535,44 +1563,31 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             "[H] Draft Hub",
             "[H] ドラフト",
         ),
-        _ => tr(app.locale, "[H] 回主菜单", "[H] Menu"),
+        _ => tr4(
+            app.locale,
+            "[H] 回主菜单",
+            "[H] 回主選單",
+            "[H] Menu",
+            "[H] ロビー",
+        ),
     };
 
-    draw_overlay_button(
+    let fin_btns = [
+        crate::widgets::button_bar::ButtonSpec::new(primary_lbl, th.accent),
+        crate::widgets::button_bar::ButtonSpec::new(replay_lbl, th.accent_alt),
+        crate::widgets::button_bar::ButtonSpec::new(back_lbl, th.text),
+    ];
+    let fin_rects = crate::widgets::button_bar::render_button_bar(
         frame,
-        r_rematch,
-        primary_lbl,
-        BorderType::Double,
-        Color::LightYellow,
+        sections[2],
+        &fin_btns,
+        app.finished_cursor,
+        true,
+        crate::widgets::button_bar::ButtonOrientation::Horizontal,
+        1,
+        &th,
     );
-    draw_overlay_button(
-        frame,
-        r_replay,
-        tr(app.locale, "[V] 本局回放", "[V] Replay"),
-        BorderType::Rounded,
-        Color::LightCyan,
-    );
-    draw_overlay_button(frame, r_menu, back_lbl, BorderType::Rounded, Color::Gray);
-}
-
-fn draw_overlay_button(
-    frame: &mut Frame,
-    rect: Rect,
-    label: &str,
-    border_type: BorderType,
-    color: Color,
-) {
-    let b = Block::default()
-        .borders(Borders::ALL)
-        .border_type(border_type)
-        .border_style(Style::default().fg(color));
-    let inner = b.inner(rect);
-    frame.render_widget(b, rect);
-    draw_centered_text(
-        frame.buffer_mut(),
-        inner,
-        inner.y,
-        label,
-        Style::default().fg(color).add_modifier(Modifier::BOLD),
-    );
+    app.hit_map.finished_btn_rematch = fin_rects.first().copied();
+    app.hit_map.finished_btn_replay = fin_rects.get(1).copied();
+    app.hit_map.finished_btn_menu = fin_rects.get(2).copied();
 }

@@ -13,6 +13,7 @@ pub mod honor;
 pub mod menu;
 pub mod replay;
 pub mod tabletop;
+pub mod title;
 pub mod tour;
 pub mod tournament;
 pub mod tutorial;

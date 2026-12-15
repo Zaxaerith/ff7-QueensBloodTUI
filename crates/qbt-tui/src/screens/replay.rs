@@ -7,7 +7,7 @@
 //!   and per-step `analyze_decision` recommended move & score delta.
 
 use crate::app::{App, ReplaySession};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
 use crate::ui::render_status_bar;
 use crate::widgets::{
     board::{compute_board_geometry, render_replay_board_cell, render_replay_lane_score},
@@ -22,7 +22,7 @@ use qbt_core::{
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Paragraph, Wrap},
 };
@@ -133,6 +133,7 @@ fn render_replay_header(
     }
     track.push(']');
 
+    let th = app.theme.palette();
     let coach_badge = if session.coach_enabled {
         let acc = session
             .coach_report
@@ -142,13 +143,13 @@ fn render_replay_header(
         Span::styled(
             format!("[A:{acc}]"),
             Style::default()
-                .fg(Color::LightGreen)
+                .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         )
     } else {
         Span::styled(
             tr(app.locale, "[A]AI复盘", "[A]Coach"),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(th.accent),
         )
     };
 
@@ -158,14 +159,12 @@ fn render_replay_header(
                 " [T:Top5 {}]",
                 search_mode_label(app.multipv_search_mode, app.locale)
             ),
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         )
     } else {
         Span::styled(
             tr4(app.locale, " [T]Top5", " [T]Top5", " [T]Top5", " [T]Top5"),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         )
     };
 
@@ -173,29 +172,25 @@ fn render_replay_header(
         Span::styled(
             format!(" {} {step}/{max_step} ", tr(app.locale, "步", "S")),
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(track, Style::default().fg(Color::LightCyan)),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(track, Style::default().fg(th.p1)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!("P1 {:>2}", scores[0]),
-            Style::default()
-                .fg(Color::LightCyan)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         ),
-        Span::raw(" vs "),
+        Span::styled(" vs ", Style::default().fg(th.text_dim)),
         Span::styled(
             format!("{:<2} AI", scores[1]),
-            Style::default()
-                .fg(Color::LightRed)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
         coach_badge,
         mpv_badge,
-        Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
-        Span::styled(cmd_text, Style::default().fg(Color::White)),
+        Span::styled(" │ ", Style::default().fg(th.text_dim)),
+        Span::styled(cmd_text, Style::default().fg(th.text)),
     ]);
 
     if compact {
@@ -221,7 +216,8 @@ fn render_replay_header(
         };
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray))
+            .border_style(Style::default().fg(th.border))
+            .style(Style::default().bg(th.panel_bg))
             .title(title_str);
         frame.render_widget(Paragraph::new(line).block(block), area);
     }
@@ -265,10 +261,12 @@ fn render_replay_board(
     played_cell: Option<(usize, usize)>,
     cursor: (usize, usize),
 ) {
+    let th = app.theme.palette();
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .border_style(Style::default().fg(Color::White))
+        .border_style(Style::default().fg(th.border_focus))
+        .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
             " 回放棋盘 (3×5 等高网格 · 点击格查看卡牌) ",
@@ -295,7 +293,7 @@ fn render_replay_board(
                 Rect::new(col_x, header_y, geom.cell_w, 1),
                 header_y,
                 &format!("C{}", c + 1),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             );
         }
     }
@@ -330,6 +328,7 @@ fn render_replay_board(
             Player::P1,
             score.rows[r],
             score.bonuses[r],
+            &th,
         );
         render_replay_lane_score(
             frame,
@@ -338,6 +337,7 @@ fn render_replay_board(
             Player::P2,
             score.rows[r],
             score.bonuses[r],
+            &th,
         );
 
         for c in 0..COLS {
@@ -362,13 +362,15 @@ fn render_replay_sidebar(
     played_cell: Option<(usize, usize)>,
     compact: bool,
 ) {
+    let th = app.theme.palette();
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(if session.coach_enabled {
-            Color::LightCyan
+            th.border_focus
         } else {
-            Color::DarkGray
+            th.border
         }))
+        .style(Style::default().bg(th.panel_bg))
         .title(if session.coach_enabled {
             tr(
                 app.locale,
@@ -473,29 +475,32 @@ fn render_replay_sidebar(
                     app.card_name(def.id),
                     Style::default()
                         .fg(if placed.owner == Player::P1 {
-                            Color::LightCyan
+                            th.p1
                         } else {
-                            Color::LightRed
+                            th.p2
                         })
                         .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     format!(" ({})", cost_label(def, app.locale)),
-                    Style::default().fg(Color::Yellow),
+                    Style::default().fg(th.accent),
                 ),
             ]),
-            Line::from(format!(
-                "{}: {} (Base {})",
-                tr(app.locale, "当前战力", "Power"),
-                placed.power,
-                def.power
+            Line::from(Span::styled(
+                format!(
+                    "{}: {} (Base {})",
+                    tr(app.locale, "当前战力", "Power"),
+                    placed.power,
+                    def.power
+                ),
+                Style::default().fg(th.text),
             )),
             Line::from(Span::styled(
                 truncate_ellipsis(
                     &card_ability_inline(def, app.catalog, app.locale),
                     chunks[0].width.saturating_sub(2) as usize * 2,
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_muted),
             )),
         ];
 
@@ -505,13 +510,14 @@ fn render_replay_sidebar(
                 .constraints([Constraint::Length(14), Constraint::Min(14)])
                 .split(chunks[0]);
             let spr = app.sprites.resolve(def);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 split[0],
                 &spr,
                 SpriteSize::Mini12,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 &def.short_name,
             );
             frame.render_widget(
@@ -536,7 +542,7 @@ fn render_replay_sidebar(
                     score.rows[2][0],
                     score.rows[2][1],
                 ),
-                Style::default().fg(Color::White),
+                Style::default().fg(th.text),
             )),
             Line::from(Span::styled(
                 tr(
@@ -544,7 +550,7 @@ fn render_replay_sidebar(
                     "按 [←/→] 步进，按 [A] 开启真实 AI Coach 复盘分析",
                     "Use [Lt/Rt] to step, press [A] for live AI Coach review",
                 ),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             )),
         ];
         frame.render_widget(
@@ -556,7 +562,7 @@ fn render_replay_sidebar(
     // 2. Step Rule Events Stream
     let ev_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border_subtle))
         .title(format!(
             " {} ({}) ",
             tr(app.locale, "本步结算事件", "Step Events"),
@@ -569,7 +575,7 @@ fn render_replay_sidebar(
         let ev_lines: Vec<Line> = if events.is_empty() {
             vec![Line::from(Span::styled(
                 tr(app.locale, "（本步无规则事件）", "(No rule events)"),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_dim),
             ))]
         } else {
             events
@@ -584,7 +590,7 @@ fn render_replay_sidebar(
     // 3. Collapsed AI Coach Prompt Box
     let coach_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border_subtle))
         .title(tr(
             app.locale,
             " AI Coach 复盘 [按 A 启动] ",
@@ -600,7 +606,7 @@ fn render_replay_sidebar(
                     "按 [A] 扫描全盘准确度、Top 3 关键失误与本步最佳推荐行动",
                     "Press [A] for accuracy %, Top 3 blunders & step recommendation",
                 ),
-                Style::default().fg(Color::Yellow),
+                Style::default().fg(th.accent),
             )),
             Line::from(Span::styled(
                 format!(
@@ -615,7 +621,7 @@ fn render_replay_sidebar(
                     score.rows[2][0],
                     score.rows[2][1],
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(th.text_muted),
             )),
         ];
         frame.render_widget(
@@ -637,6 +643,7 @@ fn render_card_or_events_compact(
     if area.height == 0 || area.width == 0 {
         return;
     }
+    let th = app.theme.palette();
     let focus_coord = played_cell.unwrap_or(cursor);
     let mut lines = Vec::new();
     if let Some(placed) = &game.board[focus_coord.0][focus_coord.1].card
@@ -647,15 +654,15 @@ fn render_card_or_events_compact(
                 app.card_name(def.id),
                 Style::default()
                     .fg(if placed.owner == Player::P1 {
-                        Color::LightCyan
+                        th.p1
                     } else {
-                        Color::LightRed
+                        th.p2
                     })
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!(" ({} P:{})", cost_label(def, app.locale), placed.power),
-                Style::default().fg(Color::Yellow),
+                Style::default().fg(th.accent),
             ),
         ]));
     }
@@ -666,16 +673,17 @@ fn render_card_or_events_compact(
     if lines.is_empty() {
         lines.push(Line::from(Span::styled(
             tr(app.locale, "（本步无规则事件）", "(No rule events)"),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         )));
     }
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), area);
 }
 
 fn render_ai_coach_panel(frame: &mut Frame, app: &mut App, area: Rect, session: &ReplaySession) {
+    let th = app.theme.palette();
     let block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::LightCyan))
+        .border_style(Style::default().fg(th.border_focus))
         .title(tr(
             app.locale,
             " ★ AI Coach 全盘与单步分析 ",
@@ -703,7 +711,8 @@ fn render_ai_coach_panel(frame: &mut Frame, app: &mut App, area: Rect, session: 
                 app.locale,
                 "未找到可扫描的 P1 决策步。",
                 "No scannable P1 decision steps found.",
-            )),
+            ))
+            .style(Style::default().fg(th.text_muted)),
             v[0],
         );
     }
@@ -711,7 +720,7 @@ fn render_ai_coach_panel(frame: &mut Frame, app: &mut App, area: Rect, session: 
     // 2. Current step `analyze_decision` comparison
     let step_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border_subtle))
         .title(format!(
             " {} #{} ",
             tr(app.locale, "本步决策诊断", "Step Analysis"),
@@ -729,7 +738,7 @@ fn render_ai_coach_panel(frame: &mut Frame, app: &mut App, area: Rect, session: 
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     msg.clone(),
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(th.text_dim),
                 )))
                 .wrap(Wrap { trim: true }),
                 s_in,
@@ -743,7 +752,7 @@ fn render_ai_coach_panel(frame: &mut Frame, app: &mut App, area: Rect, session: 
                         "切换至已落牌/过牌步即可查看推荐行动与评分差。",
                         "Step to any Play/Pass turn to inspect recommended move & score delta.",
                     ),
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(th.text_dim),
                 )))
                 .wrap(Wrap { trim: true }),
                 s_in,
@@ -762,13 +771,14 @@ fn render_coach_summary(
     if area.height == 0 || area.width == 0 {
         return;
     }
+    let th = app.theme.palette();
 
     let acc_color = if report.accuracy_percent >= 85.0 {
-        Color::LightGreen
+        th.positive
     } else if report.accuracy_percent >= 65.0 {
-        Color::Yellow
+        th.accent
     } else {
-        Color::LightRed
+        th.negative
     };
 
     let head = Line::from(vec![
@@ -786,7 +796,7 @@ fn render_coach_summary(
                 report.scanned_moves,
                 tr(app.locale, "步", "moves")
             ),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         ),
     ]);
     frame.render_widget(
@@ -806,7 +816,7 @@ fn render_coach_summary(
                     "★ 本局发挥稳健，未发现明显失误或大转折点！",
                     "★ Solid play — no major blunders or turning points!",
                 ),
-                Style::default().fg(Color::LightGreen),
+                Style::default().fg(th.positive),
             )))
             .wrap(Wrap { trim: true }),
             Rect::new(area.x, area.y + 1, area.width, area.height - 1),
@@ -821,11 +831,11 @@ fn render_coach_summary(
         app.hit_map.replay_coach_moments.push((m.step, row_rect));
 
         let (grade_lbl, grade_color) = match m.grade {
-            CoachMomentGrade::Blunder => (tr(app.locale, "大失误", "BLUND"), Color::LightRed),
-            CoachMomentGrade::Inaccuracy => (tr(app.locale, "缓手", "INACC"), Color::Yellow),
-            CoachMomentGrade::TurningPoint => (tr(app.locale, "转折", "TURN"), Color::LightCyan),
+            CoachMomentGrade::Blunder => (tr(app.locale, "大失误", "BLUND"), th.negative),
+            CoachMomentGrade::Inaccuracy => (tr(app.locale, "缓手", "INACC"), th.warning),
+            CoachMomentGrade::TurningPoint => (tr(app.locale, "转折", "TURN"), th.p1),
         };
-        let active_mark = if m.step == current_step { ">" } else { " " };
+        let active_mark = if m.step == current_step { "▶" } else { " " };
         let best_str = format_bot_action(m.best_action, m.best_card_id, app);
         let text = format!(
             "{active_mark}[{}] S{} {grade_lbl} -{:.1} → {best_str}",
@@ -835,21 +845,21 @@ fn render_coach_summary(
         );
         let style = if m.step == current_step {
             Style::default()
-                .fg(grade_color)
-                .add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
+                .fg(th.select_fg)
+                .bg(th.select_bg)
+                .add_modifier(Modifier::BOLD)
         } else {
             Style::default().fg(grade_color)
         };
-        frame.buffer_mut().set_string(
-            area.x,
-            y,
-            truncate_ellipsis(&text, area.width as usize),
-            style,
+        frame.render_widget(
+            Paragraph::new(truncate_ellipsis(&text, area.width as usize)).style(style),
+            row_rect,
         );
     }
 }
 
 fn render_step_analysis(frame: &mut Frame, app: &App, area: Rect, analysis: &ReplayAnalysis) {
+    let th = app.theme.palette();
     let actual_str = format_bot_action(analysis.actual.action, analysis.actual.card_id, app);
     let actual_sc = analysis
         .actual
@@ -860,13 +870,16 @@ fn render_step_analysis(frame: &mut Frame, app: &App, area: Rect, analysis: &Rep
     let mut lines = vec![Line::from(vec![
         Span::styled(
             tr(app.locale, "实际: ", "Act: "),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_dim),
         ),
         Span::styled(
             truncate_ellipsis(&actual_str, area.width.saturating_sub(14) as usize),
-            Style::default().fg(Color::White),
+            Style::default().fg(th.text),
         ),
-        Span::styled(format!(" ({actual_sc})"), Style::default().fg(Color::Gray)),
+        Span::styled(
+            format!(" ({actual_sc})"),
+            Style::default().fg(th.text_muted),
+        ),
     ])];
 
     if let Some(ref rec) = analysis.recommended {
@@ -889,17 +902,17 @@ fn render_step_analysis(frame: &mut Frame, app: &App, area: Rect, analysis: &Rep
         lines.push(Line::from(vec![
             Span::styled(
                 tr(app.locale, "推荐: ", "Best: "),
-                Style::default().fg(Color::LightGreen),
+                Style::default().fg(th.positive),
             ),
             Span::styled(
                 truncate_ellipsis(&rec_str, area.width.saturating_sub(16) as usize),
                 Style::default()
-                    .fg(Color::LightYellow)
+                    .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!(" ({rec_sc}){delta_text}"),
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(th.p1),
             ),
         ]));
     }
@@ -907,7 +920,7 @@ fn render_step_analysis(frame: &mut Frame, app: &App, area: Rect, analysis: &Rep
     for hint in analysis.hints.iter().take(2) {
         lines.push(Line::from(Span::styled(
             format!("· {hint}"),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(th.text_muted),
         )));
     }
 
@@ -927,6 +940,7 @@ fn format_bot_action(action: BotAction, card_id: Option<CardId>, app: &App) -> S
 }
 
 fn format_rule_event_line(ev: &RuleEvent, app: &App) -> Line<'static> {
+    let th = app.theme.palette();
     let side = match ev.player {
         Some(Player::P1) => "P1 ",
         Some(Player::P2) => "AI ",
@@ -941,7 +955,7 @@ fn format_rule_event_line(ev: &RuleEvent, app: &App) -> Line<'static> {
     let (text, color) = match ev.kind {
         EventType::MatchStarted => (
             tr(app.locale, "对局开始", "Match started").to_string(),
-            Color::Gray,
+            th.text_muted,
         ),
         EventType::MulliganCommitted => (
             format!(
@@ -949,7 +963,7 @@ fn format_rule_event_line(ev: &RuleEvent, app: &App) -> Line<'static> {
                 tr(app.locale, "完成换牌", "Mulligan"),
                 ev.amount.unwrap_or(0)
             ),
-            Color::Yellow,
+            th.accent,
         ),
         EventType::CardPlayed => (
             format!(
@@ -957,9 +971,9 @@ fn format_rule_event_line(ev: &RuleEvent, app: &App) -> Line<'static> {
                 tr(app.locale, "打出", "Played")
             ),
             if ev.player == Some(Player::P1) {
-                Color::LightCyan
+                th.p1
             } else {
-                Color::LightRed
+                th.p2
             },
         ),
         EventType::CardSpawned => (
@@ -967,46 +981,46 @@ fn format_rule_event_line(ev: &RuleEvent, app: &App) -> Line<'static> {
                 "{side}+{} {card_tag}{coord}",
                 tr(app.locale, "衍生", "Spawned")
             ),
-            Color::Cyan,
+            th.accent_alt,
         ),
         EventType::CardDestroyed => (
             format!(
                 "{side}✕{} {card_tag}{coord}",
                 tr(app.locale, "摧毁", "Destroyed")
             ),
-            Color::LightRed,
+            th.negative,
         ),
         EventType::CardReplaced => (
             format!(
                 "{side}⇄{} {card_tag}{coord}",
                 tr(app.locale, "替换", "Replaced")
             ),
-            Color::Magenta,
+            th.replace_badge,
         ),
         EventType::PowerChanged | EventType::DerivedPowerChanged => (
             format!("{side}{card_tag}{coord} {:+}", ev.amount.unwrap_or(0)),
             if ev.amount.unwrap_or(0) >= 0 {
-                Color::LightGreen
+                th.positive
             } else {
-                Color::LightMagenta
+                th.replace_badge
             },
         ),
-        EventType::CardEnhanced => (format!("{side}↑{card_tag}{coord}"), Color::LightGreen),
-        EventType::CardEnfeebled => (format!("{side}↓{card_tag}{coord}"), Color::LightMagenta),
+        EventType::CardEnhanced => (format!("{side}↑{card_tag}{coord}"), th.positive),
+        EventType::CardEnfeebled => (format!("{side}↓{card_tag}{coord}"), th.replace_badge),
         EventType::PawnsClaimed => (
             format!(
                 "{side}{} R{}{coord}",
                 tr(app.locale, "占格", "Claim"),
                 ev.amount.unwrap_or(1)
             ),
-            Color::Yellow,
+            th.accent,
         ),
-        EventType::TurnPassed => (format!("{side}PASS"), Color::DarkGray),
+        EventType::TurnPassed => (format!("{side}PASS"), th.text_dim),
         EventType::MatchEnded => (
             tr(app.locale, "对局结束", "Match ended").to_string(),
-            Color::LightYellow,
+            th.border_focus,
         ),
-        _ => (format!("{side}{:?}{coord}", ev.kind), Color::DarkGray),
+        _ => (format!("{side}{:?}{coord}", ev.kind), th.text_dim),
     };
 
     Line::from(Span::styled(

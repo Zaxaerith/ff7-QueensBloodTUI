@@ -3,16 +3,17 @@
 //! card nameplate & ability text, structured live MovePreview bar, and color-coded event log.
 
 use crate::app::{App, PlayInputState};
-use crate::renderer::halfblock::{SpriteSize, render_sprite};
+use crate::renderer::halfblock::{SpriteSize, render_sprite_on_bg};
+use crate::theme::ThemePalette;
 use crate::widgets::{
     card_ability_inline, cost_label, multipv::render_multipv_panel, pattern5x5::render_pattern_5x5,
     tr4,
 };
-use qbt_core::{Locale, MovePreview, PlacedCard, Player, Rarity, localized_rarity};
+use qbt_core::{Locale, MovePreview, PlacedCard, Placement, Player, Rarity, localized_rarity};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph, Wrap},
 };
@@ -62,6 +63,7 @@ pub fn render_inspector(
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(th.border))
+        .style(Style::default().bg(th.panel_bg))
         .title(title);
     let inner = outer.inner(area);
     frame.render_widget(outer, area);
@@ -119,7 +121,7 @@ pub fn render_inspector(
                 "Move cursor to a card to inspect details",
                 "盤面や手札にカーソルを合わせて詳細確認",
             ))
-            .style(Style::default().fg(Color::DarkGray))
+            .style(Style::default().fg(th.text_dim))
             .wrap(Wrap { trim: true }),
             chunks[1],
         );
@@ -186,10 +188,11 @@ fn render_hero(
         return;
     }
 
+    let th = app.theme.palette();
     match mode {
         HeroMode::None => {}
         HeroMode::PatternOnly => {
-            render_pattern_5x5(frame, area, def, pattern_owner);
+            render_pattern_5x5(frame, area, def, pattern_owner, &th);
         }
         HeroMode::Detail32 | HeroMode::Detail24 | HeroMode::Mini12 => {
             let content_h = match mode {
@@ -234,16 +237,17 @@ fn render_hero(
                 .split(hero_rect);
 
             let sprite = app.sprites.resolve(def);
-            render_sprite(
+            render_sprite_on_bg(
                 frame.buffer_mut(),
                 split[0],
                 &sprite,
                 sprite_size,
                 app.graphics,
                 app.backdrop,
+                Some(th.card_matte),
                 &def.short_name,
             );
-            render_pattern_5x5(frame, split[2], def, pattern_owner);
+            render_pattern_5x5(frame, split[2], def, pattern_owner, &th);
         }
     }
 }
@@ -259,10 +263,11 @@ fn render_card_meta(
         return;
     }
 
+    let th = app.theme.palette();
     let rarity_color = match def.rarity {
-        Rarity::Legendary => Color::Magenta,
-        Rarity::Standard => Color::Gray,
-        Rarity::Token => Color::Cyan,
+        Rarity::Legendary => th.replace_badge,
+        Rarity::Standard => th.text_muted,
+        Rarity::Token => th.accent_alt,
     };
     let rarity_span = Span::styled(
         format!("[{}]", localized_rarity(def.rarity, app.locale)),
@@ -276,44 +281,45 @@ fn render_card_meta(
     );
 
     let cost_txt = cost_label(def, app.locale);
+    let cost_color = if def.placement == Placement::Replace {
+        th.replace_badge
+    } else {
+        th.accent
+    };
     let stats_line = if area.width >= 30 {
         Line::from(vec![
             rarity_span,
-            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" │ ", Style::default().fg(th.border_subtle)),
             Span::styled(
                 format!(
                     "{} {cost_txt}",
                     tr4(app.locale, "等级", "等級", "Rank", "ランク")
                 ),
-                Style::default().fg(Color::Yellow),
+                Style::default().fg(cost_color),
             ),
-            Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" │ ", Style::default().fg(th.border_subtle)),
             Span::styled(
                 format!(
                     "{} {}",
                     tr4(app.locale, "基础力量", "基礎力量", "Power", "パワー"),
                     def.power
                 ),
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.text).add_modifier(Modifier::BOLD),
             ),
         ])
     } else {
         Line::from(vec![
             rarity_span,
             Span::raw(" "),
-            Span::styled(cost_txt, Style::default().fg(Color::Yellow)),
-            Span::styled(" · ", Style::default().fg(Color::DarkGray)),
+            Span::styled(cost_txt, Style::default().fg(cost_color)),
+            Span::styled(" · ", Style::default().fg(th.text_dim)),
             Span::styled(
                 format!(
                     "{} {}",
                     tr4(app.locale, "力量", "力量", "PWR", "力"),
                     def.power
                 ),
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.text).add_modifier(Modifier::BOLD),
             ),
         ])
     };
@@ -326,12 +332,10 @@ fn render_card_meta(
         Line::from(vec![
             Span::styled(
                 app.card_name(def.id),
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(th.text).add_modifier(Modifier::BOLD),
             ),
             Span::raw(" "),
-            Span::styled(secondary_name, Style::default().fg(Color::DarkGray)),
+            Span::styled(secondary_name, Style::default().fg(th.text_muted)),
         ]),
         stats_line,
     ];
@@ -341,11 +345,7 @@ fn render_card_meta(
         && area.height >= 4
     {
         let diff = p.power - def.power;
-        let diff_color = if diff > 0 {
-            Color::LightGreen
-        } else {
-            Color::LightRed
-        };
+        let diff_color = if diff > 0 { th.positive } else { th.negative };
         lines.push(Line::from(vec![
             Span::styled(
                 tr4(
@@ -355,7 +355,7 @@ fn render_card_meta(
                     "Board Power: ",
                     "盤面パワー: ",
                 ),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(th.text_muted),
             ),
             Span::styled(
                 format!("{} ({:+})", p.power, diff),
@@ -366,7 +366,7 @@ fn render_card_meta(
 
     lines.push(Line::from(Span::styled(
         card_ability_inline(def, app.catalog, app.locale),
-        Style::default().fg(Color::LightCyan),
+        Style::default().fg(th.p1),
     )));
 
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), area);
@@ -376,6 +376,7 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
     if area.height == 0 || area.width == 0 {
         return;
     }
+    let th = app.theme.palette();
 
     let title = if preview.is_some() {
         format!(
@@ -404,9 +405,9 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
     let preview_block = Block::default()
         .borders(Borders::TOP)
         .border_style(Style::default().fg(if preview.is_some() {
-            Color::Yellow
+            th.accent
         } else {
-            Color::DarkGray
+            th.border_subtle
         }))
         .title(title);
     let p_inner = preview_block.inner(area);
@@ -421,39 +422,35 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
             Line::from(vec![
                 Span::styled(
                     tr4(app.locale, "总分 ", "總分 ", "Total ", "合計 "),
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(th.text_muted),
                 ),
                 Span::styled(
                     format!("{}→{}", p.scores_before[0], p.scores_after[0]),
-                    Style::default()
-                        .fg(Color::LightCyan)
-                        .add_modifier(Modifier::BOLD),
+                    Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     format!("({:+})", p.score_delta[0]),
                     Style::default().fg(if p.score_delta[0] >= 0 {
-                        Color::LightGreen
+                        th.positive
                     } else {
-                        Color::LightRed
+                        th.negative
                     }),
                 ),
-                Span::raw(" vs "),
+                Span::styled(" vs ", Style::default().fg(th.text_muted)),
                 Span::styled(
                     format!("{}→{}", p.scores_before[1], p.scores_after[1]),
-                    Style::default()
-                        .fg(Color::LightRed)
-                        .add_modifier(Modifier::BOLD),
+                    Style::default().fg(th.p2).add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     format!("({:+})", p.score_delta[1]),
                     Style::default().fg(if p.score_delta[1] <= 0 {
-                        Color::LightGreen
+                        th.positive
                     } else {
-                        Color::LightRed
+                        th.negative
                     }),
                 ),
             ]),
-            build_lane_delta_line(p),
+            build_lane_delta_line(p, &th),
         ];
 
         let mut note_spans: Vec<Span> = Vec::new();
@@ -465,13 +462,13 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
                     p.destroyed_cells.len()
                 ),
                 Style::default()
-                    .fg(Color::LightRed)
+                    .fg(th.negative)
                     .add_modifier(Modifier::BOLD),
             ));
         }
         if p.spawned_count > 0 {
             if !note_spans.is_empty() {
-                note_spans.push(Span::raw(" · "));
+                note_spans.push(Span::styled(" · ", Style::default().fg(th.text_dim)));
             }
             note_spans.push(Span::styled(
                 format!(
@@ -479,12 +476,12 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
                     tr4(app.locale, "衍生", "衍生", "Spawn", "生成"),
                     p.spawned_count
                 ),
-                Style::default().fg(Color::LightCyan),
+                Style::default().fg(th.p1),
             ));
         }
         if !p.changed_cells.is_empty() {
             if !note_spans.is_empty() {
-                note_spans.push(Span::raw(" · "));
+                note_spans.push(Span::styled(" · ", Style::default().fg(th.text_dim)));
             }
             note_spans.push(Span::styled(
                 format!(
@@ -492,7 +489,7 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
                     tr4(app.locale, "变动", "變動", "Shift", "変動"),
                     p.changed_cells.len()
                 ),
-                Style::default().fg(Color::LightYellow),
+                Style::default().fg(th.accent),
             ));
         }
         if !note_spans.is_empty() {
@@ -508,14 +505,14 @@ fn render_move_preview(frame: &mut Frame, app: &App, area: Rect, preview: Option
                 "Lock a card & aim at a yellow legal tile for preview",
                 "カードを選び黄色の配置可能マスで効果プレビュー",
             ))
-            .style(Style::default().fg(Color::DarkGray))
+            .style(Style::default().fg(th.text_dim))
             .wrap(Wrap { trim: true }),
             p_inner,
         );
     }
 }
 
-fn build_lane_delta_line(p: &MovePreview) -> Line<'static> {
+fn build_lane_delta_line(p: &MovePreview, th: &ThemePalette) -> Line<'static> {
     let mut spans = Vec::with_capacity(9);
     for (r, &[d0, d1]) in p.row_deltas.iter().enumerate() {
         if r > 0 {
@@ -523,27 +520,27 @@ fn build_lane_delta_line(p: &MovePreview) -> Line<'static> {
         }
         spans.push(Span::styled(
             format!("L{}:", r + 1),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(th.text_muted),
         ));
         spans.push(Span::styled(
             format!("{:+}", d0),
             Style::default().fg(if d0 > 0 {
-                Color::LightGreen
+                th.positive
             } else if d0 < 0 {
-                Color::LightRed
+                th.negative
             } else {
-                Color::Gray
+                th.text_dim
             }),
         ));
-        spans.push(Span::styled("/", Style::default().fg(Color::DarkGray)));
+        spans.push(Span::styled("/", Style::default().fg(th.text_dim)));
         spans.push(Span::styled(
             format!("{:+}", d1),
             Style::default().fg(if d1 < 0 {
-                Color::LightGreen
+                th.positive
             } else if d1 > 0 {
-                Color::LightRed
+                th.negative
             } else {
-                Color::Gray
+                th.text_dim
             }),
         ));
     }
@@ -551,9 +548,10 @@ fn build_lane_delta_line(p: &MovePreview) -> Line<'static> {
 }
 
 fn render_event_log(frame: &mut Frame, app: &App, area: Rect) {
+    let th = app.theme.palette();
     let log_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(Style::default().fg(th.border_subtle))
         .title(tr4(
             app.locale,
             " 事件日志 ",
@@ -578,13 +576,13 @@ fn render_event_log(frame: &mut Frame, app: &App, area: Rect) {
         .rev()
         .map(|entry| {
             let color = if entry.contains("摧毁") {
-                Color::LightRed
+                th.negative
             } else if entry.starts_with("P1") {
-                Color::Cyan
-            } else if entry.starts_with("AI") {
-                Color::Red
+                th.p1
+            } else if entry.starts_with("AI") || entry.starts_with("P2") {
+                th.p2
             } else {
-                Color::Gray
+                th.text_muted
             };
             Line::from(Span::styled(
                 format!("· {entry}"),
