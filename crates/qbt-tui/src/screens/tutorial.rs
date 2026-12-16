@@ -138,6 +138,22 @@ impl TutorialPlayState {
     }
 }
 
+/// Strip redundant leading `"第 X 课 · "` / `"Lesson X · "` / `"レッスンX・"` prefix
+/// when rendering compact lesson rows (which already carry `L1`..`L5` badges).
+fn strip_lesson_prefix(title: &str) -> &str {
+    if let Some((head, rest)) = title.split_once(" · ")
+        && (head.starts_with("第 ") || head.starts_with("Lesson "))
+    {
+        return rest;
+    }
+    if title.starts_with("レッスン")
+        && let Some((_, rest)) = title.split_once('・')
+    {
+        return rest;
+    }
+    title
+}
+
 pub fn render_tutorial(frame: &mut Frame, app: &mut App, area: Rect) {
     match app.tutorial_view {
         TutorialView::Select => render_tutorial_select(frame, app, area),
@@ -166,6 +182,7 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
     let done_n = app.storage.tutorial_completed_count();
     let all_done = app.storage.is_tutorial_all_completed();
 
+    let glyphs = app.glyphs();
     let header_spec = DossierHeaderSpec {
         title: tr4(
             app.locale,
@@ -176,10 +193,10 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
         ),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 卡姆新手教学 · [↑/↓]选课 [Enter]开始演练 [1-5]直达 [Esc]返回 ",
-            " QUEEN'S BLOOD · 卡姆新手教學 · [↑/↓]選課 [Enter]開始演練 [1-5]直達 [Esc]返回 ",
-            " QUEEN'S BLOOD · Kalm Tutorial · [Up/Dn]Select [Enter]Start [1-5]Jump [Esc]Back ",
-            " QUEEN'S BLOOD · カーム入門 · [↑/↓]選択 [Enter]開始 [1-5]直行 [Esc]戻る ",
+            " QUEEN'S BLOOD · 卡姆新手教学 ",
+            " QUEEN'S BLOOD · 卡姆新手教學 ",
+            " QUEEN'S BLOOD · Kalm Official Tutorial ",
+            " QUEEN'S BLOOD · カーム公式チュートリアル ",
         ),
         progress_badge: format!("★ {done_n}/{TUTORIAL_LESSON_COUNT}"),
         progress_complete: all_done,
@@ -190,7 +207,9 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
 
     let left_w: u16 = if area.width >= 134 {
         44
-    } else if area.width >= 106 {
+    } else if area.width >= 112 {
+        42
+    } else if area.width >= 96 {
         36
     } else {
         30
@@ -207,7 +226,7 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
         .map(|(idx, lesson)| {
             let cleared = app.storage.is_tutorial_lesson_completed(idx);
             DossierListRow {
-                title: lesson.title(app.locale).to_string(),
+                title: strip_lesson_prefix(lesson.title(app.locale)).to_string(),
                 subtitle: format!(
                     "{} · {}",
                     lesson.scene(app.locale),
@@ -225,6 +244,25 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
+    let list_footer = if glyphs.is_gamepad() {
+        match app.locale {
+            Locale::ZhCn => format!("{}选课 · {}切底栏", glyphs.dir_ud(), glyphs.focus_bar_key()),
+            Locale::ZhTw => format!("{}選課 · {}切底欄", glyphs.dir_ud(), glyphs.focus_bar_key()),
+            Locale::En => format!("{}Lesson · {}Bar", glyphs.dir_ud(), glyphs.focus_bar_key()),
+            Locale::Ja => format!(
+                "{}課選択 · {}操作欄",
+                glyphs.dir_ud(),
+                glyphs.focus_bar_key()
+            ),
+        }
+    } else {
+        match app.locale {
+            Locale::ZhCn => format!("[1-5]直达 · {}切底栏", glyphs.focus_bar_key()),
+            Locale::ZhTw => format!("[1-5]直達 · {}切底欄", glyphs.focus_bar_key()),
+            Locale::En => format!("[1-5]Jump · {}Bar", glyphs.focus_bar_key()),
+            Locale::Ja => format!("[1-5]直行 · {}操作欄", glyphs.focus_bar_key()),
+        }
+    };
     let hits = render_dossier_list(
         frame,
         body[0],
@@ -240,13 +278,7 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
         !app.tutorial_select_focus_bar,
         2,
         &th,
-        Some(tr4(
-            app.locale,
-            "[1-5]直达课次 · [↓]操作栏",
-            "[1-5]直達課次 · [↓]操作欄",
-            "[1-5]Lesson · [Dn]Actions",
-            "[1-5]課直行 · [↓]操作バー",
-        )),
+        Some(&list_footer),
     );
     app.hit_map.tutorial_select_rows = hits;
 
@@ -272,18 +304,33 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
                 .and_then(|b| b.iter().find_map(|t| t.card_id))
         });
 
-    let opening_quote = lesson
-        .steps
-        .first()
-        .map(|s| s.instruction(app.locale).to_string());
+    let clean_title = strip_lesson_prefix(lesson.title(app.locale));
+    let identity_title = match app.locale {
+        Locale::ZhCn => format!(
+            "第 {}/{} 课 · {clean_title}",
+            idx + 1,
+            TUTORIAL_LESSON_COUNT
+        ),
+        Locale::ZhTw => format!(
+            "第 {}/{} 課 · {clean_title}",
+            idx + 1,
+            TUTORIAL_LESSON_COUNT
+        ),
+        Locale::En => format!(
+            "Lesson {}/{} · {clean_title}",
+            idx + 1,
+            TUTORIAL_LESSON_COUNT
+        ),
+        Locale::Ja => format!(
+            "第 {}/{} 課 · {clean_title}",
+            idx + 1,
+            TUTORIAL_LESSON_COUNT
+        ),
+    };
+    let overview_quote = Some(lesson.overview(app.locale).to_string());
     let identity = DossierIdentitySpec {
         portrait_card_id: featured_card,
-        title: format!(
-            "Lesson {}/{} · {}",
-            idx + 1,
-            TUTORIAL_LESSON_COUNT,
-            lesson.title(app.locale)
-        ),
+        title: identity_title,
         status_badge: if cleared {
             tr4(
                 app.locale,
@@ -316,7 +363,7 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
             Locale::En => format!("{} Guided Steps", lesson.steps.len()),
             Locale::Ja => format!("全{}ステップ実践", lesson.steps.len()),
         }),
-        banter_quote: opening_quote,
+        banter_quote: overview_quote,
         alert_line: None,
         is_boss: false,
     };
@@ -405,14 +452,20 @@ fn render_tutorial_select(frame: &mut Frame, app: &mut App, area: Rect) {
         .steps
         .iter()
         .enumerate()
-        .map(|(s_idx, st)| format!("{}. {}", s_idx + 1, st.instruction(app.locale)))
+        .map(|(s_idx, st)| {
+            format!(
+                "{}. {}",
+                s_idx + 1,
+                glyphs.format_inline_keys(st.instruction(app.locale))
+            )
+        })
         .collect();
 
     let rects = render_dossier_panel(
         frame,
         app,
         body[1],
-        lesson.title(app.locale),
+        clean_title,
         &identity,
         tr4(
             app.locale,
@@ -594,24 +647,16 @@ fn render_tutorial_top(
     } else {
         let title = match app.locale {
             Locale::ZhCn => {
-                format!(
-                    " 卡姆新手教学 · 官方5步微课 (已完成 {done_n}/{TUTORIAL_LESSON_COUNT}) · [1-5/F1-F5]切课 [R]重开 [Esc]大厅 "
-                )
+                format!(" 卡姆新手教学 · 官方 5 步微课 (已完成 {done_n}/{TUTORIAL_LESSON_COUNT}) ")
             }
             Locale::ZhTw => {
-                format!(
-                    " 卡姆新手教學 · 官方5步微課 (已完成 {done_n}/{TUTORIAL_LESSON_COUNT}) · [1-5]切課 [R]重開 [Esc]大廳 "
-                )
+                format!(" 卡姆新手教學 · 官方 5 步微課 (已完成 {done_n}/{TUTORIAL_LESSON_COUNT}) ")
             }
             Locale::En => {
-                format!(
-                    " Kalm Official Tutorial (Cleared {done_n}/{TUTORIAL_LESSON_COUNT}) · [1-5]Lessons [R]Retry [Esc]Lobby "
-                )
+                format!(" Kalm Official Tutorial (Cleared {done_n}/{TUTORIAL_LESSON_COUNT}) ")
             }
             Locale::Ja => {
-                format!(
-                    " カーム公式チュートリアル (完了 {done_n}/{TUTORIAL_LESSON_COUNT}) · [R]やり直し [Esc]ロビー "
-                )
+                format!(" カーム公式チュートリアル (完了 {done_n}/{TUTORIAL_LESSON_COUNT}) ")
             }
         };
         let block = Block::default()
@@ -696,6 +741,7 @@ fn render_tutorial_board(
     preview: Option<&MovePreview>,
 ) {
     let th = app.theme.palette();
+    let glyphs = app.glyphs();
     let board_active = matches!(
         play.play_state,
         PlayInputState::PlaceCard | PlayInputState::InspectBoard
@@ -704,49 +750,82 @@ fn render_tutorial_board(
     let expecting_pass = step.is_some_and(|s| s.expected.is_pass());
 
     let board_title = if expecting_pass {
-        tr4(
-            app.locale,
-            " ★ 教学棋盘 · 请按 [P] 过牌（PASS）进入逐行计分结算！ ",
-            " ★ 教學棋盤 · 請按 [P] 過牌（PASS）進入逐列計分結算！ ",
-            " ★ Tutorial Board · Press [P] to PASS & score all 3 lanes! ",
-            " ★ 盤面 · [P] でパスして3レーン集計へ進もう！ ",
-        )
+        match app.locale {
+            Locale::ZhCn => format!(
+                " ★ 教学棋盘 · 请按 {} 过牌（PASS）进入逐行计分结算！ ",
+                glyphs.pass()
+            ),
+            Locale::ZhTw => format!(
+                " ★ 教學棋盤 · 請按 {} 過牌（PASS）進入逐列計分結算！ ",
+                glyphs.pass()
+            ),
+            Locale::En => format!(
+                " ★ Tutorial Board · Press {} to PASS & score all 3 lanes! ",
+                glyphs.pass()
+            ),
+            Locale::Ja => format!(
+                " ★ 盤面 · {} でパスして3レーン集計へ進もう！ ",
+                glyphs.pass()
+            ),
+        }
     } else {
         match (app.locale, play.play_state) {
-            (Locale::ZhCn, PlayInputState::SelectCard) => {
-                " 教学 3×5 棋盘 [选牌态 · 选中★引导手牌 · Tab检视 · R重开] "
-            }
-            (Locale::ZhCn, PlayInputState::PlaceCard) => {
-                " ★ 教学 3×5 棋盘 [落子态 · 移至★目标格按Enter · Esc退回] "
-            }
-            (Locale::ZhCn, PlayInputState::InspectBoard) => {
-                " ★ 教学 3×5 棋盘 [检视棋盘 · Esc/Tab返回选牌] "
-            }
-            (Locale::ZhTw, PlayInputState::SelectCard) => {
-                " 教學 3×5 棋盤 [選牌態 · 選中★引導手牌 · Tab檢視 · R重開] "
-            }
-            (Locale::ZhTw, PlayInputState::PlaceCard) => {
-                " ★ 教學 3×5 棋盤 [落子態 · 移至★目標格按Enter · Esc退回] "
-            }
-            (Locale::ZhTw, PlayInputState::InspectBoard) => {
-                " ★ 教學 3×5 棋盤 [檢視棋盤 · Esc/Tab返回選牌] "
-            }
-            (Locale::En, PlayInputState::SelectCard) => {
-                " Tutorial 3x5 Board [SelectCard · Pick ★Guided card · Tab Inspect · R Retry] "
-            }
-            (Locale::En, PlayInputState::PlaceCard) => {
-                " ★ Tutorial 3x5 Board [PlaceCard · Aim ★HERE & Enter · Esc Back] "
-            }
-            (Locale::En, PlayInputState::InspectBoard) => {
-                " ★ Tutorial 3x5 Board [InspectBoard · Esc/Tab Return] "
-            }
-            (Locale::Ja, PlayInputState::SelectCard) => {
-                " 3×5盤面 [手札選択 · ★推奨カードを選択 · Tab確認 · Rやり直し] "
-            }
-            (Locale::Ja, PlayInputState::PlaceCard) => {
-                " ★ 3×5盤面 [配置中 · ★目標マスでEnter · Esc戻る] "
-            }
-            (Locale::Ja, PlayInputState::InspectBoard) => " ★ 3×5盤面 [盤面確認 · Esc/Tabで戻る] ",
+            (Locale::ZhCn, PlayInputState::SelectCard) => format!(
+                " 教学 3×5 棋盘 [选牌态 · 选中★引导手牌 · {}检视] ",
+                glyphs.inspect()
+            ),
+            (Locale::ZhCn, PlayInputState::PlaceCard) => format!(
+                " ★ 教学 3×5 棋盘 [落子态 · 移至★目标格按{} · {}退回] ",
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            (Locale::ZhCn, PlayInputState::InspectBoard) => format!(
+                " ★ 教学 3×5 棋盘 [检视棋盘 · {}/{}返回选牌] ",
+                glyphs.cancel(),
+                glyphs.inspect()
+            ),
+            (Locale::ZhTw, PlayInputState::SelectCard) => format!(
+                " 教學 3×5 棋盤 [選牌態 · 選中★引導手牌 · {}檢視] ",
+                glyphs.inspect()
+            ),
+            (Locale::ZhTw, PlayInputState::PlaceCard) => format!(
+                " ★ 教學 3×5 棋盤 [落子態 · 移至★目標格按{} · {}退回] ",
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            (Locale::ZhTw, PlayInputState::InspectBoard) => format!(
+                " ★ 教學 3×5 棋盤 [檢視棋盤 · {}/{}返回選牌] ",
+                glyphs.cancel(),
+                glyphs.inspect()
+            ),
+            (Locale::En, PlayInputState::SelectCard) => format!(
+                " Tutorial 3x5 Board [SelectCard · Pick ★Guided · {} Inspect] ",
+                glyphs.inspect()
+            ),
+            (Locale::En, PlayInputState::PlaceCard) => format!(
+                " ★ Tutorial 3x5 Board [PlaceCard · Aim ★HERE {} · {} Back] ",
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            (Locale::En, PlayInputState::InspectBoard) => format!(
+                " ★ Tutorial 3x5 Board [InspectBoard · {}/{} Return] ",
+                glyphs.cancel(),
+                glyphs.inspect()
+            ),
+            (Locale::Ja, PlayInputState::SelectCard) => format!(
+                " 3×5盤面 [手札選択 · ★推奨を選択 · {}確認] ",
+                glyphs.inspect()
+            ),
+            (Locale::Ja, PlayInputState::PlaceCard) => format!(
+                " ★ 3×5盤面 [配置中 · ★目標マスで{} · {}戻る] ",
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            (Locale::Ja, PlayInputState::InspectBoard) => format!(
+                " ★ 3×5盤面 [盤面確認 · {}/{}で戻る] ",
+                glyphs.cancel(),
+                glyphs.inspect()
+            ),
         }
     };
 
@@ -770,7 +849,7 @@ fn render_tutorial_board(
         .border_style(Style::default().fg(border_col))
         .style(Style::default().bg(th.panel_bg))
         .title(truncate_ellipsis(
-            board_title,
+            &board_title,
             area.width.saturating_sub(2) as usize,
         ));
     let inner = outer.inner(area);
@@ -940,6 +1019,7 @@ fn render_tutorial_hand(
     compact: bool,
 ) {
     let th = app.theme.palette();
+    let glyphs = app.glyphs();
     let hand = &play.session.game().hands[0];
     let step = play.session.current_step();
     let guided_hand_idx = step.and_then(|s| s.highlight_hand_index);
@@ -947,14 +1027,15 @@ fn render_tutorial_hand(
 
     let hand_active = play.play_state == PlayInputState::SelectCard;
     let title = if expecting_pass {
-        tr4(
-            app.locale,
-            " ★ 手牌区 · 本步请按 [P] 执行过牌（PASS） ",
-            " ★ 手牌區 · 本步請按 [P] 執行過牌（PASS） ",
-            " ★ Hand Dock · Press [P] to PASS and finish scoring ",
-            " ★ 手札 · [P] でパスしてレーン集計へ進もう ",
-        )
-        .to_string()
+        match app.locale {
+            Locale::ZhCn => format!(" ★ 手牌区 · 本步请按 {} 执行过牌（PASS） ", glyphs.pass()),
+            Locale::ZhTw => format!(" ★ 手牌區 · 本步請按 {} 執行過牌（PASS） ", glyphs.pass()),
+            Locale::En => format!(
+                " ★ Hand Dock · Press {} to PASS and finish scoring ",
+                glyphs.pass()
+            ),
+            Locale::Ja => format!(" ★ 手札 · {} でパスしてレーン集計へ進もう ", glyphs.pass()),
+        }
     } else if hand.is_empty() {
         tr4(
             app.locale,
@@ -965,26 +1046,31 @@ fn render_tutorial_hand(
         )
         .to_string()
     } else {
+        let pick_key = glyphs.confirm_or_slots(hand.len().min(9));
         match app.locale {
             Locale::ZhCn => format!(
-                " 教学手牌 ({}) [←/→移动 · Enter/1-{}锁定★引导牌] ",
+                " 教学手牌 ({}) [{}移动 · {}锁定★引导牌] ",
                 hand.len(),
-                hand.len().min(9)
+                glyphs.dir_lr(),
+                pick_key
             ),
             Locale::ZhTw => format!(
-                " 教學手牌 ({}) [←/→移動 · Enter/1-{}鎖定★引導牌] ",
+                " 教學手牌 ({}) [{}移動 · {}鎖定★引導牌] ",
                 hand.len(),
-                hand.len().min(9)
+                glyphs.dir_lr(),
+                pick_key
             ),
             Locale::En => format!(
-                " Tutorial Hand ({}) [Lt/Rt · Enter/1-{} Lock ★Guided Card] ",
+                " Tutorial Hand ({}) [{} · {} Lock ★Guided Card] ",
                 hand.len(),
-                hand.len().min(9)
+                glyphs.dir_lr(),
+                pick_key
             ),
             Locale::Ja => format!(
-                " 手札 ({}) [←/→選択 · Enter/1-{} で★推奨カード決定] ",
+                " 手札 ({}) [{}選択 · {} で★推奨カード決定] ",
                 hand.len(),
-                hand.len().min(9)
+                glyphs.dir_lr(),
+                pick_key
             ),
         }
     };
@@ -1024,13 +1110,12 @@ fn render_tutorial_hand(
         let btn_rect = Rect::new(bx, by, btn_w, btn_h);
         app.hit_map.tutorial_btn_pass = Some(btn_rect);
 
-        let lbl = tr4(
-            app.locale,
-            "★ [P] 立即过牌（PASS）并结算三行总分",
-            "★ [P] 立即過牌（PASS）並結算三列總分",
-            "★ [P] PASS Now & Score All 3 Lanes",
-            "★ [P] パスして3レーンを集計する",
-        );
+        let lbl = match app.locale {
+            Locale::ZhCn => format!("★ {} 立即过牌（PASS）并结算三行总分", glyphs.pass()),
+            Locale::ZhTw => format!("★ {} 立即過牌（PASS）並結算三列總分", glyphs.pass()),
+            Locale::En => format!("★ {} PASS Now & Score All 3 Lanes", glyphs.pass()),
+            Locale::Ja => format!("★ {} パスして3レーンを集計する", glyphs.pass()),
+        };
         if btn_h >= 3 {
             let b = Block::default()
                 .borders(Borders::ALL)
@@ -1043,7 +1128,7 @@ fn render_tutorial_hand(
                 frame.buffer_mut(),
                 bi,
                 bi.y,
-                &truncate_ellipsis(lbl, bi.width as usize),
+                &truncate_ellipsis(&lbl, bi.width as usize),
                 Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
             );
         } else {
@@ -1051,7 +1136,7 @@ fn render_tutorial_hand(
                 frame.buffer_mut(),
                 btn_rect,
                 btn_rect.y,
-                &truncate_ellipsis(lbl, btn_rect.width as usize),
+                &truncate_ellipsis(&lbl, btn_rect.width as usize),
                 Style::default()
                     .fg(th.select_fg)
                     .bg(th.select_bg)
@@ -1224,6 +1309,7 @@ fn render_tutorial_sidebar(
     compact: bool,
 ) {
     let th = app.theme.palette();
+    let glyphs = app.glyphs();
     let guide_h: u16 = if area.height >= 34 {
         15
     } else if area.height >= 24 {
@@ -1278,19 +1364,31 @@ fn render_tutorial_sidebar(
                 ),
             ]));
             lines.push(Line::from(Span::styled(
-                step.instruction(app.locale).to_string(),
+                glyphs.format_inline_keys(step.instruction(app.locale)),
                 Style::default().fg(th.text),
             )));
             if step.expected.is_pass() {
                 lines.push(Line::from(""));
-                lines.push(Line::from(Span::styled(
-                    tr4(
-                        app.locale,
-                        "★ 行动指引：按 [P] 执行过牌（PASS）结束本局并查看逐行计分！",
-                        "★ 行動指引：按 [P] 執行過牌（PASS）結束本局並檢視逐列計分！",
-                        "★ Next Step: Press [P] to PASS and trigger 3-lane scoring!",
-                        "★ 次の操作：[P] でパスして3レーンの得点集計を確認しよう！",
+                let pass_cta = match app.locale {
+                    Locale::ZhCn => format!(
+                        "★ 行动指引：按 {} 执行过牌（PASS）结束本局并查看逐行计分！",
+                        glyphs.pass()
                     ),
+                    Locale::ZhTw => format!(
+                        "★ 行動指引：按 {} 執行過牌（PASS）結束本局並檢視逐列計分！",
+                        glyphs.pass()
+                    ),
+                    Locale::En => format!(
+                        "★ Next Step: Press {} to PASS and trigger 3-lane scoring!",
+                        glyphs.pass()
+                    ),
+                    Locale::Ja => format!(
+                        "★ 次の操作：{} でパスして3レーンの得点集計を確認しよう！",
+                        glyphs.pass()
+                    ),
+                };
+                lines.push(Line::from(Span::styled(
+                    pass_cta,
                     Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
                 )));
             }
@@ -1325,7 +1423,7 @@ fn render_tutorial_sidebar(
                         "★ Hint: ",
                         "★ ヒント："
                     ),
-                    hint.message(app.locale)
+                    glyphs.format_inline_keys(hint.message(app.locale))
                 ),
                 Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
             )));
@@ -1393,16 +1491,19 @@ fn render_tutorial_sidebar(
     }
 
     let Some(def) = card else {
+        let insp_empty = match app.locale {
+            Locale::ZhCn => format!("选中手牌或按 {} 检视棋盘卡牌详情", glyphs.inspect()),
+            Locale::ZhTw => format!("選中手牌或按 {} 檢視棋盤卡牌詳情", glyphs.inspect()),
+            Locale::En => format!(
+                "Select a hand card or press {} to inspect board cards",
+                glyphs.inspect()
+            ),
+            Locale::Ja => format!("手札選択または {} で盤面カード詳細を確認", glyphs.inspect()),
+        };
         frame.render_widget(
-            Paragraph::new(tr4(
-                app.locale,
-                "选中手牌或按 [Tab] 检视棋盘卡牌详情",
-                "選中手牌或按 [Tab] 檢視棋盤卡牌詳情",
-                "Select a hand card or press [Tab] to inspect board cards",
-                "手札選択または [Tab] で盤面カード詳細を確認",
-            ))
-            .style(Style::default().fg(th.text_dim))
-            .wrap(Wrap { trim: true }),
+            Paragraph::new(insp_empty)
+                .style(Style::default().fg(th.text_dim))
+                .wrap(Wrap { trim: true }),
             i_in,
         );
         return;
@@ -1674,13 +1775,35 @@ fn render_tutorial_complete_overlay(
         "[Esc] ロビー",
     );
 
+    let glyphs = app.glyphs();
     let sel = play.complete_cursor.min(2);
     let b0 = crate::widgets::button_bar::ButtonSpec::new(&primary_lbl, th.accent);
     let b1 = crate::widgets::button_bar::ButtonSpec::new(retry_lbl, th.accent_alt);
     let b2 = crate::widgets::button_bar::ButtonSpec::new(menu_lbl, th.text);
-    crate::widgets::button_bar::render_button_in_rect(frame, btn_cols[0], &b0, sel == 0, &th);
-    crate::widgets::button_bar::render_button_in_rect(frame, btn_cols[1], &b1, sel == 1, &th);
-    crate::widgets::button_bar::render_button_in_rect(frame, btn_cols[2], &b2, sel == 2, &th);
+    crate::widgets::button_bar::render_button_in_rect(
+        frame,
+        btn_cols[0],
+        &b0,
+        sel == 0,
+        &th,
+        &glyphs,
+    );
+    crate::widgets::button_bar::render_button_in_rect(
+        frame,
+        btn_cols[1],
+        &b1,
+        sel == 1,
+        &th,
+        &glyphs,
+    );
+    crate::widgets::button_bar::render_button_in_rect(
+        frame,
+        btn_cols[2],
+        &b2,
+        sel == 2,
+        &th,
+        &glyphs,
+    );
 }
 
 /// Helper to retrieve the 5 Kalm Tutorial lesson specs for lobby previews.

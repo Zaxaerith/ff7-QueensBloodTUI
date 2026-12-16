@@ -73,10 +73,10 @@ fn render_gallery_header(
             .style(Style::default().bg(th.panel_bg))
             .title(tr4(
                 app.locale,
-                " 牌组与图鉴 · 166 像素立绘鉴赏台 · [G/LB/RB]切回牌组图鉴 · [S]4×2 · [Esc]返回 ",
-                " 牌組與圖鑑 · 166 像素立繪鑑賞台 · [G/LB/RB]切回牌組圖鑑 · [S]4×2 · [Esc]返回 ",
-                " Decks & Codex · 166 Pixel Gallery · [G/LB/RB] Codex · [S] 4x2 · [Esc] Back ",
-                " デッキ・図鑑 · 166枚ドット絵ギャラリー · [G/LB/RB] 図鑑 · [S] 4×2 · [Esc] 戻る ",
+                " 牌组与图鉴 · 166 像素立绘鉴赏台 ",
+                " 牌組與圖鑑 · 166 像素立繪鑑賞台 ",
+                " Decks & Codex · 166 Pixel Art Gallery ",
+                " デッキ・図鑑 · 166枚ドット絵ギャラリー ",
             ));
         let inner = block.inner(area);
         frame.render_widget(block, area);

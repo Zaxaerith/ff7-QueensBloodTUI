@@ -173,10 +173,12 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
             .borders(Borders::ALL)
             .border_style(Style::default().fg(th.border))
             .style(Style::default().bg(th.panel_bg))
-            .title(tr(
+            .title(tr4(
                 app.locale,
-                " 猎血者荣誉殿堂 · 全模式勋章、图鉴收集、历史战绩与偏好状态 · [Esc]返回大厅 ",
-                " Blood Hunter Honor Hall · Medals, Collection, Stats & Preferences · [Esc]Lobby ",
+                " 猎血者荣誉殿堂 · 勋章、图鉴收集与战绩总览 ",
+                " 獵血者榮譽殿堂 · 勳章、圖鑑收集與戰績總覽 ",
+                " Blood Hunter Honor Hall · Medals, Collection & Stats ",
+                " ブラッドハンター栄誉室 · 勲章・図鑑・戦績一覧 ",
             ));
         frame.render_widget(Paragraph::new(line).block(block), area);
     }
@@ -1071,17 +1073,26 @@ fn render_career_reset_panel(frame: &mut Frame, app: &mut App, area: Rect) {
         Style::default().fg(th.text_muted),
     );
 
+    let g = app.glyphs();
     let btn_y = inner.y + inner.height - 1;
     let btns = [
         crate::widgets::button_bar::ButtonSpec::new(
-            tr(app.locale, "[Esc] 返回大厅", "[Esc] Back to Lobby"),
+            tr4(
+                app.locale,
+                "[Esc] 返回大厅",
+                "[Esc] 返回大廳",
+                "[Esc] Back to Lobby",
+                "[Esc] ロビーへ",
+            ),
             th.accent,
         ),
         crate::widgets::button_bar::ButtonSpec::new(
-            tr(
+            tr4(
                 app.locale,
                 "[Shift+R] 重置生涯进度",
+                "[Shift+R] 重置生涯進度",
                 "[Shift+R] Reset Career",
+                "[Shift+R] キャリア初期化",
             ),
             th.negative,
         ),
@@ -1095,6 +1106,7 @@ fn render_career_reset_panel(frame: &mut Frame, app: &mut App, area: Rect) {
         crate::widgets::button_bar::ButtonOrientation::Horizontal,
         2,
         &th,
+        &g,
     );
     app.hit_map.honor_btn_back = rects.first().copied();
     app.hit_map.honor_btn_reset = rects.get(1).copied();
@@ -1169,16 +1181,21 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
         body_area,
     );
 
+    let g = app.glyphs();
     let btn_y = inner.y + inner.height - 2;
-    let cancel_txt = tr(
+    let cancel_txt = tr4(
         app.locale,
-        "[Esc/N] 取消 · 保留进度",
-        "[Esc/N] Cancel (Keep)",
+        "[Esc] 取消 · 保留进度",
+        "[Esc] 取消 · 保留進度",
+        "[Esc] Cancel (Keep)",
+        "[Esc] キャンセル",
     );
-    let confirm_txt = tr(
+    let confirm_txt = tr4(
         app.locale,
-        "[Y/Enter] 确认重置生涯",
-        "[Y/Enter] Confirm Reset",
+        "[Y] 确认重置生涯",
+        "[Y] 確認重置生涯",
+        "[Y] Confirm Reset",
+        "[Y] リセット実行",
     );
     let modal_btns = [
         crate::widgets::button_bar::ButtonSpec::new(cancel_txt, th.positive),
@@ -1193,19 +1210,42 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
         crate::widgets::button_bar::ButtonOrientation::Horizontal,
         2,
         &th,
+        &g,
     );
     app.hit_map.honor_reset_btn_cancel = rects.first().copied();
     app.hit_map.honor_reset_btn_confirm = rects.get(1).copied();
 
+    let confirm_hint = match app.locale {
+        Locale::ZhCn => format!(
+            "{}切换选项  {}执行  {}取消",
+            g.dir_lr(),
+            g.confirm(),
+            g.cancel()
+        ),
+        Locale::ZhTw => format!(
+            "{}切換選項  {}執行  {}取消",
+            g.dir_lr(),
+            g.confirm(),
+            g.cancel()
+        ),
+        Locale::En => format!(
+            "{}Select  {}Apply  {}Cancel",
+            g.dir_lr(),
+            g.confirm(),
+            g.cancel()
+        ),
+        Locale::Ja => format!(
+            "{}選択  {}決定  {}キャンセル",
+            g.dir_lr(),
+            g.confirm(),
+            g.cancel()
+        ),
+    };
     draw_centered_text(
         frame.buffer_mut(),
         inner,
         inner.y + inner.height - 1,
-        tr(
-            app.locale,
-            "[←/→]切换选项  [Enter]执行  [Y]直接确认  [N/Esc]取消",
-            "[Lt/Rt]Select  [Enter]Apply  [Y]Confirm  [N/Esc]Cancel",
-        ),
+        &confirm_hint,
         Style::default().fg(th.text_dim),
     );
 }

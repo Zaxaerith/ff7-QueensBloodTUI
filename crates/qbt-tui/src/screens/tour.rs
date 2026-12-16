@@ -17,7 +17,7 @@ use crate::widgets::{
         render_compact_card_roster, render_dossier_header, render_dossier_list,
         render_dossier_panel,
     },
-    tr, tr4,
+    tr4,
 };
 use qbt_ai::{BotDifficulty, BotStrategy};
 use qbt_core::{
@@ -271,10 +271,10 @@ pub fn render_tour(frame: &mut Frame, app: &mut App, area: Rect) {
         ),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 世界巡回 · [←/→]切区域 [↑/↓]选对手 [D]牌组 [Esc]返回 ",
-            " QUEEN'S BLOOD · 世界巡迴 · [←/→]切區域 [↑/↓]選對手 [D]牌組 [Esc]返回 ",
-            " QUEEN'S BLOOD · World Tour · [Lt/Rt]Region [Up/Dn]NPC [D]Deck [Esc]Back ",
-            " QUEEN'S BLOOD · ワールドツアー · [←/→]エリア [↑/↓]相手 [D]デッキ [Esc]戻る ",
+            " QUEEN'S BLOOD · 世界巡回 ",
+            " QUEEN'S BLOOD · 世界巡迴 ",
+            " QUEEN'S BLOOD · World Tour ",
+            " QUEEN'S BLOOD · ワールドツアー ",
         ),
         progress_badge: format!("★ {defeated}/{total}"),
         progress_complete: defeated == total,
@@ -352,13 +352,13 @@ fn render_challenger_list(frame: &mut Frame, app: &mut App, area: Rect, filtered
         .collect();
 
     let title = tour_tab_label(app.tour_region_idx, app.locale);
-    let foot = tr4(
-        app.locale,
-        "[←/→]区域 · [↓]操作栏 · [Esc]返回",
-        "[←/→]區域 · [↓]操作欄 · [Esc]返回",
-        "[Lt/Rt]Region · [Dn]Actions · [Esc]Back",
-        "[←/→]エリア · [↓]操作バー · [Esc]戻る",
-    );
+    let g = app.glyphs();
+    let foot = match app.locale {
+        Locale::ZhCn => format!("{}区域 · {}切底栏", g.prev_next_tab(), g.focus_bar_key()),
+        Locale::ZhTw => format!("{}區域 · {}切底欄", g.prev_next_tab(), g.focus_bar_key()),
+        Locale::En => format!("{}Region · {}Bar", g.prev_next_tab(), g.focus_bar_key()),
+        Locale::Ja => format!("{}エリア · {}操作欄", g.prev_next_tab(), g.focus_bar_key()),
+    };
     let hits = render_dossier_list(
         frame,
         area,
@@ -368,7 +368,7 @@ fn render_challenger_list(frame: &mut Frame, app: &mut App, area: Rect, filtered
         !app.tour_focus_bar,
         1,
         &th,
-        Some(foot),
+        Some(&foot),
     );
     for (row_idx, rect) in hits {
         if let Some(&entry_idx) = filtered.get(row_idx) {
@@ -640,7 +640,13 @@ fn render_challenger_dossier(
 
     let panel_title = format!(
         "{} · {}",
-        tr(app.locale, "挑战者情报", "Challenger Dossier"),
+        tr4(
+            app.locale,
+            "挑战者情报",
+            "挑戰者情報",
+            "Challenger Dossier",
+            "対戦相手情報"
+        ),
         ch.display_name(app.locale)
     );
     let mid_title = tr4(

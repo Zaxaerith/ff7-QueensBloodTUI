@@ -151,8 +151,13 @@ fn render_stage_top_ornaments(frame: &mut Frame, app: &mut App, stage: Rect, th:
         );
     }
 
-    // Right clickable `[L] Language` pill engraved cleanly onto the top double rail
-    let lang_pill = format!(" [L] {} ", app.locale.label());
+    // Right clickable Language pill engraved cleanly onto the top double rail
+    let g = app.glyphs();
+    let lang_pill = if g.is_gamepad() {
+        format!(" {} ", app.locale.label())
+    } else {
+        format!(" [L] {} ", app.locale.label())
+    };
     let pill_w = lang_pill.width() as u16;
     if pill_w + 6 < stage.width {
         let px = stage.x + stage.width - pill_w - 3;
@@ -1055,22 +1060,88 @@ fn render_title_footer(frame: &mut Frame, app: &App, area: Rect, th: &ThemePalet
             .set_style(Style::default().bg(th.bg).fg(th.text_dim));
     }
 
-    let left = if area.width >= 96 {
-        tr4(
-            app.locale,
-            " [↑/↓] 选择   [Enter] 确认   [L] 语言   [K] 设置   [Q] 退出",
-            " [↑/↓] 選擇   [Enter] 確認   [L] 語言   [K] 設定   [Q] 退出",
-            " [Up/Dn] Select   [Enter] Confirm   [L] Language   [K] Settings   [Q] Quit",
-            " [↑/↓] 選択   [Enter] 決定   [L] 言語   [K] 設定   [Q] 終了",
-        )
+    let g = app.glyphs();
+    let left: String = if g.is_gamepad() {
+        match app.locale {
+            Locale::ZhCn => format!(
+                " {} 选择   {} 确认   {} 设置",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::ZhTw => format!(
+                " {} 選擇   {} 確認   {} 設定",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::En => format!(
+                " {} Select   {} Confirm   {} Settings",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::Ja => format!(
+                " {} 選択   {} 決定   {} 設定",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+        }
+    } else if area.width >= 96 {
+        match app.locale {
+            Locale::ZhCn => format!(
+                " {} 选择   {} 确认   [L] 语言   {} 设置   [Q] 退出",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::ZhTw => format!(
+                " {} 選擇   {} 確認   [L] 語言   {} 設定   [Q] 退出",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::En => format!(
+                " {} Select   {} Confirm   [L] Language   {} Settings   [Q] Quit",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::Ja => format!(
+                " {} 選択   {} 決定   [L] 言語   {} 設定   [Q] 終了",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+        }
     } else {
-        tr4(
-            app.locale,
-            " [↑/↓]选 [Enter]确认 [L]语言 [K]设置 [Q]退出",
-            " [↑/↓]選 [Enter]確認 [L]語言 [K]設定 [Q]退出",
-            " [Up/Dn]Move [Enter]OK [L]Lang [K]Set [Q]Quit",
-            " [↑/↓]選 [Enter]決定 [L]言語 [K]設定 [Q]終了",
-        )
+        match app.locale {
+            Locale::ZhCn => format!(
+                " {}选 {}确认 [L]语言 {}设置 [Q]退出",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::ZhTw => format!(
+                " {}選 {}確認 [L]語言 {}設定 [Q]退出",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::En => format!(
+                " {}Move {}OK [L]Lang {}Set [Q]Quit",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+            Locale::Ja => format!(
+                " {}選 {}決定 [L]言語 {}設定 [Q]終了",
+                g.dir_ud(),
+                g.confirm(),
+                g.controls()
+            ),
+        }
     };
 
     let right = if area.width >= 88 {
@@ -1082,7 +1153,13 @@ fn render_title_footer(frame: &mut Frame, app: &App, area: Rect, th: &ThemePalet
     let right_w = right.width() as u16;
     let total_w = area.width;
     let left_budget = total_w.saturating_sub(right_w + 2) as usize;
-    let left_trimmed = truncate_width(left, left_budget);
+    let mut left_trimmed = truncate_width(&left, left_budget);
+    if let Some(open_idx) = left_trimmed.rfind('[')
+        && !left_trimmed[open_idx..].contains(']')
+    {
+        left_trimmed.truncate(open_idx);
+        left_trimmed = left_trimmed.trim_end().to_string();
+    }
 
     buf.set_string(
         area.x,

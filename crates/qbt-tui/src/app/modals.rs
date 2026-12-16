@@ -12,10 +12,10 @@ impl App {
         self.honor_reset_confirm_cursor = 0;
         self.status_line = tr4(
             self.locale,
-            "二次确认：请显式选择「确认重置生涯」或按 [Esc/N] 取消",
-            "二次確認：請明確選擇「確認重置生涯」或按 [Esc/N] 取消",
-            "Two-step guard: explicitly select Confirm Reset or press [Esc/N] to cancel",
-            "最終確認：「リセット実行」を選ぶか [Esc/N] でキャンセルしてください",
+            "二次确认：请显式选择「确认重置生涯」或取消",
+            "二次確認：請明確選擇「確認重置生涯」或取消",
+            "Two-step guard: explicitly select Confirm Reset or Cancel",
+            "最終確認：「リセット実行」またはキャンセルを選択してください",
         )
         .into();
     }
@@ -48,10 +48,12 @@ impl App {
             .iter()
             .position(|&e| e == self.active_deck)
             .unwrap_or(0);
-        self.status_line = tr(
+        self.status_line = tr4(
             self.locale,
-            "选择出战牌组（8 自建槽位 + 8 官方预设）：[↑/↓]选择 [Enter]确认 [E]编辑自建 [Esc]取消",
-            "Pick Battle Deck (8 Custom + 8 Presets): [Up/Dn]Select [Enter]Equip [E]Edit [Esc]Close",
+            "选择出战牌组（8 自建槽位 + 8 官方预设）",
+            "選擇出戰牌組（8 自建槽位 + 8 官方預設）",
+            "Pick Battle Deck (8 Custom Slots + 8 Official Presets)",
+            "使用デッキ選択（自作8枠＋公式8種）",
         )
         .into();
     }
@@ -64,10 +66,10 @@ impl App {
         self.deck_picker_cursor = entries.iter().position(|&e| e == self.p2_deck).unwrap_or(0);
         self.status_line = tr4(
             self.locale,
-            "选择 P2 出战牌组（8 自建槽位 + 8 官方预设，免生涯锁）：[↑/↓]选择 [Enter]确认 [Esc]取消",
-            "選擇 P2 出戰牌組（8 自建槽位 + 8 官方預設，免生涯鎖）：[↑/↓]選擇 [Enter]確認 [Esc]取消",
-            "Pick P2 Battle Deck (8 Custom + 8 Presets, Career-exempt): [Up/Dn]Select [Enter]Equip [Esc]Close",
-            "P2 使用デッキ選択（自作8枠+公式8組・ロック無し）：[↑/↓]選択 [Enter]決定 [Esc]閉じる",
+            "选择 P2 出战牌组（8 自建槽位 + 8 官方预设 · 免生涯锁）",
+            "選擇 P2 出戰牌組（8 自建槽位 + 8 官方預設 · 免生涯鎖）",
+            "Pick P2 Battle Deck (8 Custom + 8 Presets · Career-exempt)",
+            "P2 使用デッキ選択（自作8枠＋公式8種・ロック無し）",
         )
         .into();
     }
@@ -80,10 +82,10 @@ impl App {
         self.controls_capture = ControlsCaptureMode::None;
         self.status_line = tr4(
             self.locale,
-            "系统设置中心：[↑/↓]选行 [←/→/Enter]修改/重绑 [R]恢复默认 [Esc/K]保存并关闭",
-            "系統設定中心：[↑/↓]選行 [←/→/Enter]修改/重綁 [R]恢復預設 [Esc/K]儲存並關閉",
-            "System Settings: [Up/Dn]Row [Lt/Rt/Enter]Edit/Rebind [R]Reset [Esc/K]Save & Close",
-            "システム設定：[↑/↓]選択 [←/→/Enter]変更 [R]初期化 [Esc/K]保存して閉じる",
+            "系统设置中心 · 显示、主题与操控配置",
+            "系統設定中心 · 顯示、主題與操控設定",
+            "System Settings · Display, Theme & Controls",
+            "システム設定 · 表示・テーマ・操作設定",
         )
         .into();
     }
@@ -165,10 +167,12 @@ impl App {
             KeyCode::Char('r') | KeyCode::Char('R') => {
                 self.controls.reset_defaults();
                 self.storage.set_controls(self.controls.clone());
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
                     "已一键恢复默认键鼠/手柄映射与标准演出速度！",
+                    "已一鍵恢復預設鍵鼠/手把映射與標準演出速度！",
                     "Reset all controls & animation speed to defaults!",
+                    "操作・演出設定を初期状態に戻しました！",
                 )
                 .into();
             }
@@ -522,10 +526,12 @@ impl App {
             InputAction::Cancel => {
                 self.honor_reset_confirm_open = false;
                 self.honor_reset_confirm_cursor = 0;
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
                     "已取消重置，生涯进度已保留",
+                    "已取消重置，生涯進度已保留",
                     "Reset cancelled; career progress kept",
+                    "リセットをキャンセルしました（キャリア進捗は保持）",
                 )
                 .into();
             }

@@ -99,10 +99,10 @@ impl App {
         self.sync_menu_cursor_from_hub();
         self.status_line = tr4(
             self.locale,
-            "模式大厅：[←/→]切分类 [↑/↓]选玩法 [Enter]进入 [Tab]生涯↔自由 [D]换牌组 [Esc]回标题",
-            "模式大廳：[←/→]切分類 [↑/↓]選玩法 [Enter]進入 [Tab]生涯↔自由 [D]換牌組 [Esc]回標題",
-            "Play Hub: [Lt/Rt]Category [Up/Dn]Mode [Enter]Go [Tab]Career/Free [D]Deck [Esc]Title",
-            "プレイハブ：[←/→]カテゴリ [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [Esc]タイトル",
+            "模式大厅 · 选择玩法进入",
+            "模式大廳 · 選擇玩法進入",
+            "Play Hub · Select a mode",
+            "プレイハブ · モードを選択",
         )
         .into();
     }
@@ -146,10 +146,10 @@ impl App {
         self.honor_reset_confirm_cursor = 0;
         self.status_line = tr4(
             self.locale,
-            "荣誉战绩室：[←/→]切换按钮 [Shift+R]安全重置生涯 [Esc]返回",
-            "榮譽戰績室：[←/→]切換按鈕 [Shift+R]安全重置生涯 [Esc]返回",
-            "Honor & Stats Hall: [Lt/Rt]Buttons [Shift+R]Safe Reset Career [Esc]Back",
-            "戦績・栄誉室：[←/→]ボタン選択 [Shift+R]キャリア安全初期化 [Esc]戻る",
+            "荣誉战绩室 · 猎血者段位与全模式勋章",
+            "榮譽戰績室 · 獵血者段位與全模式勳章",
+            "Honor & Stats Hall · Blood Rank & Medals",
+            "戦績・栄誉室 · 段位と全モード勲章",
         )
         .into();
     }
@@ -211,14 +211,17 @@ impl App {
         self.menu_history_open = false;
         self.deck_picker_open = false;
         self.pause_menu_open = false;
-        self.status_line = tr4(
-            self.locale,
-            "卡姆新手教学：[↑/↓]选课 [Enter]开始演练 [1-5]直达 [Tab]底栏 [Esc]返回",
-            "卡姆新手教學：[↑/↓]選課 [Enter]開始演練 [1-5]直達 [Tab]底欄 [Esc]返回",
-            "Kalm Tutorial: [Up/Dn]Lesson [Enter]Start [1-5]Jump [Tab]Actions [Esc]Back",
-            "カーム入門：[↑/↓]課選択 [Enter]開始 [1-5]直行 [Tab]操作バー [Esc]戻る",
-        )
-        .into();
+        let done_n = self.storage.tutorial_completed_count();
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("卡姆新手教学 · 已掌握 {done_n}/{TUTORIAL_LESSON_COUNT} 课"),
+            Locale::ZhTw => format!("卡姆新手教學 · 已掌握 {done_n}/{TUTORIAL_LESSON_COUNT} 課"),
+            Locale::En => {
+                format!("Kalm Official Tutorial · {done_n}/{TUTORIAL_LESSON_COUNT} Cleared")
+            }
+            Locale::Ja => {
+                format!("カーム公式チュートリアル · {done_n}/{TUTORIAL_LESSON_COUNT} 課修了")
+            }
+        };
     }
 
     pub fn open_tutorial_lesson(&mut self, lesson_index: usize) {
@@ -302,22 +305,10 @@ impl App {
         if let Some(&cid) = play.session.game().hands[0].get(idx) {
             let cname = self.card_name(cid);
             self.status_line = match self.locale {
-                Locale::ZhCn => format!(
-                    "[落子态] 已选 [{0}] {cname} — 方向键移至 ★目标格按 Enter 落牌，Esc 退回选牌",
-                    idx + 1
-                ),
-                Locale::ZhTw => format!(
-                    "[落子態] 已選 [{0}] {cname} — 方向鍵移至 ★目標格按 Enter 落牌，Esc 退回選牌",
-                    idx + 1
-                ),
-                Locale::En => format!(
-                    "[PlaceCard] Selected [{0}] {cname} — Aim ★HERE & press Enter, Esc to unlock",
-                    idx + 1
-                ),
-                Locale::Ja => format!(
-                    "[配置中] [{0}] {cname} 選択 — ★目標マスで Enter、Esc で手札へ戻る",
-                    idx + 1
-                ),
+                Locale::ZhCn => format!("已锁定手牌 {0}「{cname}」· 请移至 ★目标格落牌", idx + 1),
+                Locale::ZhTw => format!("已鎖定手牌 {0}「{cname}」· 請移至 ★目標格落牌", idx + 1),
+                Locale::En => format!("Locked card {0} \"{cname}\" · Aim ★HERE to place", idx + 1),
+                Locale::Ja => format!("手札 {0}「{cname}」選択中 · ★目標マスへ配置", idx + 1),
             };
         }
     }
@@ -344,34 +335,34 @@ impl App {
                     {
                         tr4(
                             self.locale,
-                            "★ 卡姆新手教学 5/5 全部毕业！按 [Enter] 前往世界巡回·挑战宁宁，[Esc] 回大厅",
-                            "★ 卡姆新手教學 5/5 全部畢業！按 [Enter] 前往世界巡迴·挑戰寧寧，[Esc] 回大廳",
-                            "★ Kalm Tutorial 5/5 Graduated! Press [Enter] to challenge Nene in World Tour, [Esc] Lobby",
-                            "★ カーム公式チュートリアル 5/5 完了！[Enter]で初戦・ネネへ、[Esc]でロビー",
+                            "★ 卡姆新手教学 5/5 全部毕业！已可挑战世界巡回·卡姆首战宁宁",
+                            "★ 卡姆新手教學 5/5 全部畢業！已可挑戰世界巡迴·卡姆首戰寧寧",
+                            "★ Kalm Tutorial 5/5 Graduated! Ready to challenge Nene in World Tour",
+                            "★ カーム公式チュートリアル 5/5 完了！ワールドツアー初戦・ネネへ挑戦可能",
                         )
                         .into()
                     } else {
                         match self.locale {
                             Locale::ZhCn => format!(
-                                "★ 第 {}/{} 课通关！{} — [Enter]下一课 [R]重练 [Esc]大厅",
+                                "★ 第 {}/{} 课通关！{}",
                                 lesson_idx + 1,
                                 TUTORIAL_LESSON_COUNT,
                                 outcome.takeaway(self.locale)
                             ),
                             Locale::ZhTw => format!(
-                                "★ 第 {}/{} 課通關！{} — [Enter]下一課 [R]重練 [Esc]大廳",
+                                "★ 第 {}/{} 課通關！{}",
                                 lesson_idx + 1,
                                 TUTORIAL_LESSON_COUNT,
                                 outcome.takeaway(self.locale)
                             ),
                             Locale::En => format!(
-                                "★ Lesson {}/{} cleared! {} — [Enter]Next [R]Retry [Esc]Lobby",
+                                "★ Lesson {}/{} cleared! {}",
                                 lesson_idx + 1,
                                 TUTORIAL_LESSON_COUNT,
                                 outcome.takeaway(self.locale)
                             ),
                             Locale::Ja => format!(
-                                "★ レッスン {}/{} クリア！{} — [Enter]次へ [R]再挑戦 [Esc]ロビー",
+                                "★ 第 {}/{} 課クリア！{}",
                                 lesson_idx + 1,
                                 TUTORIAL_LESSON_COUNT,
                                 outcome.takeaway(self.locale)
@@ -458,22 +449,10 @@ impl App {
         let name = self.custom_decks[clamped].name.clone();
         let len = self.custom_decks[clamped].cards.len();
         self.status_line = match self.locale {
-            Locale::ZhCn => format!(
-                "已切换至自建槽位 {}「{name}」({len}/{DECK_SIZE} 张) — [Tab]切卡池 [N]改名 [P]复制预设 [U]出战 [S]开战",
-                clamped + 1
-            ),
-            Locale::ZhTw => format!(
-                "已切換至自建槽位 {}「{name}」({len}/{DECK_SIZE} 張) — [Tab]切卡池 [N]改名 [P]複製預設 [U]出戰 [S]開戰",
-                clamped + 1
-            ),
-            Locale::En => format!(
-                "Editing Custom Slot {} \"{name}\" ({len}/{DECK_SIZE}) — [Tab]Pool [N]Rename [P]Preset [U]Equip [S]Play",
-                clamped + 1
-            ),
-            Locale::Ja => format!(
-                "自作枠 {}「{name}」({len}/{DECK_SIZE}枚) — [Tab]プール切替 [N]改名 [P]プリセット [U]装備 [S]対戦",
-                clamped + 1
-            ),
+            Locale::ZhCn => format!("自建槽位 {}「{name}」({len}/{DECK_SIZE} 张)", clamped + 1),
+            Locale::ZhTw => format!("自建槽位 {}「{name}」({len}/{DECK_SIZE} 張)", clamped + 1),
+            Locale::En => format!("Custom Slot {} \"{name}\" ({len}/{DECK_SIZE})", clamped + 1),
+            Locale::Ja => format!("自作枠 {}「{name}」({len}/{DECK_SIZE}枚)", clamped + 1),
         };
     }
 
@@ -600,10 +579,12 @@ impl App {
         if let Some(ref sess) = self.tournament_session {
             self.tournament_cursor = sess.current_round().saturating_sub(1);
         }
-        self.status_line = tr(
+        self.status_line = tr4(
             self.locale,
-            "第八神罗号锦标赛：[↑/↓]查看轮次 [Enter]开始/继续/晋级 [D]换出战牌组 [X]新开/认输 [Esc]大厅",
-            "Shinra-8 Tournament: [Up/Dn]Round [Enter]Start/Continue [D]Deck [X]Reset/Concede [Esc]Lobby",
+            "第八神罗号 · 游轮锦标赛 (5+1)",
+            "第八神羅號 · 遊輪錦標賽 (5+1)",
+            "Shinra-8 Cruise Tournament (5+1)",
+            "第八神羅丸・クルーズ大会 (5+1)",
         )
         .into();
     }
@@ -616,10 +597,12 @@ impl App {
         self.deck_picker_open = false;
         self.pause_menu_open = false;
         self.screen = ScreenMode::GoldSaucer;
-        self.status_line = tr(
+        self.status_line = tr4(
             self.locale,
-            "金碟游乐场：[Tab/←/→]切换 特殊挑战/生存战 [↑/↓]选择 [Enter]开始/续打 [D]换牌组 [Esc]大厅",
-            "Gold Saucer: [Tab/Lt/Rt]Challenges/Survival [Up/Dn]Select [Enter]Play/Resume [D]Deck [Esc]Lobby",
+            "金碟游乐场 · 6 特殊挑战 & 3 生存连战",
+            "金碟遊樂場 · 6 特殊挑戰 & 3 生存連戰",
+            "Gold Saucer · 6 Challenges & 3 Survival",
+            "ゴールドソーサー · 特別挑戦6種＆サバイバル3種",
         )
         .into();
     }
@@ -635,10 +618,10 @@ impl App {
         self.screen = ScreenMode::Daily;
         self.status_line = tr4(
             self.locale,
-            "每日统一种子挑战：[←/→]切日期 [T]今日 [U]统一/自选牌组 [Enter]开始挑战 [Esc]大厅",
-            "每日統一種子挑戰：[←/→]切日期 [T]今日 [U]統一/自選牌組 [Enter]開始挑戰 [Esc]大廳",
-            "Daily Challenge: [Lt/Rt]Date [T]Today [U]Deck Mode [Enter]Start [Esc]Lobby",
-            "デイリー挑戦：[←/→]日付 [T]本日 [U]デッキ切替 [Enter]開始 [Esc]ロビー",
+            "每日统一种子挑战 · 全球同日同题",
+            "每日統一種子挑戰 · 全球同日同題",
+            "Daily Challenge · Unified Seed",
+            "デイリー挑戦 · 世界共通シード",
         )
         .into();
     }
@@ -700,7 +683,12 @@ impl App {
         let spec = match generate_daily_challenge(date_yyyymmdd) {
             Ok(s) => s,
             Err(err) => {
-                self.status_line = format!("Daily challenge error: {err}");
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!("每日挑战生成失败：{err}"),
+                    Locale::ZhTw => format!("每日挑戰生成失敗：{err}"),
+                    Locale::En => format!("Daily challenge error: {err}"),
+                    Locale::Ja => format!("デイリー挑戦生成エラー：{err}"),
+                };
                 return;
             }
         };
@@ -787,7 +775,12 @@ impl App {
                 self.drain_instant_presentation();
             }
             Err(err) => {
-                self.status_line = format!("Failed to start daily challenge: {err}");
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!("启动每日挑战失败：{err}"),
+                    Locale::ZhTw => format!("啟動每日挑戰失敗：{err}"),
+                    Locale::En => format!("Failed to start daily challenge: {err}"),
+                    Locale::Ja => format!("デイリー挑戦の開始に失敗：{err}"),
+                };
             }
         }
     }
@@ -804,10 +797,10 @@ impl App {
         self.screen = ScreenMode::Draft;
         self.status_line = tr4(
             self.locale,
-            "魔晄轮抽竞技场：[1-3/←/→]选牌 [Enter]确认/出战 [X]放弃进度 [Esc]保留断点返回大厅",
-            "魔晄輪抽競技場：[1-3/←/→]選牌 [Enter]確認/出戰 [X]放棄進度 [Esc]保留斷點返回大廳",
-            "Mako Draft: [1-3/Lt/Rt]Pick [Enter]Confirm/Play [X]Abandon [Esc]Save & Lobby",
-            "魔晄ドラフト：[1-3/←/→]選択 [Enter]決定/対戦 [X]放棄 [Esc]保存して戻る",
+            "魔晄轮抽竞技场 · 15 轮三选一",
+            "魔晄輪抽競技場 · 15 輪三選一",
+            "Mako Draft Arena · 15-Round Draft",
+            "魔晄ドラフトアリーナ · 全15巡3択",
         )
         .into();
     }
@@ -824,15 +817,20 @@ impl App {
                 self.draft_abandon_confirm_open = false;
                 self.status_line = tr4(
                     self.locale,
-                    "已开启新一轮魔晄轮抽！第 1/15 轮选牌 — 按 [1-3] 或 [←/→]+[Enter] 选卡",
-                    "已開啟新一輪魔晄輪抽！第 1/15 輪選牌 — 按 [1-3] 或 [←/→]+[Enter] 選卡",
-                    "Started Mako Draft! Pick 1/15 — press [1-3] or [Lt/Rt]+[Enter]",
-                    "魔晄ドラフト開始！1/15 巡目 — [1-3] または [←/→]+[Enter] で選択",
+                    "已开启新一轮魔晄轮抽 · 第 1/15 轮三选一",
+                    "已開啟新一輪魔晄輪抽 · 第 1/15 輪三選一",
+                    "Started Mako Draft · Pick 1/15",
+                    "魔晄ドラフト開始 · 1/15 巡目",
                 )
                 .into();
             }
             Err(err) => {
-                self.status_line = format!("Failed to start Mako Draft: {err}");
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!("开启魔晄轮抽失败：{err}"),
+                    Locale::ZhTw => format!("開啟魔晄輪抽失敗：{err}"),
+                    Locale::En => format!("Failed to start Mako Draft: {err}"),
+                    Locale::Ja => format!("魔晄ドラフト開始失敗：{err}"),
+                };
             }
         }
     }
@@ -1035,10 +1033,10 @@ impl App {
         self.screen = ScreenMode::Workshop;
         self.status_line = tr4(
             self.locale,
-            "残局工坊：[方向键]选格 [1-3]棋子 [P]放卡 [A]手牌 [F]切P1/P2 [+/-]地形 [V]求解 [T]试玩 [E/I]QBP1",
-            "殘局工坊：[方向鍵]選格 [1-3]棋子 [P]放卡 [A]手牌 [F]切P1/P2 [+/-]地形 [V]求解 [T]試玩 [E/I]QBP1",
-            "Workshop: [Arrows]Cell [1-3]Pawn [P]Card [A]Hand [F]Side [+/-]Bonus [V]Solve [T]Test [E/I]QBP1",
-            "工房：[矢印]移動 [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [V]解析 [T]試遊 [E/I]QBP1",
+            "可视化残局工坊 · 3×5 棋盘与 DFS 验解",
+            "視覺化殘局工坊 · 3×5 棋盤與 DFS 驗解",
+            "Puzzle Workshop · 3x5 Editor & DFS Solver",
+            "パズル工房 · 3×5盤面編集＆DFS解析",
         )
         .into();
     }
@@ -1432,10 +1430,12 @@ impl App {
                 });
                 self.last_match_rewards = Some(rewards);
                 self.screen = ScreenMode::Tournament;
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
-                    "已结束本届锦标赛（按 [Enter] 可开启新届锦标赛）",
-                    "Tournament run concluded (press [Enter] to start a new run)",
+                    "已结束本届锦标赛 · 可随时开启新届赛事",
+                    "已結束本屆錦標賽 · 可隨時開啟新屆賽事",
+                    "Tournament run concluded · Ready for a new run",
+                    "今大会は終了しました · 新規大会を開始できます",
                 )
                 .into();
             }
@@ -1448,10 +1448,12 @@ impl App {
     pub fn abandon_tournament(&mut self) {
         self.tournament_session = None;
         self.storage.set_active_tournament(None);
-        self.status_line = tr(
+        self.status_line = tr4(
             self.locale,
             "已清空进行中的锦标赛存档，可随时开启新届锦标赛",
+            "已清空進行中的錦標賽存檔，可隨時開啟新屆錦標賽",
             "Cleared saved tournament checkpoint",
+            "進行中の大会セーブデータを消去しました",
         )
         .into();
     }
@@ -1491,18 +1493,10 @@ impl App {
         let opp_name = spec.opponent_name(self.locale);
         let stage = spec.stage_name(self.locale);
         self.status_line = match self.locale {
-            Locale::ZhCn => {
-                format!("神罗号锦标赛 {stage}：vs {opp_name} — [Space/1-5]换牌 [Enter]开战")
-            }
-            Locale::ZhTw => {
-                format!("神羅號錦標賽 {stage}：vs {opp_name} — [Space/1-5]換牌 [Enter]開戰")
-            }
-            Locale::En => {
-                format!("Shinra-8 {stage}: vs {opp_name} — [Space/1-5]Mulligan [Enter]Confirm")
-            }
-            Locale::Ja => {
-                format!("第八神羅丸 {stage}：vs {opp_name} — [Space/1-5]マリガン [Enter]開始")
-            }
+            Locale::ZhCn => format!("神罗号锦标赛 {stage}：vs {opp_name}"),
+            Locale::ZhTw => format!("神羅號錦標賽 {stage}：vs {opp_name}"),
+            Locale::En => format!("Shinra-8 {stage}: vs {opp_name}"),
+            Locale::Ja => format!("第八神羅丸 {stage}：vs {opp_name}"),
         };
         if self.game.phase == Phase::Playing {
             self.presenter
@@ -1755,18 +1749,10 @@ impl App {
             .filter(|p| self.storage.is_puzzle_cleared(&p.id))
             .count();
         self.status_line = match self.locale {
-            Locale::ZhCn => format!(
-                "卡牌嘉年华（已通关 {cleared}/22）：[↑/↓]选关 [F]章节 [Enter]挑战 [I]导入QBP1 [Esc]返回"
-            ),
-            Locale::ZhTw => format!(
-                "卡牌嘉年華（已通關 {cleared}/22）：[↑/↓]選關 [F]章節 [Enter]挑戰 [I]匯入QBP1 [Esc]返回"
-            ),
-            Locale::En => format!(
-                "Card Carnival ({cleared}/22 cleared): [Up/Dn]Select [F]Chapter [Enter]Play [I]Import QBP1 [Esc]Back"
-            ),
-            Locale::Ja => format!(
-                "カードカーニバル（クリア {cleared}/22）：[↑/↓]選択 [F]章 [Enter]挑戦 [I]QBP1読込 [Esc]戻る"
-            ),
+            Locale::ZhCn => format!("卡牌嘉年华 · 已通关 {cleared}/22"),
+            Locale::ZhTw => format!("卡牌嘉年華 · 已通關 {cleared}/22"),
+            Locale::En => format!("Card Carnival · {cleared}/22 Cleared"),
+            Locale::Ja => format!("カードカーニバル · クリア {cleared}/22"),
         };
     }
 
@@ -1784,18 +1770,10 @@ impl App {
             .filter(|c| self.storage.is_challenger_defeated(c.npc_id()))
             .count();
         self.status_line = match self.locale {
-            Locale::ZhCn => format!(
-                "世界巡回（已击败 {defeated}/{total}）：[←/→]区域 [↑/↓]挑战者 [D]换出战牌组 [E]编辑 [Enter]迎战"
-            ),
-            Locale::ZhTw => format!(
-                "世界巡迴（已擊敗 {defeated}/{total}）：[←/→]區域 [↑/↓]挑戰者 [D]換出戰牌組 [E]編輯 [Enter]迎戰"
-            ),
-            Locale::En => format!(
-                "World Tour ({defeated}/{total} defeated): [Lt/Rt]Region [Up/Dn]Challenger [D]Deck [E]Edit [Enter]Battle"
-            ),
-            Locale::Ja => format!(
-                "ワールドツアー（撃破 {defeated}/{total}）：[←/→]エリア [↑/↓]相手 [D]デッキ [E]編集 [Enter]対戦"
-            ),
+            Locale::ZhCn => format!("世界巡回 · 已击败 {defeated}/{total}"),
+            Locale::ZhTw => format!("世界巡迴 · 已擊敗 {defeated}/{total}"),
+            Locale::En => format!("World Tour · {defeated}/{total} Defeated"),
+            Locale::Ja => format!("ワールドツアー · 撃破 {defeated}/{total}"),
         };
     }
 
@@ -1804,18 +1782,10 @@ impl App {
         self.menu_history_cursor = 0;
         let n = self.storage.data.recent_replays.len();
         self.status_line = match self.locale {
-            Locale::ZhCn => format!(
-                "历史回放档案（共 {n}/20 局）：[↑/↓]选择 [Enter]观看并支持AI Coach [Esc]关闭"
-            ),
-            Locale::ZhTw => format!(
-                "歷史回放檔案（共 {n}/20 局）：[↑/↓]選擇 [Enter]觀看並支援AI Coach [Esc]關閉"
-            ),
-            Locale::En => format!(
-                "Replay History ({n}/20 saved): [Up/Dn]Select [Enter]Watch with AI Coach [Esc]Close"
-            ),
-            Locale::Ja => {
-                format!("リプレイ履歴（{n}/20件）：[↑/↓]選択 [Enter]再生・AIコーチ [Esc]閉じる")
-            }
+            Locale::ZhCn => format!("历史回放档案 · 共 {n}/20 局"),
+            Locale::ZhTw => format!("歷史回放檔案 · 共 {n}/20 局"),
+            Locale::En => format!("Replay History · {n}/20 Saved"),
+            Locale::Ja => format!("リプレイ履歴 · {n}/20 件"),
         };
     }
 
@@ -1832,22 +1802,10 @@ impl App {
         }
         self.screen = ScreenMode::Gallery;
         self.status_line = match self.locale {
-            Locale::ZhCn => format!(
-                "像素立绘鉴赏台（共 {} 张原创立绘）· [C/LB/RB]牌组图鉴 [S]单卡/4×2 [Ctrl+R]重载",
-                ids.len()
-            ),
-            Locale::ZhTw => format!(
-                "像素立繪鑑賞台（共 {} 張原創立繪）· [C/LB/RB]牌組圖鑑 [S]單卡/4×2 [Ctrl+R]重載",
-                ids.len()
-            ),
-            Locale::En => format!(
-                "Pixel Art Gallery ({} portraits) · [C/LB/RB]Codex [S]Single/4x2 [Ctrl+R]Reload",
-                ids.len()
-            ),
-            Locale::Ja => format!(
-                "ドット絵ギャラリー（全{}枚）· [C/LB/RB]図鑑 [S]単体/4×2 [Ctrl+R]再読込",
-                ids.len()
-            ),
+            Locale::ZhCn => format!("像素立绘鉴赏台 · 共 {} 张原创立绘", ids.len()),
+            Locale::ZhTw => format!("像素立繪鑑賞台 · 共 {} 張原創立繪", ids.len()),
+            Locale::En => format!("Pixel Art Gallery · {} Portraits", ids.len()),
+            Locale::Ja => format!("ドット絵ギャラリー · 全{}枚", ids.len()),
         };
     }
 
@@ -1864,20 +1822,22 @@ impl App {
         self.clamp_codex_cursors();
         self.status_line = tr4(
             self.locale,
-            "牌组与图鉴：[G/LB/RB]像素鉴赏台 [Tab]生涯↔自由卡池 [←/→]切焦 [1-8]槽位 [/]搜 [Esc]返回",
-            "牌組與圖鑑：[G/LB/RB]像素鑑賞台 [Tab]生涯↔自由卡池 [←/→]切焦 [1-8]槽位 [/]搜 [Esc]返回",
-            "Decks & Codex: [G/LB/RB]Gallery [Tab]Career/Free [Lt/Rt]Focus [1-8]Slot [/]Find [Esc]Back",
-            "デッキ・図鑑：[G/LB/RB]ギャラリー [Tab]プール切替 [←/→]移動 [1-8]枠 [/]検索 [Esc]戻る",
+            "牌组工坊 & 166 卡全图鉴",
+            "牌組工坊 & 166 卡全圖鑑",
+            "Decks & 166-Card Codex",
+            "デッキ工房 & 全166枚図鑑",
         )
         .into();
     }
 
     pub fn open_replay(&mut self) {
         let Some(replay) = self.active_replay.clone() else {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
                 "当前对局暂无可回放记录",
+                "目前對局暫無可回放記錄",
                 "No replay transcript available for this match",
+                "この対戦のリプレイ記録はありません",
             )
             .into();
             return;
@@ -1940,22 +1900,19 @@ impl App {
                 self.replay_session = Some(session);
                 self.screen = ScreenMode::Replay;
                 self.status_line = match self.locale {
-                    Locale::ZhCn => format!(
-                        "本局回放（共 {total} 步）：[←/→]步进 [A]开启AI Coach复盘 [1-3]跳关键失误 [Esc]返回"
-                    ),
-                    Locale::ZhTw => format!(
-                        "本局回放（共 {total} 步）：[←/→]步進 [A]開啟AI Coach複盤 [1-3]跳關鍵失誤 [Esc]返回"
-                    ),
-                    Locale::En => format!(
-                        "Replay ({total} steps): [Lt/Rt]Step [A]Toggle AI Coach [1-3]Jump Moments [Esc]Back"
-                    ),
-                    Locale::Ja => format!(
-                        "リプレイ（全{total}手）：[←/→]コマ送り [A]AIコーチ [1-3]分岐へ移動 [Esc]戻る"
-                    ),
+                    Locale::ZhCn => format!("本局回放 · 共 {total} 步"),
+                    Locale::ZhTw => format!("本局回放 · 共 {total} 步"),
+                    Locale::En => format!("Match Replay · {total} Steps"),
+                    Locale::Ja => format!("リプレイ再生 · 全{total}手"),
                 };
             }
             Err(err) => {
-                self.status_line = format!("回放加载失败：{err}");
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!("回放加载失败：{err}"),
+                    Locale::ZhTw => format!("回放載入失敗：{err}"),
+                    Locale::En => format!("Failed to load replay: {err}"),
+                    Locale::Ja => format!("リプレイ読込失敗：{err}"),
+                };
             }
         }
     }
@@ -1995,18 +1952,22 @@ impl App {
                     ),
                 };
             } else {
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
-                    "AI Coach 已开启（按 ←/→ 切换至落牌步查看决策分析）",
-                    "AI Coach ON (step with Lt/Rt to inspect decision analysis)",
+                    "AI Coach 已开启 · 切换至落牌步查看决策分析",
+                    "AI Coach 已開啟 · 切換至落牌步檢視決策分析",
+                    "AI Coach ON · Step to a move to inspect analysis",
+                    "AIコーチ有効 · 任意の配置手で解析を表示",
                 )
                 .into();
             }
         } else {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
-                "已收起 AI Coach 复盘面板（按 [A] 可重新展开）",
-                "AI Coach panel hidden (press [A] to reopen)",
+                "已收起 AI Coach 复盘面板",
+                "已收起 AI Coach 複盤面板",
+                "AI Coach panel hidden",
+                "AIコーチパネルを閉じました",
             )
             .into();
         }
@@ -2048,22 +2009,19 @@ impl App {
                 self.carnival_import_mode = false;
                 self.last_carnival_rewards = None;
                 self.status_line = match self.locale {
-                    Locale::ZhCn => format!(
-                        "残局「{title}」：按 [1-7] 选牌，方向键落子，[H] 求解提示，[R] 秒重开，[E] 导出 QBP1-"
-                    ),
-                    Locale::ZhTw => format!(
-                        "殘局「{title}」：按 [1-7] 選牌，方向鍵落子，[H] 求解提示，[R] 秒重開，[E] 匯出 QBP1-"
-                    ),
-                    Locale::En => format!(
-                        "Puzzle \"{title}\": [1-7] select, arrows+Enter play, [H] hint, [R] retry, [E] QBP1-"
-                    ),
-                    Locale::Ja => format!(
-                        "パズル「{title}」：[1-7]選択、矢印+Enter配置、[H]ヒント、[R]リトライ、[E]QBP1出力"
-                    ),
+                    Locale::ZhCn => format!("残局挑战「{title}」"),
+                    Locale::ZhTw => format!("殘局挑戰「{title}」"),
+                    Locale::En => format!("Puzzle \"{title}\""),
+                    Locale::Ja => format!("パズル「{title}」"),
                 };
             }
             Err(err) => {
-                self.status_line = format!("无法启动残局：{err}");
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!("无法启动残局：{err}"),
+                    Locale::ZhTw => format!("無法啟動殘局：{err}"),
+                    Locale::En => format!("Failed to start puzzle: {err}"),
+                    Locale::Ja => format!("パズル開始失敗：{err}"),
+                };
             }
         }
     }
@@ -2079,10 +2037,12 @@ impl App {
         play.selected_hand = None;
         play.play_state = PlayInputState::SelectCard;
         self.pause_menu_open = false;
-        self.status_line = tr(
+        self.status_line = tr4(
             self.locale,
-            "已秒速重置当前残局局面！←/→选手牌 · Enter/1-7锁定落子",
-            "Puzzle reset! Lt/Rt hand · Enter/1-7 lock card",
+            "已重置当前残局局面",
+            "已重置目前殘局局面",
+            "Puzzle reset!",
+            "パズルを初期状態に戻しました",
         )
         .into();
     }
@@ -2112,18 +2072,22 @@ impl App {
                 } else {
                     self.last_carnival_rewards = None;
                 }
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
-                    "★ 恭喜通关！已保存通关标记 — [N] 下一关  [R] 重玩  [Esc] 返回目录",
-                    "★ Puzzle Cleared! Progress saved — [N] Next  [R] Retry  [Esc] List",
+                    "★ 恭喜通关！已保存通关标记",
+                    "★ 恭喜通關！已儲存通關標記",
+                    "★ Puzzle Cleared! Progress saved",
+                    "★ パズルクリア！記録を保存しました",
                 )
                 .into();
             } else {
                 self.last_carnival_rewards = None;
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
-                    "未达到获胜分数（需己方总分严格大于对手）— 按 [R] 秒重开或 [H] 求提示",
-                    "Did not beat opponent score — press [R] to retry or [H] for solver hint",
+                    "未达到获胜分数（需己方总分严格大于对手）",
+                    "未達到獲勝分數（需己方總分嚴格大於對手）",
+                    "Did not beat opponent score",
+                    "目標スコア未達成（相手を上回る必要があります）",
                 )
                 .into();
             }
@@ -2131,6 +2095,7 @@ impl App {
     }
 
     pub fn carnival_compute_hint(&mut self) {
+        let g = self.glyphs();
         let Some(play) = self.carnival_play.as_mut() else {
             return;
         };
@@ -2140,12 +2105,12 @@ impl App {
         }
         if snap.score.winner == Some(Player::P1) {
             play.hint_move = None;
-            let msg = tr(
-                self.locale,
-                "当前分数已领先！直接按 [P] 结算即可通关",
-                "Already ahead! Press [P] now to finish and win",
-            )
-            .to_string();
+            let msg = match self.locale {
+                Locale::ZhCn => format!("当前分数已领先！按 {} 结算即可通关", g.pass()),
+                Locale::ZhTw => format!("目前分數已領先！按 {} 結算即可通關", g.pass()),
+                Locale::En => format!("Already ahead! Press {} to finish and win", g.pass()),
+                Locale::Ja => format!("リード中！{} で集計すればクリア", g.pass()),
+            };
             play.hint_text = Some(msg.clone());
             self.status_line = msg;
             return;
@@ -2308,10 +2273,12 @@ impl App {
             return;
         };
         let Some(hand_idx) = play.selected_hand else {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
-                "请先按 [1]-[7] 选择一张固定手牌",
-                "Select a fixed hand card with [1]-[7] first",
+                "请先选择一张固定手牌",
+                "請先選擇一張固定手牌",
+                "Select a fixed hand card first",
+                "先に手札カードを選択してください",
             )
             .into();
             return;
@@ -2343,12 +2310,19 @@ impl App {
                     // Auto-finish when no legal placements remain
                     self.carnival_finish();
                 } else if snap.score.winner == Some(Player::P1) {
-                    self.status_line = tr(
-                        self.locale,
-                        "★ 已达成领先分数！可继续出牌或直接按 [P] 结算通关",
-                        "★ Leading! Play more cards or press [P] to finish and clear",
-                    )
-                    .into();
+                    let g = self.glyphs();
+                    self.status_line = match self.locale {
+                        Locale::ZhCn => {
+                            format!("★ 已达成领先分数！可继续出牌或按 {} 结算通关", g.pass())
+                        }
+                        Locale::ZhTw => {
+                            format!("★ 已達成領先分數！可繼續出牌或按 {} 結算通關", g.pass())
+                        }
+                        Locale::En => {
+                            format!("★ Leading! Play more cards or press {} to clear", g.pass())
+                        }
+                        Locale::Ja => format!("★ リード中！続行または {} でクリア確定", g.pass()),
+                    };
                 } else {
                     self.status_line = match self.locale {
                         Locale::ZhCn => format!(
@@ -2545,20 +2519,24 @@ impl App {
             return;
         };
         if def.rarity == Rarity::Token {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
-                "衍生卡无法直接编入 15 张牌组（按 [T] 可跳转查看其母牌）",
-                "Token cards cannot be added to a deck (press [T] to jump to parent card)",
+                "衍生卡无法直接编入 15 张牌组（可跳转查看母牌）",
+                "衍生卡無法直接編入 15 張牌組（可跳轉檢視母牌）",
+                "Token cards cannot be added to a deck (jump to parent card)",
+                "生成カードはデッキに追加できません（親カードを確認可能）",
             )
             .into();
             return;
         }
         let slot = self.codex_slot.min(CUSTOM_DECK_SLOTS - 1);
         if self.custom_decks[slot].cards.len() >= DECK_SIZE {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
-                "牌组已满 15 张，请先按 [-] 移除其他卡牌",
-                "Deck already has 15 cards; press [-] to remove a card first",
+                "牌组已满 15 张，请先移除其他卡牌",
+                "牌組已滿 15 張，請先移除其他卡牌",
+                "Deck already has 15 cards; remove a card first",
+                "デッキは15枚満杯です。先に他のカードを外してください",
             )
             .into();
             return;
@@ -2669,10 +2647,12 @@ impl App {
         } else if !parents.is_empty() {
             parents[0]
         } else {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
                 "当前卡牌没有关联的母牌或衍生牌",
+                "目前卡牌沒有關聯的母牌或衍生牌",
                 "This card has no linked parent or derived token cards",
+                "このカードに関連する親カードや生成カードはありません",
             )
             .into();
             return;
@@ -3328,7 +3308,13 @@ impl App {
                 self.menu_first_player = self.menu_first_player.next();
                 self.status_line = format!(
                     "{}{}",
-                    tr(self.locale, "先手设定切换为：", "First player: "),
+                    tr4(
+                        self.locale,
+                        "先手设定切换为：",
+                        "先手設定切換為：",
+                        "First player: ",
+                        "先攻設定："
+                    ),
                     self.menu_first_player.label(self.locale)
                 );
             }
@@ -3336,7 +3322,13 @@ impl App {
                 self.ai_difficulty = next_difficulty(self.ai_difficulty);
                 self.status_line = format!(
                     "{}{}",
-                    tr(self.locale, "AI 难度切换为：", "AI difficulty: "),
+                    tr4(
+                        self.locale,
+                        "AI 难度切换为：",
+                        "AI 難度切換為：",
+                        "AI difficulty: ",
+                        "AI 難易度："
+                    ),
                     difficulty_label(self.ai_difficulty, self.locale)
                 );
             }
@@ -3485,7 +3477,10 @@ impl App {
                 }
                 KeyCode::Left => self.on_carnival_select_action(InputAction::MoveLeft),
                 KeyCode::Right => self.on_carnival_select_action(InputAction::MoveRight),
-                KeyCode::Char('f') | KeyCode::Char('F') | KeyCode::Tab => {
+                KeyCode::Char('f') | KeyCode::Char('F') => {
+                    self.on_carnival_select_action(InputAction::NextTab);
+                }
+                KeyCode::Tab => {
                     self.on_carnival_select_action(InputAction::InspectBoard);
                 }
                 KeyCode::Char('i') | KeyCode::Char('I') => {
@@ -3634,12 +3629,23 @@ impl App {
                         play.selected_hand = None;
                         play.play_state = PlayInputState::InspectBoard;
                     }
-                    self.status_line = tr(
-                        self.locale,
-                        "[检视棋盘 · 按 取消/Tab 返回选牌]",
-                        "[InspectBoard · Press Cancel/Tab to return]",
-                    )
-                    .into();
+                    let g = self.glyphs();
+                    self.status_line = match self.locale {
+                        Locale::ZhCn => {
+                            format!("检视棋盘中 · 按 {}/{} 返回选牌", g.cancel(), g.inspect())
+                        }
+                        Locale::ZhTw => {
+                            format!("檢視棋盤中 · 按 {}/{} 返回選牌", g.cancel(), g.inspect())
+                        }
+                        Locale::En => format!(
+                            "Inspecting board · {}/{} to return",
+                            g.cancel(),
+                            g.inspect()
+                        ),
+                        Locale::Ja => {
+                            format!("盤面確認中 · {}/{} で手札へ戻る", g.cancel(), g.inspect())
+                        }
+                    };
                 }
                 InputAction::Cancel => {
                     // Never exit puzzle directly on Esc — open pause confirmation menu!
@@ -3688,10 +3694,12 @@ impl App {
                         play.selected_hand = None;
                         play.play_state = PlayInputState::SelectCard;
                     }
-                    self.status_line = tr(
+                    self.status_line = tr4(
                         self.locale,
-                        "已取消选牌，回到手牌栏 [选牌态]",
-                        "Unlocked card — back to [SelectCard]",
+                        "已取消选牌，回到手牌栏",
+                        "已取消選牌，回到手牌欄",
+                        "Unlocked card — back to hand",
+                        "選択を解除し手札へ戻りました",
                     )
                     .into();
                 }
@@ -3726,10 +3734,12 @@ impl App {
                     if let Some(play) = self.carnival_play.as_mut() {
                         play.play_state = PlayInputState::SelectCard;
                     }
-                    self.status_line = tr(
+                    self.status_line = tr4(
                         self.locale,
-                        "已退出检视模式，回到 [选牌态]",
-                        "Exited inspect mode — [SelectCard]",
+                        "已退出检视模式，回到手牌栏",
+                        "已退出檢視模式，回到手牌欄",
+                        "Exited inspect mode — back to hand",
+                        "盤面確認を終了し手札へ戻りました",
                     )
                     .into();
                 }
@@ -4860,10 +4870,12 @@ impl App {
             KeyCode::Char('/') => {
                 self.codex_focus = CodexFocus::Catalog;
                 self.codex_input_mode = CodexInputMode::Search;
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
-                    "搜索模式：输入编号/中文名/英文名实时过滤，[Enter]确认，[Esc]清空退出",
-                    "Search: type ID / name to filter live, [Enter] apply, [Esc] clear",
+                    "搜索模式：输入编号或卡名实时过滤",
+                    "搜尋模式：輸入編號或卡名即時過濾",
+                    "Search: type ID or card name to filter live",
+                    "検索モード：番号またはカード名を入力して絞り込み",
                 )
                 .into();
             }
@@ -4992,10 +5004,12 @@ impl App {
             KeyCode::Char('i') | KeyCode::Char('I') => {
                 self.codex_import_buf.clear();
                 self.codex_input_mode = CodexInputMode::ImportCode;
-                self.status_line = tr(
+                self.status_line = tr4(
                     self.locale,
-                    "导入分享码：粘贴或输入 38 位 QBC1- 分享码，[Enter]确认，[Esc]取消",
-                    "Import QBC1-: paste/type 38-char code, [Enter] import, [Esc] cancel",
+                    "导入分享码：粘贴或输入 38 位 QBC1- 分享码",
+                    "匯入分享碼：貼上或輸入 38 位 QBC1- 分享碼",
+                    "Import QBC1-: paste or type 38-char deck code",
+                    "共有コード読込：38文字の QBC1- コードを入力",
                 )
                 .into();
             }

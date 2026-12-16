@@ -4,9 +4,13 @@
 //! Every clickable button on screen belongs to a focusable `ButtonBar` or `FocusRegion`:
 //! - Clearly distinguishes the focused item (`BorderType::Double` + `▸` indicator + bold accent)
 //!   from unfocused items (`BorderType::Rounded` + muted border/text), eliminating "fake buttons".
+//! - Adapts button prompts dynamically to `PromptGlyphs` (Keyboard/Mouse vs Xbox/PlayStation/Switch
+//!   gamepad + custom `[K]` rebinds): focused buttons display the live confirm glyph, while
+//!   unfocused buttons drop keyboard-only letter prefixes in Gamepad mode.
 //! - Supports keyboard directional navigation, multi-protocol gamepad navigation, and mouse hover
 //!   cursor synchronization (`hover_index`).
 
+use crate::input::PromptGlyphs;
 use crate::theme::ThemePalette;
 use crate::widgets::{draw_centered_text, truncate_ellipsis};
 use ratatui::{
@@ -15,6 +19,7 @@ use ratatui::{
     style::{Color, Modifier, Style},
     widgets::{Block, BorderType, Borders},
 };
+use unicode_width::UnicodeWidthStr;
 
 /// Layout direction for a group of focusable buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,15 +72,109 @@ pub fn hover_index(rects: &[Rect], pos: Position) -> Option<usize> {
     rects.iter().position(|r| r.contains(pos))
 }
 
+/// Split an optional leading `[KEY] ` keyboard shortcut prefix from a button label.
+/// Only treats short ASCII key tokens (e.g. `[Enter]`, `[Esc]`, `[W]`, `[Shift+R]`, `[Space]`)
+/// as keyboard prefixes; leaves localized tags or plain text untouched.
+fn split_kb_prefix(raw: &str) -> (Option<&str>, &str) {
+    let trimmed = raw.trim_start();
+    if let Some(rest) = trimmed.strip_prefix('[')
+        && let Some(end) = rest.find(']')
+    {
+        let token = &rest[..end];
+        let after = rest[end + 1..].trim_start();
+        if !token.is_empty()
+            && !after.is_empty()
+            && token.len() <= 14
+            && token
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '-' | '_'))
+        {
+            return (Some(token), after);
+        }
+    }
+    (None, trimmed)
+}
+
+fn is_confirm_token(tok: &str) -> bool {
+    matches!(
+        tok,
+        "Enter" | "ENTER" | "Space" | "SPACE" | "Enter/Space" | "Enter/A"
+    )
+}
+
+fn is_cancel_token(tok: &str) -> bool {
+    matches!(tok, "Esc" | "ESC" | "Esc/B" | "Esc/H" | "Esc/H/B")
+}
+
+/// Format a button's visible text according to focus state, active input device, live rebinds,
+/// and available inner width.
+pub fn format_button_display(
+    raw_label: &str,
+    is_selected: bool,
+    enabled: bool,
+    max_width: usize,
+    glyphs: &PromptGlyphs,
+) -> String {
+    let (kb_prefix, clean_label) = split_kb_prefix(raw_label);
+
+    if glyphs.is_gamepad() {
+        return if is_selected && enabled {
+            format!("▸ {} {}", glyphs.confirm(), clean_label)
+        } else {
+            clean_label.to_string()
+        };
+    }
+
+    // Keyboard / Mouse mode
+    match kb_prefix {
+        None => {
+            if is_selected && enabled {
+                format!("▸ {} {}", glyphs.confirm(), clean_label)
+            } else {
+                clean_label.to_string()
+            }
+        }
+        Some(tok) if is_confirm_token(tok) => {
+            if is_selected && enabled {
+                format!("▸ {} {}", glyphs.confirm(), clean_label)
+            } else {
+                format!("{} {}", glyphs.confirm(), clean_label)
+            }
+        }
+        Some(tok) if is_cancel_token(tok) => {
+            if is_selected && enabled {
+                format!("▸ {} {}", glyphs.cancel(), clean_label)
+            } else {
+                format!("{} {}", glyphs.cancel(), clean_label)
+            }
+        }
+        Some(tok) => {
+            if is_selected && enabled {
+                let with_both = format!("▸ {} [{tok}] {clean_label}", glyphs.confirm());
+                if with_both.width() <= max_width {
+                    with_both
+                } else if glyphs.confirm() != "[Enter]" {
+                    format!("▸ {} {clean_label}", glyphs.confirm())
+                } else {
+                    format!("▸ [{tok}] {clean_label}")
+                }
+            } else {
+                format!("[{tok}] {clean_label}")
+            }
+        }
+    }
+}
+
 /// Render a single button inside a caller-chosen `rect` using the unified Contract 5 visual style:
-/// - Focused (`is_selected == true`): `BorderType::Double`, bright accent border + `▸ ` prefix + bold.
-/// - Unfocused (`is_selected == false`): `BorderType::Rounded`, muted border, no `▸ ` prefix.
+/// - Focused (`is_selected == true`): `BorderType::Double`, bright accent border + `▸ <confirm>` + bold.
+/// - Unfocused (`is_selected == false`): `BorderType::Rounded`, muted border, device-appropriate label.
 pub fn render_button_in_rect(
     frame: &mut Frame,
     rect: Rect,
     spec: &ButtonSpec<'_>,
     is_selected: bool,
     theme: &ThemePalette,
+    glyphs: &PromptGlyphs,
 ) {
     if rect.width == 0 || rect.height == 0 {
         return;
@@ -103,12 +202,6 @@ pub fn render_button_in_rect(
         (theme.border, Style::default().fg(theme.text).bg(bg_fill))
     };
 
-    let display = if is_selected && spec.enabled {
-        format!("▸ {}", spec.label)
-    } else {
-        spec.label.to_string()
-    };
-
     if rect.height >= 3 && rect.width >= 4 {
         let block = Block::default()
             .borders(Borders::ALL)
@@ -122,6 +215,13 @@ pub fn render_button_in_rect(
         let inner = block.inner(rect);
         frame.render_widget(block, rect);
         if inner.width > 0 && inner.height > 0 {
+            let display = format_button_display(
+                spec.label,
+                is_selected,
+                spec.enabled,
+                inner.width as usize,
+                glyphs,
+            );
             let text_y = inner.y + inner.height / 2;
             draw_centered_text(
                 frame.buffer_mut(),
@@ -132,11 +232,14 @@ pub fn render_button_in_rect(
             );
         }
     } else {
-        let compact = if is_selected && spec.enabled {
-            format!("[▸ {}]", spec.label)
-        } else {
-            format!(" {} ", spec.label)
-        };
+        let display = format_button_display(
+            spec.label,
+            is_selected,
+            spec.enabled,
+            rect.width.saturating_sub(2) as usize,
+            glyphs,
+        );
+        let compact = format!(" {display} ");
         let style = if is_selected && spec.enabled {
             Style::default()
                 .fg(theme.select_fg)
@@ -175,6 +278,7 @@ pub fn render_button_bar(
     orientation: ButtonOrientation,
     gap: u16,
     theme: &ThemePalette,
+    glyphs: &PromptGlyphs,
 ) -> Vec<Rect> {
     let n = buttons.len();
     if n == 0 || area.width == 0 || area.height == 0 {
@@ -198,7 +302,7 @@ pub fn render_button_bar(
                 let x = start_x + (idx as u16) * (btn_w + gap);
                 let w = btn_w.min(area.x + area.width - x);
                 let rect = Rect::new(x, start_y, w, btn_h);
-                render_button_in_rect(frame, rect, spec, focused && idx == clamped, theme);
+                render_button_in_rect(frame, rect, spec, focused && idx == clamped, theme, glyphs);
                 rects.push(rect);
             }
         }
@@ -216,7 +320,7 @@ pub fn render_button_bar(
                 }
                 let h = btn_h.min(area.y + area.height - y);
                 let rect = Rect::new(area.x, y, area.width, h);
-                render_button_in_rect(frame, rect, spec, focused && idx == clamped, theme);
+                render_button_in_rect(frame, rect, spec, focused && idx == clamped, theme, glyphs);
                 rects.push(rect);
             }
         }

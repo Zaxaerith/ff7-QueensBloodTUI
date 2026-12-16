@@ -2,6 +2,18 @@
 
 All notable changes to **Queen's Blood TUI (QBT)** are documented in this file.
 
+## [2.0.1] — 2026-12-16
+
+### Added & Improved — Dynamic Input Prompts, Terminal Focus Isolation & Kalm Polish (Wave 19)
+- **Live Device & Keybind Prompt Engine (`crates/qbt-tui/src/input/prompts.rs`):**
+  - Added `ActiveInputDevice` (`KeyboardMouse` / `Gamepad`) and `PromptGlyphs` so all 16+ screens and `ButtonBar` prompts dynamically reflect the active input modality, controller family (`Xbox` / `PlayStation` / `Switch`), `swap_confirm_cancel`, and live custom `[K]` bindings.
+  - Cleaned up status-bar and footer prompt formatting to eliminate orphan brackets across terminal sizes.
+- **Terminal Focus Isolation & Gamepad Directional Polish (`crates/qbt-tui/src/input/gamepad.rs`, `winmm.rs`, `main.rs`):**
+  - Enabled terminal focus tracking (DECSET 1004) with `on_focus_lost()` / `drain_while_unfocused()`, preventing phantom input replay or held-repeat spikes across window/fullscreen transitions (including Windows Terminal `F11`).
+  - Added multi-direction D-pad bitmask tracking (`dpad_mask`) and analog stick hysteresis (`0.45` engage / `0.30` release deadzones) for crisper board/menu navigation.
+- **Kalm Tutorial & Screen Consistency (`crates/qbt-tui/src/screens/tutorial.rs` & mode screens):**
+  - Refined Kalm 5-lesson tutorial layout and consistent footer prompts across `80×24`–`160×50` terminals, covered by new Wave 19 regression tests (`176` total workspace tests passing).
+
 ## [2.0.0] — 2026-12-15
 
 ### Added & Redesigned — Game-Grade UI Overhaul & Input Architecture (Wave 15–18)

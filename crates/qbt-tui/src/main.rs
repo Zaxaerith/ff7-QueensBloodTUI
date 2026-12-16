@@ -15,7 +15,10 @@ mod widgets;
 
 use app::{App, ScreenMode};
 use crossterm::{
-    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind},
+    event::{
+        self, DisableFocusChange, DisableMouseCapture, EnableFocusChange, EnableMouseCapture,
+        Event, KeyEventKind,
+    },
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
@@ -112,7 +115,7 @@ where
             "--theme" => {
                 let Some(val) = iter.next() else {
                     return Err(
-                        "Missing value for --theme (expected: wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
+                        "Missing value for --theme (expected: queens-blood | wireframe | ff7 | mako | gold-saucer | amber | mono)\nRun `qbt --help` for usage."
                             .into(),
                     );
                 };
@@ -180,14 +183,24 @@ where
 fn setup_terminal() -> io::Result<Terminal<CrosstermBackend<Stdout>>> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
+    execute!(
+        stdout,
+        EnterAlternateScreen,
+        EnableMouseCapture,
+        EnableFocusChange
+    )?;
     let backend = CrosstermBackend::new(stdout);
     Terminal::new(backend)
 }
 
 fn restore_terminal() {
     let _ = disable_raw_mode();
-    let _ = execute!(io::stdout(), LeaveAlternateScreen, DisableMouseCapture);
+    let _ = execute!(
+        io::stdout(),
+        LeaveAlternateScreen,
+        DisableMouseCapture,
+        DisableFocusChange
+    );
 }
 
 fn install_panic_hook() {
@@ -243,17 +256,25 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) ->
     let mut gamepad = GamepadManager::new();
     let mut last_frame = Instant::now();
     let frame_step = Duration::from_millis(33);
+    // Default true so legacy terminals that do not emit DECSET 1004 focus events keep working.
+    let mut terminal_focused = true;
 
     loop {
         let now = Instant::now();
         let dt = now.saturating_duration_since(last_frame);
         last_frame = now;
 
-        // Poll native multi-protocol gamepads (gilrs XInput/evdev/IOKit + Windows winmm HID)
-        let pad_buttons = gamepad.poll_buttons(dt);
-        app.sync_gamepad_status(gamepad.detected_style, gamepad.connected_name.clone());
-        for btn in pad_buttons {
-            app.on_gamepad_button(btn);
+        // Poll native multi-protocol gamepads only when terminal has focus;
+        // while unfocused, drain hardware queues without dispatching actions to App.
+        if terminal_focused {
+            let pad_buttons = gamepad.poll_buttons(dt);
+            app.sync_gamepad_status(gamepad.detected_style, gamepad.connected_name.clone());
+            for btn in pad_buttons {
+                app.on_gamepad_button(btn);
+            }
+        } else {
+            gamepad.drain_while_unfocused();
+            app.sync_gamepad_status(gamepad.detected_style, gamepad.connected_name.clone());
         }
 
         // Advance frame-driven match presentation timeline
@@ -264,11 +285,36 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) ->
             break;
         }
         if event::poll(frame_step)? {
-            match event::read()? {
-                Event::Key(key) if key.kind == KeyEventKind::Press => app.on_key(key),
-                Event::Mouse(mouse) => app.on_mouse(mouse),
-                Event::Resize(_, _) => {}
-                _ => {}
+            let mut handle_event = |ev: Event| -> bool {
+                match ev {
+                    Event::FocusLost => {
+                        terminal_focused = false;
+                        gamepad.on_focus_lost();
+                    }
+                    Event::FocusGained => {
+                        terminal_focused = true;
+                    }
+                    Event::Key(key) if key.kind == KeyEventKind::Press => {
+                        terminal_focused = true;
+                        app.on_key(key);
+                    }
+                    Event::Mouse(mouse) => {
+                        terminal_focused = true;
+                        app.on_mouse(mouse);
+                    }
+                    Event::Resize(_, _) => {}
+                    _ => {}
+                }
+                app.should_quit
+            };
+            if handle_event(event::read()?) {
+                break;
+            }
+            // Drain any immediately queued terminal events (e.g. FocusLost behind MouseMoved)
+            while event::poll(Duration::ZERO)? {
+                if handle_event(event::read()?) {
+                    break;
+                }
             }
         }
     }

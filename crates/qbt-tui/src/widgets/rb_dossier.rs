@@ -1106,23 +1106,75 @@ fn render_reward_section(
                 && max > 0
                 && inner.height >= 2
             {
-                let bar_w = (inner.width as usize).saturating_sub(20).clamp(8, 24);
-                let filled = (cur.min(max) * bar_w) / max;
-                let bar = format!("{}{}", "█".repeat(filled), "░".repeat(bar_w - filled));
-                lines.push(Line::from(vec![
-                    Span::styled(
-                        format!("{cur:>3}/{max:<3} "),
+                let done = cur.min(max);
+                let pct = (done * 100) / max;
+                let mut bar_spans: Vec<Span<'static>> = Vec::new();
+                if max <= 10 {
+                    for i in 0..max {
+                        let filled = i < done;
+                        bar_spans.push(Span::styled(
+                            "[",
+                            Style::default().fg(th.border_subtle).bg(th.panel_bg),
+                        ));
+                        bar_spans.push(Span::styled(
+                            if filled { "■" } else { "·" },
+                            Style::default()
+                                .fg(if filled {
+                                    if done == max { th.positive } else { th.accent }
+                                } else {
+                                    th.text_dim
+                                })
+                                .bg(th.panel_bg)
+                                .add_modifier(Modifier::BOLD),
+                        ));
+                        bar_spans.push(Span::styled(
+                            "]",
+                            Style::default().fg(th.border_subtle).bg(th.panel_bg),
+                        ));
+                    }
+                    bar_spans.push(Span::styled(
+                        format!(" {done}/{max} ({pct}%)"),
+                        Style::default()
+                            .fg(if done == max { th.positive } else { th.p1 })
+                            .bg(th.panel_bg)
+                            .add_modifier(Modifier::BOLD),
+                    ));
+                } else {
+                    let bar_w = (inner.width as usize).saturating_sub(24).clamp(10, 20);
+                    let filled = (done * bar_w) / max;
+                    bar_spans.push(Span::styled(
+                        "[",
+                        Style::default().fg(th.border).bg(th.panel_bg),
+                    ));
+                    bar_spans.push(Span::styled(
+                        "▓".repeat(filled),
+                        Style::default()
+                            .fg(if done == max { th.positive } else { th.accent })
+                            .bg(th.panel_bg),
+                    ));
+                    bar_spans.push(Span::styled(
+                        "░".repeat(bar_w - filled),
+                        Style::default().fg(th.text_dim).bg(th.panel_bg),
+                    ));
+                    bar_spans.push(Span::styled(
+                        "]",
+                        Style::default().fg(th.border).bg(th.panel_bg),
+                    ));
+                    bar_spans.push(Span::styled(
+                        format!(" {done}/{max} ({pct}%)"),
                         Style::default()
                             .fg(th.p1)
                             .bg(th.panel_bg)
                             .add_modifier(Modifier::BOLD),
-                    ),
-                    Span::styled(bar, Style::default().fg(th.accent).bg(th.panel_bg)),
-                    Span::styled(
+                    ));
+                }
+                if !detail.is_empty() {
+                    bar_spans.push(Span::styled(
                         format!("  {detail}"),
                         Style::default().fg(th.text_muted).bg(th.panel_bg),
-                    ),
-                ]));
+                    ));
+                }
+                lines.push(Line::from(bar_spans));
             } else if !detail.is_empty() && inner.height >= 2 {
                 lines.push(Line::from(Span::styled(
                     detail.clone(),
@@ -1170,6 +1222,7 @@ fn render_footer_bar(
         area
     };
 
+    let glyphs = app.glyphs();
     render_button_bar(
         frame,
         btn_area,
@@ -1179,6 +1232,7 @@ fn render_footer_bar(
         ButtonOrientation::Horizontal,
         1,
         th,
+        &glyphs,
     )
 }
 
@@ -1204,8 +1258,17 @@ pub fn render_active_deck_strip(
     };
     let deck_name = truncate_ellipsis(&app.active_deck_label(), name_budget);
 
+    let glyphs = app.glyphs();
+    let deck_prefix = if glyphs.is_gamepad() {
+        " ★ "
+    } else {
+        " [D] "
+    };
     let mut spans = vec![
-        Span::styled(" [D] ", Style::default().fg(th.text_dim).bg(th.panel_bg)),
+        Span::styled(
+            deck_prefix,
+            Style::default().fg(th.text_dim).bg(th.panel_bg),
+        ),
         Span::styled(
             format!("{deck_name} ({}/{DECK_SIZE})", cards.len()),
             Style::default()

@@ -134,6 +134,17 @@ fn render_replay_header(
     track.push(']');
 
     let th = app.theme.palette();
+    let g = app.glyphs();
+    let coach_key = if g.is_gamepad() {
+        g.inspect().to_string()
+    } else {
+        "[A]".into()
+    };
+    let mpv_key = if g.is_gamepad() {
+        g.pass().to_string()
+    } else {
+        "[T]".into()
+    };
     let coach_badge = if session.coach_enabled {
         let acc = session
             .coach_report
@@ -141,14 +152,17 @@ fn render_replay_header(
             .map(|r| format!("AI Coach {:.0}%", r.accuracy_percent))
             .unwrap_or_else(|| "AI Coach ON".into());
         Span::styled(
-            format!("[A:{acc}]"),
+            format!("{coach_key}{acc}"),
             Style::default()
                 .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         )
     } else {
         Span::styled(
-            tr(app.locale, "[A]AI复盘", "[A]Coach"),
+            format!(
+                "{coach_key}{}",
+                tr4(app.locale, "AI复盘", "AI複盤", "Coach", "コーチ")
+            ),
             Style::default().fg(th.accent),
         )
     };
@@ -156,16 +170,13 @@ fn render_replay_header(
     let mpv_badge = if session.multipv_enabled {
         Span::styled(
             format!(
-                " [T:Top5 {}]",
+                " {mpv_key}Top5 {}",
                 search_mode_label(app.multipv_search_mode, app.locale)
             ),
             Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
         )
     } else {
-        Span::styled(
-            tr4(app.locale, " [T]Top5", " [T]Top5", " [T]Top5", " [T]Top5"),
-            Style::default().fg(th.text_dim),
-        )
+        Span::styled(format!(" {mpv_key}Top5"), Style::default().fg(th.text_dim))
     };
 
     let line = Line::from(vec![

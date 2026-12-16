@@ -12,8 +12,8 @@ mod mouse;
 mod tabletop;
 
 use crate::input::{
-    AnimSpeed, ControlConfig, GamepadButtonToken, GamepadPromptStyle, InputAction, KeyToken,
-    RebindableAction,
+    ActiveInputDevice, AnimSpeed, ControlConfig, GamepadButtonToken, GamepadPromptStyle,
+    InputAction, KeyToken, PromptGlyphs, RebindableAction,
 };
 use crate::presenter::{MatchPresenter, PresenterCommand, extract_event_groups};
 use crate::qbi_client::{QbiBotClient, detect_local_qbt_engine};
@@ -888,6 +888,7 @@ pub struct App {
     pub controls_capture: ControlsCaptureMode,
     pub gamepad_detected_style: GamepadPromptStyle,
     pub gamepad_connected_name: Option<String>,
+    pub active_device: ActiveInputDevice,
     pub pause_menu_open: bool,
     pub pause_menu_cursor: usize,
 
@@ -1129,21 +1130,14 @@ impl App {
         let theme = theme_override.unwrap_or(storage.data.theme);
         let game = Game::demo_showcase();
         let demo_replay = Replay::v2(&export_position(&game), RulesVersion::TurnDrawV1);
-        let init_status = match locale {
-            Locale::ZhCn => {
-                "欢迎来到女王之血 · [↑/↓]选择 [Enter]进入 [K]系统设置 [L]切换语言".to_string()
-            }
-            Locale::ZhTw => {
-                "歡迎來到女王之血 · [↑/↓]選擇 [Enter]進入 [K]系統設定 [L]切換語言".to_string()
-            }
-            Locale::En => {
-                "Welcome to Queen's Blood · [Up/Dn]Select [Enter]Open [K]Settings [L]Language"
-                    .to_string()
-            }
-            Locale::Ja => {
-                "クイーンズ・ブラッドへようこそ · [↑/↓]選択 [Enter]決定 [K]設定 [L]言語".to_string()
-            }
-        };
+        let init_status = tr4(
+            locale,
+            "欢迎来到女王之血",
+            "歡迎來到女王之血",
+            "Welcome to Queen's Blood",
+            "クイーンズ・ブラッドへようこそ",
+        )
+        .to_string();
 
         let local_qbt_engine_cmd = detect_local_qbt_engine();
         let custom_qbi_engine_cmd = engine_p2_cmd
@@ -1220,6 +1214,7 @@ impl App {
             controls_capture: ControlsCaptureMode::None,
             gamepad_detected_style: GamepadPromptStyle::Xbox,
             gamepad_connected_name: None,
+            active_device: ActiveInputDevice::KeyboardMouse,
             pause_menu_open: false,
             pause_menu_cursor: 0,
             mulligan_cursor: 0,
@@ -2078,10 +2073,29 @@ impl App {
         };
     }
 
-    /// Update connected controller metadata polled from `GamepadManager`.
+    /// Update connected controller metadata polled from `GamepadManager` and auto-switch
+    /// active input modality on plug/unplug transitions (`None -> Some` => Gamepad, `Some -> None` => KeyboardMouse).
     pub fn sync_gamepad_status(&mut self, style: GamepadPromptStyle, name: Option<String>) {
+        let was_connected = self.gamepad_connected_name.is_some();
+        let is_connected = name.is_some();
+        if !was_connected && is_connected {
+            self.active_device = ActiveInputDevice::Gamepad;
+        } else if was_connected && !is_connected {
+            self.active_device = ActiveInputDevice::KeyboardMouse;
+        }
         self.gamepad_detected_style = style;
         self.gamepad_connected_name = name;
+    }
+
+    /// Resolve dynamic prompt glyphs for the current active input device, controller style,
+    /// `swap_confirm_cancel`, live `[K]` keybinds, and UI locale.
+    pub fn glyphs(&self) -> PromptGlyphs {
+        PromptGlyphs::resolve(
+            self.active_device,
+            &self.controls,
+            self.gamepad_detected_style,
+            self.locale,
+        )
     }
 
     pub fn inspected_card_id(&self) -> Option<CardId> {
@@ -2227,32 +2241,37 @@ impl App {
 
     /// Process a logical gamepad button (either capturing a new rebind in `[K]` or dispatching `InputAction`).
     pub fn on_gamepad_button(&mut self, btn: GamepadButtonToken) {
+        self.active_device = ActiveInputDevice::Gamepad;
         if self.controls_open
             && let ControlsCaptureMode::WaitingInput(act) = self.controls_capture
         {
             self.controls.rebind_gamepad(act, btn);
             self.storage.set_controls(self.controls.clone());
             self.controls_capture = ControlsCaptureMode::None;
+            let resolved_style = match self.controls.prompt_style {
+                GamepadPromptStyle::Auto => self.gamepad_detected_style,
+                explicit => explicit,
+            };
             self.status_line = match self.locale {
                 Locale::ZhCn => format!(
                     "已重绑手柄按键：{} → [{}]",
                     act.label(self.locale),
-                    btn.label(self.gamepad_detected_style)
+                    btn.label(resolved_style)
                 ),
                 Locale::ZhTw => format!(
                     "已重綁手把按鍵：{} → [{}]",
                     act.label(self.locale),
-                    btn.label(self.gamepad_detected_style)
+                    btn.label(resolved_style)
                 ),
                 Locale::En => format!(
                     "Rebound gamepad {}: [{}]",
                     act.label(self.locale),
-                    btn.label(self.gamepad_detected_style)
+                    btn.label(resolved_style)
                 ),
                 Locale::Ja => format!(
                     "パッド設定変更：{} → [{}]",
                     act.label(self.locale),
-                    btn.label(self.gamepad_detected_style)
+                    btn.label(resolved_style)
                 ),
             };
             return;
@@ -2328,6 +2347,7 @@ impl App {
     }
 
     pub fn on_key(&mut self, key: KeyEvent) {
+        self.active_device = ActiveInputDevice::KeyboardMouse;
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
                 KeyCode::Char('c') | KeyCode::Char('C') => {
@@ -2394,6 +2414,7 @@ impl App {
         // 5. Active Tabletop / Carnival / Tutorial gameplay & Hotseat Curtain:
         //    route full ControlConfig gameplay bindings before global toggles.
         let in_active_tutorial = self.screen == ScreenMode::Tutorial
+            && self.tutorial_view == TutorialView::Play
             && self
                 .tutorial_play
                 .as_ref()
@@ -2425,7 +2446,9 @@ impl App {
             || (self.screen == ScreenMode::Carnival
                 && self.carnival_view == CarnivalView::Play
                 && !in_active_carnival)
-            || (self.screen == ScreenMode::Tutorial && !in_active_tutorial);
+            || (self.screen == ScreenMode::Tutorial
+                && self.tutorial_view == TutorialView::Play
+                && !in_active_tutorial);
         if in_finished_overlay && let Some(action) = self.controls.resolve_overlay_key(key) {
             self.on_action(action);
             return;
@@ -2459,8 +2482,14 @@ impl App {
             KeyCode::Char('g') | KeyCode::Char('G') => {
                 if self.screen == ScreenMode::Gallery {
                     self.screen = self.prev_screen;
-                    self.status_line =
-                        tr(self.locale, "已退出样张鉴赏台", "Left Pixel Gallery").into();
+                    self.status_line = tr4(
+                        self.locale,
+                        "已退出样张鉴赏台",
+                        "已退出樣張鑑賞台",
+                        "Left Pixel Gallery",
+                        "ギャラリーを閉じました",
+                    )
+                    .into();
                 } else {
                     self.open_gallery();
                 }

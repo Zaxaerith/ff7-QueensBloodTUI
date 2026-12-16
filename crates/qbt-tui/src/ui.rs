@@ -20,8 +20,8 @@ use crate::screens::{
     tutorial::{TutorialView, render_tutorial},
     workshop::render_workshop,
 };
-use crate::widgets::{tr4, truncate_width};
-use qbt_core::Phase;
+use crate::widgets::{tr4, truncate_ellipsis};
+use qbt_core::{Locale, Phase};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -115,276 +115,1781 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         return;
     }
 
+    let g = app.glyphs();
+    let gp = g.is_gamepad();
+    let loc = app.locale;
     let wide = area.width >= 112;
-    let hotkeys = match app.screen {
+
+    let hotkeys: String = match app.screen {
         ScreenMode::Title => {
-            if wide {
-                tr4(
-                    app.locale,
-                    " │ [↑/↓]选择 [Enter]进入 [L]切换语言 [K]系统设置 [Q]退出",
-                    " │ [↑/↓]選擇 [Enter]進入 [L]切換語言 [K]系統設定 [Q]退出",
-                    " │ [Up/Dn]Select [Enter]Open [L]Language [K]Settings [Q]Quit",
-                    " │ [↑/↓]選択 [Enter]決定 [L]言語切替 [K]設定 [Q]終了",
-                )
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}选择 {}进入 {}设置",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}選擇 {}進入 {}設定",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Select {}Open {}Settings",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}選択 {}決定 {}設定",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                }
+            } else if wide {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}选择 {}进入 [L]切换语言 {}系统设置 [Q]退出",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}選擇 {}進入 [L]切換語言 {}系統設定 [Q]退出",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Select {}Open [L]Language {}Settings [Q]Quit",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}選択 {}決定 [L]言語切替 {}設定 [Q]終了",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                }
             } else {
-                tr4(
-                    app.locale,
-                    " │ [↑/↓]选 [Enter]进 [L]语言 [K]设置 [Q]退出",
-                    " │ [↑/↓]選 [Enter]進 [L]語言 [K]設定 [Q]退出",
-                    " │ [Up/Dn]Move [Enter]Go [L]Lang [K]Set [Q]Quit",
-                    " │ [↑/↓]選択 [Enter]決定 [L]言語 [K]設定 [Q]終了",
-                )
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}选 {}进 [L]语言 {}设置 [Q]退出",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}選 {}進 [L]語言 {}設定 [Q]退出",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Move {}Go [L]Lang {}Set [Q]Quit",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}選択 {}決定 [L]言語 {}設定 [Q]終了",
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.controls()
+                    ),
+                }
             }
         }
         ScreenMode::Menu => {
-            if wide {
-                tr4(
-                    app.locale,
-                    " │ [←/→]分类 [↑/↓]模式 [Enter]进入 [Tab]生涯↔自由 [D]换牌组 [K]设置 [Esc]标题",
-                    " │ [←/→]分類 [↑/↓]模式 [Enter]進入 [Tab]生涯↔自由 [D]換牌組 [K]設定 [Esc]標題",
-                    " │ [Lt/Rt]Category [Up/Dn]Mode [Enter]Open [Tab]Pool [D]Deck [K]Settings [Esc]Title",
-                    " │ [←/→]分類 [↑/↓]選択 [Enter]決定 [Tab]切替 [D]デッキ [K]設定 [Esc]タイトル",
-                )
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}分类 {}模式 {}进入 {}底栏 {}设置 {}标题",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.focus_bar_key(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}分類 {}模式 {}進入 {}底欄 {}設定 {}標題",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.focus_bar_key(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Tab {}Mode {}Open {}Bar {}Set {}Title",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.focus_bar_key(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}分類 {}選択 {}決定 {}操作 {}設定 {}戻る",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.focus_bar_key(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else if wide {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}分类 {}模式 {}进入 {}生涯↔自由 [D]换牌组 {}设置 {}标题",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}分類 {}模式 {}進入 {}生涯↔自由 [D]換牌組 {}設定 {}標題",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Category {}Mode {}Open {}Pool [D]Deck {}Settings {}Title",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}分類 {}選択 {}決定 {}切替 [D]デッキ {}設定 {}タイトル",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
             } else {
-                tr4(
-                    app.locale,
-                    " │ [←/→]分类 [↑/↓]选 [Enter]进 [Tab]卡池 [D]牌组 [Esc]标题",
-                    " │ [←/→]分類 [↑/↓]選 [Enter]進 [Tab]卡池 [D]牌組 [Esc]標題",
-                    " │ [Lt/Rt]Tab [Up/Dn]Pick [Enter]Go [D]Deck [Esc]Title",
-                    " │ [←/→]分類 [↑/↓]選 [Enter]決定 [D]デッキ [Esc]戻る",
-                )
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}分类 {}选 {}进 {}卡池 [D]牌组 {}标题",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}分類 {}選 {}進 {}卡池 [D]牌組 {}標題",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Tab {}Pick {}Go [D]Deck {}Title",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}分類 {}選 {}決定 [D]デッキ {}戻る",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
             }
         }
         ScreenMode::Codex => {
-            if wide {
-                tr4(
-                    app.locale,
-                    " │ [Tab]生涯↔自由 [G]像素鉴赏 [←/→]切焦 [1-8]槽位 [/]搜 [+/-]编组 [U]出战 [Esc]返回",
-                    " │ [Tab]生涯↔自由 [G]像素鑑賞 [←/→]切焦 [1-8]槽位 [/]搜 [+/-]編組 [U]出戰 [Esc]返回",
-                    " │ [Tab]Pool [G]Gallery [Lt/Rt]Focus [1-8]Slot [/]Find [+/-]Edit [U]Equip [Esc]Back",
-                    " │ [Tab]切替 [G]鑑賞台 [←/→]移動 [1-8]枠 [/]検索 [+/-]編集 [U]装備 [Esc]戻る",
-                )
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}选卡 {}切焦 {}筛选 {}加减 {}切池 {}返回",
+                        g.dir_ud(),
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}選卡 {}切焦 {}篩選 {}加減 {}切池 {}返回",
+                        g.dir_ud(),
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Card {}Focus {}Filter {}Edit {}Pool {}Back",
+                        g.dir_ud(),
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}選択 {}移動 {}絞込 {}編集 {}切替 {}戻る",
+                        g.dir_ud(),
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                }
+            } else if wide {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}生涯↔自由 [G]像素鉴赏 {}切焦 [1-8]槽位 [/]搜 [+/-]编组 [U]出战 {}返回",
+                        g.inspect(),
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}生涯↔自由 [G]像素鑑賞 {}切焦 [1-8]槽位 [/]搜 [+/-]編組 [U]出戰 {}返回",
+                        g.inspect(),
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Pool [G]Gallery {}Focus [1-8]Slot [/]Find [+/-]Edit [U]Equip {}Back",
+                        g.inspect(),
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}切替 [G]鑑賞台 {}移動 [1-8]枠 [/]検索 [+/-]編集 [U]装備 {}戻る",
+                        g.inspect(),
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                }
             } else {
-                tr4(
-                    app.locale,
-                    " │ [G]鉴赏 [Tab]卡池 [/]搜 [+/-]编组 [Esc]返回",
-                    " │ [G]鑑賞 [Tab]卡池 [/]搜 [+/-]編組 [Esc]返回",
-                    " │ [G]Gallery [Tab]Pool [/]Find [+/-]Edit [Esc]Back",
-                    " │ [G]鑑賞 [Tab]切替 [/]検索 [+/-]編集 [Esc]戻る",
-                )
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ [G]鉴赏 {}卡池 [/]搜 [+/-]编组 {}返回",
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ [G]鑑賞 {}卡池 [/]搜 [+/-]編組 {}返回",
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ [G]Gallery {}Pool [/]Find [+/-]Edit {}Back",
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ [G]鑑賞 {}切替 [/]検索 [+/-]編集 {}戻る",
+                        g.inspect(),
+                        g.cancel()
+                    ),
+                }
             }
         }
         ScreenMode::Carnival => match app.carnival_view {
-            CarnivalView::Select => tr4(
-                app.locale,
-                " │ [↑/↓]选关 [F]章节 [Enter]挑战 [I]导入QBP1 [K]设置 [L]语言 [Esc]菜单",
-                " │ [↑/↓]選關 [F]章節 [Enter]挑戰 [I]匯入QBP1 [K]設定 [L]語言 [Esc]選單",
-                " │ [Up/Dn]Select [F]Ch [Enter]Play [I]QBP1 [K]Ctrl [L]Lang [Esc]Menu",
-                " │ [↑/↓]選択 [F]章 [Enter]挑戦 [I]QBP1 [K]設定 [L]言語 [Esc]戻る",
-            ),
-            CarnivalView::Play => match app
-                .carnival_play
-                .as_ref()
-                .map(|p| p.play_state)
-                .unwrap_or(PlayInputState::SelectCard)
-            {
-                PlayInputState::SelectCard => tr4(
-                    app.locale,
-                    " │ [←/→]选牌 [Enter/1-7]锁牌 [Tab]检视 [H]提示 [R]重开 [E]QBP1 [K]设置",
-                    " │ [←/→]選牌 [Enter/1-7]鎖牌 [Tab]檢視 [H]提示 [R]重開 [E]QBP1 [K]設定",
-                    " │ [Lt/Rt]Hand [Enter/1-7]Lock [Tab]Insp [H]Hint [R]Retry [E]QBP1 [K]Ctrl",
-                    " │ [←/→]手札 [Enter/1-7]選択 [Tab]確認 [H]ヒント [R]再挑戦 [E]QBP1 [K]設定",
-                ),
-                PlayInputState::PlaceCard => tr4(
-                    app.locale,
-                    " │ [方向键]棋盘选格 [Enter]落牌 [Esc/右键]退回选牌 [H]提示 [R]重开 [K]设置",
-                    " │ [方向鍵]棋盤選格 [Enter]落牌 [Esc/右鍵]退回選牌 [H]提示 [R]重開 [K]設定",
-                    " │ [Arrows]Aim [Enter]Play [Esc/RClick]Back [H]Hint [R]Retry [K]Ctrl",
-                    " │ [矢印]位置 [Enter]配置 [Esc/右クリック]戻る [H]ヒント [R]再挑戦 [K]設定",
-                ),
-                PlayInputState::InspectBoard => tr4(
-                    app.locale,
-                    " │ [检视棋盘 · 按 Esc/Tab 返回选牌] [方向键]查看卡牌 [K]设置",
-                    " │ [檢視棋盤 · 按 Esc/Tab 返回選牌] [方向鍵]檢視卡牌 [K]設定",
-                    " │ [InspectBoard · Esc/Tab Return] [Arrows]Inspect [K]Ctrl",
-                    " │ [盤面確認 · Esc/Tab で戻る] [矢印]詳細確認 [K]設定",
-                ),
-            },
+            CarnivalView::Select => {
+                if gp {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}选关 {}章节 {}底栏 {}挑战 {}设置 {}返回",
+                            g.dir_ud(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}選關 {}章節 {}底欄 {}挑戰 {}設定 {}返回",
+                            g.dir_ud(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Puzzle {}Ch {}Bar {}Play {}Set {}Back",
+                            g.dir_ud(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}選択 {}章 {}操作 {}挑戦 {}設定 {}戻る",
+                            g.dir_ud(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                    }
+                } else {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}选关 {}底栏 [F]章节 {}挑战 [I]导入QBP1 {}设置 {}返回",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}選關 {}底欄 [F]章節 {}挑戰 [I]匯入QBP1 {}設定 {}返回",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Select {}Bar [F]Ch {}Play [I]QBP1 {}Ctrl {}Back",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}選択 {}操作 [F]章 {}挑戦 [I]QBP1 {}設定 {}戻る",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                    }
+                }
+            }
+            CarnivalView::Play => {
+                let done = app.carnival_play.as_ref().is_some_and(|p| {
+                    p.session.snapshot_with_catalog(app.catalog).phase != Phase::Playing
+                });
+                if done {
+                    if gp {
+                        match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}按钮 {}确认 {}设置 {}返回",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}按鈕 {}確認 {}設定 {}返回",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Button {}Confirm {}Set {}Back",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}ボタン {}決定 {}設定 {}戻る",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                        }
+                    } else {
+                        match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}按钮 {}确认 [R]重开 [E]QBP1 {}返回",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}按鈕 {}確認 [R]重開 [E]QBP1 {}返回",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Button {}Confirm [R]Retry [E]QBP1 {}Back",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}ボタン {}決定 [R]再挑戦 [E]QBP1 {}戻る",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                        }
+                    }
+                } else {
+                    match app
+                        .carnival_play
+                        .as_ref()
+                        .map(|p| p.play_state)
+                        .unwrap_or(PlayInputState::SelectCard)
+                    {
+                        PlayInputState::SelectCard => {
+                            if gp {
+                                match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}选牌 {}锁牌 {}检视 {}提示 {}设置 {}菜单",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.inspect(),
+                                        g.pass(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}選牌 {}鎖牌 {}檢視 {}提示 {}設定 {}選單",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.inspect(),
+                                        g.pass(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Hand {}Lock {}Inspect {}Hint {}Set {}Menu",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.inspect(),
+                                        g.pass(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}手札 {}選択 {}確認 {}ヒント {}設定 {}メニュー",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.inspect(),
+                                        g.pass(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                }
+                            } else {
+                                match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}选牌 {}锁牌 {}检视 [H]提示 [R]重开 [E]QBP1 {}设置",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(7),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}選牌 {}鎖牌 {}檢視 [H]提示 [R]重開 [E]QBP1 {}設定",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(7),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Hand {}Lock {}Insp [H]Hint [R]Retry [E]QBP1 {}Ctrl",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(7),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}手札 {}選択 {}確認 [H]ヒント [R]再挑戦 [E]QBP1 {}設定",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(7),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                }
+                            }
+                        }
+                        PlayInputState::PlaceCard => {
+                            if gp {
+                                match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}选格 {}落牌 {}退回选牌 {}设置",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel(),
+                                        g.controls()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}選格 {}落牌 {}退回選牌 {}設定",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel(),
+                                        g.controls()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Aim {}Play {}Back {}Set",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel(),
+                                        g.controls()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}位置 {}配置 {}戻る {}設定",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel(),
+                                        g.controls()
+                                    ),
+                                }
+                            } else {
+                                match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}棋盘选格 {}落牌 {}退回选牌 [H]提示 [R]重开 {}设置",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}棋盤選格 {}落牌 {}退回選牌 [H]提示 [R]重開 {}設定",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Aim {}Play {}Back [H]Hint [R]Retry {}Ctrl",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}位置 {}配置 {}戻る [H]ヒント [R]再挑戦 {}設定",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                }
+                            }
+                        }
+                        PlayInputState::InspectBoard => match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}查看卡牌 {}/{}返回选牌 {}设置",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}檢視卡牌 {}/{}返回選牌 {}設定",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Inspect {}/{}Return {}Set",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}詳細確認 {}/{}戻る {}設定",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                        },
+                    }
+                }
+            }
         },
-        ScreenMode::Tour => tr4(
-            app.locale,
-            " │ [←/→]区域 [↑/↓]挑战者 [D]换出战牌组 [E]编辑 [A]难度 [Enter]迎战 [Esc]菜单",
-            " │ [←/→]區域 [↑/↓]挑戰者 [D]換出戰牌組 [E]編輯 [A]難度 [Enter]迎戰 [Esc]選單",
-            " │ [Lt/Rt]Region [Up/Dn]NPC [D]Deck [E]Edit [A]Diff [Enter]Battle [Esc]Menu",
-            " │ [←/→]エリア [↑/↓]相手 [D]デッキ [E]編集 [A]難度 [Enter]対戦 [Esc]戻る",
-        ),
-        ScreenMode::Tournament => tr4(
-            app.locale,
-            " │ [↑/↓]轮次 [Enter]开始/继续/晋级 [D]换牌组 [Z]新手牌 [X]认输/清档 [Esc]大厅",
-            " │ [↑/↓]輪次 [Enter]開始/繼續/晉級 [D]換牌組 [Z]新手牌 [X]認輸/清檔 [Esc]大廳",
-            " │ [Up/Dn]Round [Enter]Play/Next [D]Deck [Z]Starter [X]Concede/Reset [Esc]Lobby",
-            " │ [↑/↓]回戦 [Enter]開始/次戦 [D]デッキ [Z]初期 [X]棄権/消去 [Esc]ロビー",
-        ),
-        ScreenMode::GoldSaucer => tr4(
-            app.locale,
-            " │ [Tab/←/→]挑战↔生存 [↑/↓]选择 [Enter]开战/续打 [D]换牌组 [X]清档 [Esc]大厅",
-            " │ [Tab/←/→]挑戰↔生存 [↑/↓]選擇 [Enter]開戰/續打 [D]換牌組 [X]清檔 [Esc]大廳",
-            " │ [Tab/Lt/Rt]Ch/Surv [Up/Dn]Select [Enter]Play/Resume [D]Deck [X]Clear [Esc]Lobby",
-            " │ [Tab/←/→]挑戦↔生存 [↑/↓]選択 [Enter]開始/再開 [D]デッキ [X]消去 [Esc]ロビー",
-        ),
-        ScreenMode::Honor => tr4(
-            app.locale,
-            " │ [Shift+R]重置生涯 [L]语言 [M]图形 [B]衬底 [K]设置 [Esc]大厅 [Q]退出",
-            " │ [Shift+R]重置生涯 [L]語言 [M]圖形 [B]襯底 [K]設定 [Esc]大廳 [Q]退出",
-            " │ [Shift+R]Reset Career [L]Lang [M]Gfx [B]Backdrop [K]Ctrl [Esc]Lobby [Q]Quit",
-            " │ [Shift+R]キャリア初期化 [L]言語 [M]表示 [B]背景 [K]設定 [Esc]ロビー [Q]終了",
-        ),
-        ScreenMode::Daily => tr4(
-            app.locale,
-            " │ [←/→]切日期 [T]今日 [U]统一/自选牌组 [Enter]开始挑战 [L]语言 [Esc]大厅",
-            " │ [←/→]切日期 [T]今日 [U]統一/自選牌組 [Enter]開始挑戰 [L]語言 [Esc]大廳",
-            " │ [Lt/Rt]Date [T]Today [U]Deck Mode [Enter]Start [L]Lang [Esc]Lobby",
-            " │ [←/→]日付 [T]本日 [U]デッキ切替 [Enter]開始 [L]言語 [Esc]ロビー",
-        ),
-        ScreenMode::Draft => tr4(
-            app.locale,
-            " │ [←/→/1-3]三选一 [Enter]确认/出战 [X]放弃进度 [L]语言 [Esc]保留断点返回",
-            " │ [←/→/1-3]三選一 [Enter]確認/出戰 [X]放棄進度 [L]語言 [Esc]保留斷點返回",
-            " │ [Lt/Rt/1-3]Pick [Enter]Confirm/Play [X]Abandon [L]Lang [Esc]Save & Lobby",
-            " │ [←/→/1-3]3択 [Enter]決定/対戦 [X]放棄 [L]言語 [Esc]保存して戻る",
-        ),
-        ScreenMode::Workshop => tr4(
-            app.locale,
-            " │ [1-3]棋子 [P]放卡 [A]手牌 [F]P1/P2 [+/-]地形 [Z]撤销 [V]求解 [T]试玩 [E/I]QBP1 [O]克隆 [W/S]存取",
-            " │ [1-3]棋子 [P]放卡 [A]手牌 [F]P1/P2 [+/-]地形 [Z]復原 [V]求解 [T]試玩 [E/I]QBP1 [O]複製 [W/S]存取",
-            " │ [1-3]Pawn [P]Card [A]Hand [F]Side [+/-]Bonus [Z]Undo [V]Solve [T]Test [E/I]QBP1 [O]Clone [W/S]Slot",
-            " │ [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [Z]戻す [V]解析 [T]試遊 [E/I]QBP1 [O]複製 [W/S]保存",
-        ),
+        ScreenMode::Tour => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}区域 {}对手 {}底栏 {}迎战 {}设置 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}區域 {}對手 {}底欄 {}迎戰 {}設定 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Region {}NPC {}Bar {}Battle {}Set {}Back",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}エリア {}相手 {}操作 {}対戦 {}設定 {}戻る",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}区域 {}对手 {}底栏 [D]牌组 [A]难度 {}迎战 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}區域 {}對手 {}底欄 [D]牌組 [A]難度 {}迎戰 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Region {}NPC {}Bar [D]Deck [A]Diff {}Battle {}Back",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}エリア {}相手 {}操作 [D]デッキ [A]難度 {}対戦 {}戻る",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
+        ScreenMode::Tournament => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}轮次 {}底栏 {}开始/继续 {}设置 {}返回",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}輪次 {}底欄 {}開始/繼續 {}設定 {}返回",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Round {}Bar {}Play/Next {}Set {}Back",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}回戦 {}操作 {}開始/次戦 {}設定 {}戻る",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}轮次 {}底栏 {}开始/晋级 [D]牌组 [X]清档 {}返回",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}輪次 {}底欄 {}開始/晉級 [D]牌組 [X]清檔 {}返回",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Round {}Bar {}Play/Next [D]Deck [X]Reset {}Back",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}回戦 {}操作 {}開始/次戦 [D]デッキ [X]消去 {}戻る",
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
+        ScreenMode::GoldSaucer => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}挑战↔生存 {}选择 {}底栏 {}开战 {}设置 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}挑戰↔生存 {}選擇 {}底欄 {}開戰 {}設定 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Mode {}Select {}Bar {}Play {}Set {}Back",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}切替 {}選択 {}操作 {}開始 {}設定 {}戻る",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}挑战↔生存 {}选择 {}底栏 {}开战 [D]牌组 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}挑戰↔生存 {}選擇 {}底欄 {}開戰 [D]牌組 {}返回",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Ch/Surv {}Select {}Bar {}Play [D]Deck {}Back",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}挑戦↔生存 {}選択 {}操作 {}開始 [D]デッキ {}戻る",
+                        g.prev_next_tab(),
+                        g.dir_ud(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
+        ScreenMode::Honor => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}按钮 {}确认 {}设置 {}返回",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}按鈕 {}確認 {}設定 {}返回",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Button {}Confirm {}Set {}Back",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}ボタン {}決定 {}設定 {}戻る",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}按钮 {}确认 [Shift+R]重置生涯 [L]语言 {}设置 {}返回",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}按鈕 {}確認 [Shift+R]重置生涯 [L]語言 {}設定 {}返回",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Button {}Confirm [Shift+R]Reset [L]Lang {}Ctrl {}Back",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}ボタン {}決定 [Shift+R]初期化 [L]言語 {}設定 {}戻る",
+                        g.dir_lr(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
+        ScreenMode::Daily => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}日期 {}底栏 {}挑战 {}设置 {}返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}日期 {}底欄 {}挑戰 {}設定 {}返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Date {}Bar {}Start {}Set {}Back",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}日付 {}操作 {}開始 {}設定 {}戻る",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}日期 {}底栏 [T]今日 [U]牌组模式 {}开战 {}返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}日期 {}底欄 [T]今日 [U]牌組模式 {}開戰 {}返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Date {}Bar [T]Today [U]Deck {}Start {}Back",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}日付 {}操作 [T]本日 [U]デッキ {}開始 {}戻る",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
+        ScreenMode::Draft => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}三选一 {}底栏 {}确认/出战 {}设置 {}存盘返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}三選一 {}底欄 {}確認/出戰 {}設定 {}存檔返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Pick {}Bar {}Confirm/Play {}Set {}Save&Back",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}3択 {}操作 {}決定/対戦 {}設定 {}保存戻る",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}三选一 {}底栏 {}确认/出战 [X]放弃 {}存盘返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}三選一 {}底欄 {}確認/出戰 [X]放棄 {}存檔返回",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Pick {}Bar {}Confirm/Play [X]Abandon {}Save&Back",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}3択 {}操作 {}決定/対戦 [X]放棄 {}保存戻る",
+                        g.dir_lr(),
+                        g.focus_bar_key(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
+        ScreenMode::Workshop => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}移动 {}编辑 {}切区 {}设置 {}返回",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}移動 {}編輯 {}切區 {}設定 {}返回",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Move {}Edit {}Switch {}Set {}Back",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}移動 {}編集 {}切替 {}設定 {}戻る",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.inspect(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ [1-3]棋子 [P]放卡 [A]手牌 [F]阵营 [+/-]地形 [Z]撤销 [V]求解 [T]试玩 [E/I]QBP1 {}返回",
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ [1-3]棋子 [P]放卡 [A]手牌 [F]陣營 [+/-]地形 [Z]復原 [V]求解 [T]試玩 [E/I]QBP1 {}返回",
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ [1-3]Pawn [P]Card [A]Hand [F]Side [+/-]Bonus [Z]Undo [V]Solve [T]Test [E/I]QBP1 {}Back",
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ [1-3]陣地 [P]配置 [A]手札 [F]陣営 [+/-]地形 [Z]戻す [V]解析 [T]試遊 [E/I]QBP1 {}戻る",
+                        g.cancel()
+                    ),
+                }
+            }
+        }
         ScreenMode::Tutorial => {
             if app.tutorial_view == TutorialView::Select {
-                tr4(
-                    app.locale,
-                    " │ [↑/↓]选课 [Tab]底栏 [Enter]开始演练 [1-5]直达 [Esc]大厅",
-                    " │ [↑/↓]選課 [Tab]底欄 [Enter]開始演練 [1-5]直達 [Esc]大廳",
-                    " │ [Up/Dn]Lesson [Tab]Bar [Enter]Start [1-5]Jump [Esc]Hub",
-                    " │ [↑/↓]課選択 [Tab]操作 [Enter]開始 [1-5]直行 [Esc]ロビー",
-                )
+                if gp {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}选课 {}底栏 {}开始演练 {}设置 {}大厅",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}選課 {}底欄 {}開始演練 {}設定 {}大廳",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Lesson {}Bar {}Start {}Set {}Hub",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}課選択 {}操作 {}開始 {}設定 {}ロビー",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                    }
+                } else {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}选课 {}底栏 {}开始演练 [1-5]直达 {}大厅",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}選課 {}底欄 {}開始演練 [1-5]直達 {}大廳",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Lesson {}Bar {}Start [1-5]Jump {}Hub",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}課選択 {}操作 {}開始 [1-5]直行 {}ロビー",
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                    }
+                }
             } else {
                 let play = app.tutorial_play.as_ref();
                 if play.is_some_and(|p| p.session.is_lesson_complete()) {
-                    tr4(
-                        app.locale,
-                        " │ [Enter]下一课/卡姆首战 [R]重练本课 [1-5]切课 [L]语言 [Esc]大厅",
-                        " │ [Enter]下一課/卡姆首戰 [R]重練本課 [1-5]切課 [L]語言 [Esc]大廳",
-                        " │ [Enter]Next/Kalm Debut [R]Retry [1-5]Lesson [L]Lang [Esc]Lobby",
-                        " │ [Enter]次へ/カーム初戦 [R]再挑戦 [1-5]課切替 [L]言語 [Esc]ロビー",
-                    )
+                    if gp {
+                        match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}按钮 {}确认 {}设置 {}大厅",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}按鈕 {}確認 {}設定 {}大廳",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Button {}Confirm {}Set {}Hub",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}ボタン {}決定 {}設定 {}ロビー",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.controls(),
+                                g.cancel()
+                            ),
+                        }
+                    } else {
+                        match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}按钮 {}确认 [R]重练 [1-5]切课 {}大厅",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}按鈕 {}確認 [R]重練 [1-5]切課 {}大廳",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Button {}Confirm [R]Retry [1-5]Lesson {}Hub",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}ボタン {}決定 [R]再挑戦 [1-5]課 {}ロビー",
+                                g.dir_lr(),
+                                g.confirm(),
+                                g.cancel()
+                            ),
+                        }
+                    }
                 } else {
                     match play
                         .map(|p| p.play_state)
                         .unwrap_or(PlayInputState::SelectCard)
                     {
-                        PlayInputState::SelectCard => tr4(
-                            app.locale,
-                            " │ [←/→]选牌 [Enter/1-5]锁牌 [P]过牌 [Tab]检视 [R]重开 [[/]]切课 [Esc]大厅",
-                            " │ [←/→]選牌 [Enter/1-5]鎖牌 [P]過牌 [Tab]檢視 [R]重開 [[/]]切課 [Esc]大廳",
-                            " │ [Lt/Rt]Hand [Enter/1-5]Lock [P]Pass [Tab]Insp [R]Retry [[/]]Lesson [Esc]Lobby",
-                            " │ [←/→]手札 [Enter/1-5]選択 [P]パス [Tab]確認 [R]再挑戦 [[/]]課 [Esc]ロビー",
-                        ),
-                        PlayInputState::PlaceCard => tr4(
-                            app.locale,
-                            " │ [方向键]移至★目标格 [Enter]落牌 [Esc/右键]退回选牌 [R]重开 [K]设置",
-                            " │ [方向鍵]移至★目標格 [Enter]落牌 [Esc/右鍵]退回選牌 [R]重開 [K]設定",
-                            " │ [Arrows]Aim ★Cell [Enter]Play [Esc/RClick]Back [R]Retry [K]Ctrl",
-                            " │ [矢印]★マス移動 [Enter]配置 [Esc/右クリック]戻る [R]再挑戦 [K]設定",
-                        ),
-                        PlayInputState::InspectBoard => tr4(
-                            app.locale,
-                            " │ [检视棋盘 · Esc/Tab 返回选牌] [方向键]查看卡牌 [R]重开 [K]设置",
-                            " │ [檢視棋盤 · Esc/Tab 返回選牌] [方向鍵]檢視卡牌 [R]重開 [K]設定",
-                            " │ [InspectBoard · Esc/Tab Return] [Arrows]Inspect [R]Retry [K]Ctrl",
-                            " │ [盤面確認 · Esc/Tab で戻る] [矢印]詳細確認 [R]再挑戦 [K]設定",
-                        ),
+                        PlayInputState::SelectCard => {
+                            if gp {
+                                match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}选牌 {}锁牌 {}过牌 {}检视 {}设置 {}大厅",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}選牌 {}鎖牌 {}過牌 {}檢視 {}設定 {}大廳",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Hand {}Lock {}Pass {}Inspect {}Set {}Hub",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}手札 {}選択 {}パス {}確認 {}設定 {}ロビー",
+                                        g.dir_lr(),
+                                        g.confirm(),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.controls(),
+                                        g.cancel()
+                                    ),
+                                }
+                            } else {
+                                match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}选牌 {}锁牌 {}过牌 {}检视 [R]重开 {}大厅",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(5),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.cancel()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}選牌 {}鎖牌 {}過牌 {}檢視 [R]重開 {}大廳",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(5),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.cancel()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Hand {}Lock {}Pass {}Insp [R]Retry {}Hub",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(5),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.cancel()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}手札 {}選択 {}パス {}確認 [R]再挑戦 {}ロビー",
+                                        g.dir_lr(),
+                                        g.confirm_or_slots(5),
+                                        g.pass(),
+                                        g.inspect(),
+                                        g.cancel()
+                                    ),
+                                }
+                            }
+                        }
+                        PlayInputState::PlaceCard => match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}移至★目标格 {}落牌 {}退回选牌 {}设置",
+                                g.dir_all(),
+                                g.confirm(),
+                                g.cancel_or_rclick(),
+                                g.controls()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}移至★目標格 {}落牌 {}退回選牌 {}設定",
+                                g.dir_all(),
+                                g.confirm(),
+                                g.cancel_or_rclick(),
+                                g.controls()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Aim ★Cell {}Play {}Back {}Set",
+                                g.dir_all(),
+                                g.confirm(),
+                                g.cancel_or_rclick(),
+                                g.controls()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}★マス移動 {}配置 {}戻る {}設定",
+                                g.dir_all(),
+                                g.confirm(),
+                                g.cancel_or_rclick(),
+                                g.controls()
+                            ),
+                        },
+                        PlayInputState::InspectBoard => match loc {
+                            Locale::ZhCn => format!(
+                                " │ {}查看卡牌 {}/{}返回选牌 {}设置",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                            Locale::ZhTw => format!(
+                                " │ {}檢視卡牌 {}/{}返回選牌 {}設定",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                            Locale::En => format!(
+                                " │ {}Inspect {}/{}Return {}Set",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                            Locale::Ja => format!(
+                                " │ {}詳細確認 {}/{}戻る {}設定",
+                                g.dir_all(),
+                                g.cancel(),
+                                g.inspect(),
+                                g.controls()
+                            ),
+                        },
                     }
                 }
             }
         }
-        ScreenMode::Replay => tr4(
-            app.locale,
-            " │ [←/→]步进 [A]Coach [T]Top5分析 [S]引擎 [1-3]失误 [Home/End]首尾 [Esc]返回",
-            " │ [←/→]步進 [A]Coach [T]Top5分析 [S]引擎 [1-3]失誤 [Home/End]首尾 [Esc]返回",
-            " │ [Lt/Rt]Step [A]Coach [T]Top5 [S]Mode [1-3]Jump [Home/End]Bounds [Esc]Back",
-            " │ [←/→]コマ送 [A]コーチ [T]Top5 [S]方式 [1-3]移動 [Home/End]端 [Esc]戻る",
-        ),
+        ScreenMode::Replay => {
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}步进 {}跳失误 {}Coach {}Top5 {}设置 {}返回",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.inspect(),
+                        g.pass(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}步進 {}跳失誤 {}Coach {}Top5 {}設定 {}返回",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.inspect(),
+                        g.pass(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Step {}Jump {}Coach {}Top5 {}Set {}Back",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.inspect(),
+                        g.pass(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}コマ送 {}移動 {}コーチ {}Top5 {}設定 {}戻る",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.inspect(),
+                        g.pass(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}步进 [A]Coach [T]Top5分析 [S]引擎 [1-3]失误 {}返回",
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}步進 [A]Coach [T]Top5分析 [S]引擎 [1-3]失誤 {}返回",
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Step [A]Coach [T]Top5 [S]Mode [1-3]Jump {}Back",
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}コマ送 [A]コーチ [T]Top5 [S]方式 [1-3]移動 {}戻る",
+                        g.dir_lr(),
+                        g.cancel()
+                    ),
+                }
+            }
+        }
         ScreenMode::Tabletop => {
             if app.hotseat_curtain.is_some() {
-                tr4(
-                    app.locale,
-                    " │ [Enter/Space]翻开手牌 [K]设置 [L]语言 [Esc]对局菜单",
-                    " │ [Enter/Space]翻開手牌 [K]設定 [L]語言 [Esc]對局選單",
-                    " │ [Enter/Space]Reveal Hand [K]Ctrl [L]Lang [Esc]Menu",
-                    " │ [Enter/Space]手札を表示 [K]設定 [L]言語 [Esc]メニュー",
-                )
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}翻开手牌 {}设置 {}对局菜单",
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}翻開手牌 {}設定 {}對局選單",
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Reveal Hand {}Set {}Menu",
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}手札表示 {}設定 {}メニュー",
+                        g.confirm(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
             } else {
                 match app.game.phase {
-                    Phase::Mulligan => tr4(
-                        app.locale,
-                        " │ [←/→]选牌 [↓]底栏 [Space/1-5]勾选 [Enter/A]确认 [Esc/B]暂停",
-                        " │ [←/→]選牌 [↓]底欄 [Space/1-5]勾選 [Enter/A]確認 [Esc/B]暫停",
-                        " │ [Lt/Rt]Card [Dn]Bar [Space/1-5]Mark [Enter/A]Go [Esc/B]Pause",
-                        " │ [←/→]選択 [↓]ボタン [Space/1-5]切替 [Enter/A]決定 [Esc/B]一時停止",
-                    ),
-                    Phase::Finished => tr4(
-                        app.locale,
-                        " │ [←/→]选按钮 [Enter/A]确认 [R]再战 [V]回放 [Esc/H/B]返回 [K]设置",
-                        " │ [←/→]選按鈕 [Enter/A]確認 [R]再戰 [V]回放 [Esc/H/B]返回 [K]設定",
-                        " │ [Lt/Rt]Button [Enter/A]Confirm [R]Rematch [V]Replay [Esc/B]Back",
-                        " │ [←/→]ボタン選択 [Enter/A]決定 [R]再戦 [V]リプレイ [Esc/B]戻る",
-                    ),
+                    Phase::Mulligan => {
+                        if gp {
+                            match loc {
+                                Locale::ZhCn => format!(
+                                    " │ {}选牌 {}底栏 {}勾选/确认 {}设置 {}暂停",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                                Locale::ZhTw => format!(
+                                    " │ {}選牌 {}底欄 {}勾選/確認 {}設定 {}暫停",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                                Locale::En => format!(
+                                    " │ {}Card {}Bar {}Mark/Go {}Set {}Pause",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                                Locale::Ja => format!(
+                                    " │ {}選択 {}ボタン {}切替/決定 {}設定 {}停止",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                            }
+                        } else {
+                            match loc {
+                                Locale::ZhCn => format!(
+                                    " │ {}选牌 {}底栏 [Space/1-5]勾选 {}确认 {}暂停",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.cancel()
+                                ),
+                                Locale::ZhTw => format!(
+                                    " │ {}選牌 {}底欄 [Space/1-5]勾選 {}確認 {}暫停",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.cancel()
+                                ),
+                                Locale::En => format!(
+                                    " │ {}Card {}Bar [Space/1-5]Mark {}Go {}Pause",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.cancel()
+                                ),
+                                Locale::Ja => format!(
+                                    " │ {}選択 {}ボタン [Space/1-5]切替 {}決定 {}一時停止",
+                                    g.dir_lr(),
+                                    g.dir_down(),
+                                    g.confirm(),
+                                    g.cancel()
+                                ),
+                            }
+                        }
+                    }
+                    Phase::Finished => {
+                        if gp {
+                            match loc {
+                                Locale::ZhCn => format!(
+                                    " │ {}选按钮 {}确认 {}返回 {}设置",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel(),
+                                    g.controls()
+                                ),
+                                Locale::ZhTw => format!(
+                                    " │ {}選按鈕 {}確認 {}返回 {}設定",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel(),
+                                    g.controls()
+                                ),
+                                Locale::En => format!(
+                                    " │ {}Button {}Confirm {}Back {}Set",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel(),
+                                    g.controls()
+                                ),
+                                Locale::Ja => format!(
+                                    " │ {}ボタン {}決定 {}戻る {}設定",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel(),
+                                    g.controls()
+                                ),
+                            }
+                        } else {
+                            match loc {
+                                Locale::ZhCn => format!(
+                                    " │ {}选按钮 {}确认 [R]再战 [V]回放 {}返回 {}设置",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel(),
+                                    g.controls()
+                                ),
+                                Locale::ZhTw => format!(
+                                    " │ {}選按鈕 {}確認 [R]再戰 [V]回放 {}返回 {}設定",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel(),
+                                    g.controls()
+                                ),
+                                Locale::En => format!(
+                                    " │ {}Button {}Confirm [R]Rematch [V]Replay {}Back",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel()
+                                ),
+                                Locale::Ja => format!(
+                                    " │ {}ボタン選択 {}決定 [R]再戦 [V]リプレイ {}戻る",
+                                    g.dir_lr(),
+                                    g.confirm(),
+                                    g.cancel()
+                                ),
+                            }
+                        }
+                    }
                     Phase::Playing => {
                         if app.presenter.is_blocking() {
-                            tr4(
-                                app.locale,
-                                " │ [Space/Enter]快进演出 [K]速度设置 [Esc]对局菜单 [Q]退出",
-                                " │ [Space/Enter]快轉演出 [K]速度設定 [Esc]對局選單 [Q]退出",
-                                " │ [Space/Enter]Skip Anim [K]Speed/Controls [Esc]Menu [Q]Quit",
-                                " │ [Space/Enter]演出スキップ [K]速度設定 [Esc]メニュー [Q]終了",
-                            )
+                            match loc {
+                                Locale::ZhCn => format!(
+                                    " │ {}快进演出 {}速度设置 {}对局菜单",
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                                Locale::ZhTw => format!(
+                                    " │ {}快轉演出 {}速度設定 {}對局選單",
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                                Locale::En => format!(
+                                    " │ {}Skip Anim {}Speed/Set {}Menu",
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                                Locale::Ja => format!(
+                                    " │ {}演出スキップ {}速度設定 {}メニュー",
+                                    g.confirm(),
+                                    g.controls(),
+                                    g.cancel()
+                                ),
+                            }
                         } else {
                             match app.play_state {
                                 PlayInputState::SelectCard => {
-                                    if app.tabletop_multipv_allowed() {
-                                        tr4(
-                                            app.locale,
-                                            " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [X]Top5分析 [K]设置 [Esc]菜单",
-                                            " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [X]Top5分析 [K]設定 [Esc]選單",
-                                            " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Insp [P]Pass [X]Top5 [K]Ctrl [Esc]Menu",
-                                            " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [X]Top5 [K]設定 [Esc]メニュー",
-                                        )
+                                    if !gp && app.tabletop_multipv_allowed() {
+                                        match loc {
+                                            Locale::ZhCn => format!(
+                                                " │ {}选牌 {}锁牌 {}检视 {}过牌 [X]Top5 {}设置 {}菜单",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                            Locale::ZhTw => format!(
+                                                " │ {}選牌 {}鎖牌 {}檢視 {}過牌 [X]Top5 {}設定 {}選單",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                            Locale::En => format!(
+                                                " │ {}Hand {}Lock {}Insp {}Pass [X]Top5 {}Ctrl {}Menu",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                            Locale::Ja => format!(
+                                                " │ {}手札 {}選択 {}確認 {}パス [X]Top5 {}設定 {}メニュー",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                        }
                                     } else {
-                                        tr4(
-                                            app.locale,
-                                            " │ [←/→]选牌 [Enter/1-9]锁牌 [Tab/I]检视 [P]过牌 [K]设置 [Esc]对局菜单",
-                                            " │ [←/→]選牌 [Enter/1-9]鎖牌 [Tab/I]檢視 [P]過牌 [K]設定 [Esc]對局選單",
-                                            " │ [Lt/Rt]Hand [Enter/1-9]Lock [Tab/I]Inspect [P]Pass [K]Ctrl [Esc]Menu",
-                                            " │ [←/→]手札 [Enter/1-9]選択 [Tab/I]確認 [P]パス [K]設定 [Esc]メニュー",
-                                        )
+                                        match loc {
+                                            Locale::ZhCn => format!(
+                                                " │ {}选牌 {}锁牌 {}检视 {}过牌 {}设置 {}菜单",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                            Locale::ZhTw => format!(
+                                                " │ {}選牌 {}鎖牌 {}檢視 {}過牌 {}設定 {}選單",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                            Locale::En => format!(
+                                                " │ {}Hand {}Lock {}Inspect {}Pass {}Set {}Menu",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                            Locale::Ja => format!(
+                                                " │ {}手札 {}選択 {}確認 {}パス {}設定 {}メニュー",
+                                                g.dir_lr(),
+                                                g.confirm_or_slots(9),
+                                                g.inspect(),
+                                                g.pass(),
+                                                g.controls(),
+                                                g.cancel()
+                                            ),
+                                        }
                                     }
                                 }
-                                PlayInputState::PlaceCard => tr4(
-                                    app.locale,
-                                    " │ [方向键]棋盘选格 [Enter]落牌 [Esc/右键]退回选牌 [K]设置 [L]语言",
-                                    " │ [方向鍵]棋盤選格 [Enter]落牌 [Esc/右鍵]退回選牌 [K]設定 [L]語言",
-                                    " │ [Arrows]Aim [Enter]Play [Esc/RClick]Back to Hand [K]Ctrl [L]Lang",
-                                    " │ [矢印]マス移動 [Enter]配置 [Esc/右クリック]手札へ戻る [K]設定 [L]言語",
-                                ),
-                                PlayInputState::InspectBoard => tr4(
-                                    app.locale,
-                                    " │ [检视棋盘 · 按 取消/Tab 返回选牌] [方向键]查看卡牌 [K]设置",
-                                    " │ [檢視棋盤 · 按 取消/Tab 返回選牌] [方向鍵]檢視卡牌 [K]設定",
-                                    " │ [InspectBoard · Cancel/Tab Return] [Arrows]Inspect [K]Ctrl",
-                                    " │ [盤面確認 · キャンセル/Tab で戻る] [矢印]詳細確認 [K]設定",
-                                ),
+                                PlayInputState::PlaceCard => match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}棋盘选格 {}落牌 {}退回选牌 {}设置",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}棋盤選格 {}落牌 {}退回選牌 {}設定",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Aim {}Play {}Back {}Set",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}マス移動 {}配置 {}戻る {}設定",
+                                        g.dir_all(),
+                                        g.confirm(),
+                                        g.cancel_or_rclick(),
+                                        g.controls()
+                                    ),
+                                },
+                                PlayInputState::InspectBoard => match loc {
+                                    Locale::ZhCn => format!(
+                                        " │ {}查看卡牌 {}/{}返回选牌 {}设置",
+                                        g.dir_all(),
+                                        g.cancel(),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                    Locale::ZhTw => format!(
+                                        " │ {}檢視卡牌 {}/{}返回選牌 {}設定",
+                                        g.dir_all(),
+                                        g.cancel(),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                    Locale::En => format!(
+                                        " │ {}Inspect {}/{}Return {}Set",
+                                        g.dir_all(),
+                                        g.cancel(),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                    Locale::Ja => format!(
+                                        " │ {}詳細確認 {}/{}戻る {}設定",
+                                        g.dir_all(),
+                                        g.cancel(),
+                                        g.inspect(),
+                                        g.controls()
+                                    ),
+                                },
                             }
                         }
                     }
@@ -392,22 +1897,63 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             }
         }
         ScreenMode::Gallery => {
-            if wide {
-                tr4(
-                    app.locale,
-                    " │ [C]牌组图鉴 [S]4×2网格 [L]语言 [M]模式 [B]衬底 [Ctrl+R]重载 [Esc]返回",
-                    " │ [C]牌組圖鑑 [S]4×2網格 [L]語言 [M]模式 [B]襯底 [Ctrl+R]重載 [Esc]返回",
-                    " │ [C]Codex [S]4x2 Grid [L]Lang [M]Mode [B]Backdrop [Ctrl+R]Reload [Esc]Back",
-                    " │ [C]図鑑 [S]4×2一覧 [L]言語 [M]表示 [B]背景 [Ctrl+R]再読込 [Esc]戻る",
-                )
+            if gp {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ {}翻页 {}切换视图 {}设置 {}返回",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ {}翻頁 {}切換視圖 {}設定 {}返回",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ {}Browse {}View {}Set {}Back",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ {}切替 {}表示 {}設定 {}戻る",
+                        g.dir_lr(),
+                        g.prev_next_tab(),
+                        g.controls(),
+                        g.cancel()
+                    ),
+                }
+            } else if wide {
+                match loc {
+                    Locale::ZhCn => format!(
+                        " │ [C]牌组图鉴 [S]4×2网格 [L]语言 [M]模式 [B]衬底 [Ctrl+R]重载 {}返回",
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        " │ [C]牌組圖鑑 [S]4×2網格 [L]語言 [M]模式 [B]襯底 [Ctrl+R]重載 {}返回",
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        " │ [C]Codex [S]4x2 Grid [L]Lang [M]Mode [B]Backdrop [Ctrl+R]Reload {}Back",
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        " │ [C]図鑑 [S]4×2一覧 [L]言語 [M]表示 [B]背景 [Ctrl+R]再読込 {}戻る",
+                        g.cancel()
+                    ),
+                }
             } else {
-                tr4(
-                    app.locale,
-                    " │ [C]图鉴 [S]网格 [L]语言 [Esc]返回",
-                    " │ [C]圖鑑 [S]網格 [L]語言 [Esc]返回",
-                    " │ [C]Codex [S]Grid [L]Lang [Esc]Back",
-                    " │ [C]図鑑 [S]一覧 [L]言語 [Esc]戻る",
-                )
+                match loc {
+                    Locale::ZhCn => format!(" │ [C]图鉴 [S]网格 [L]语言 {}返回", g.cancel()),
+                    Locale::ZhTw => format!(" │ [C]圖鑑 [S]網格 [L]語言 {}返回", g.cancel()),
+                    Locale::En => format!(" │ [C]Codex [S]Grid [L]Lang {}Back", g.cancel()),
+                    Locale::Ja => format!(" │ [C]図鑑 [S]一覧 [L]言語 {}戻る", g.cancel()),
+                }
             }
         }
     };
@@ -415,12 +1961,12 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
     let total_w = area.width as usize;
 
     // Fit hotkey tokens cleanly on whole-token boundaries so narrow windows never clip mid-key like `[Q]退`.
-    let fitted_hotkeys = fit_status_hotkeys(hotkeys, total_w.saturating_sub(14));
+    let fitted_hotkeys = fit_status_hotkeys(&hotkeys, total_w.saturating_sub(14));
     let hk_w = fitted_hotkeys.width();
 
     if hk_w > 0 && total_w > hk_w + 10 {
         let msg_budget = total_w - hk_w - 1;
-        let msg = truncate_width(&app.status_line, msg_budget);
+        let msg = fit_status_message(&app.status_line, msg_budget);
         let pad = msg_budget.saturating_sub(msg.width());
         let line = Line::from(vec![
             Span::raw(" "),
@@ -430,7 +1976,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
         ]);
         frame.render_widget(Paragraph::new(line), area);
     } else {
-        let msg = truncate_width(&app.status_line, total_w.saturating_sub(1));
+        let msg = fit_status_message(&app.status_line, total_w.saturating_sub(1));
         let line = Line::from(vec![
             Span::raw(" "),
             Span::styled(msg, Style::default().fg(th.status_fg)),
@@ -439,8 +1985,33 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
     }
 }
 
+/// Safely clip the left status message so it never exceeds `max_width` AND never leaves an
+/// orphan unclosed `[` stub (e.g. `"... [Tab]底栏 ["`).
+fn fit_status_message(msg: &str, max_width: usize) -> String {
+    if max_width == 0 {
+        return String::new();
+    }
+    if msg.width() <= max_width {
+        return msg.to_string();
+    }
+    let mut clipped = truncate_ellipsis(msg, max_width);
+    if let Some(open_idx) = clipped.rfind('[')
+        && !clipped[open_idx..].contains(']')
+    {
+        let prefix = clipped[..open_idx].trim_end();
+        clipped = if prefix.is_empty() {
+            String::new()
+        } else if prefix.width() < max_width {
+            format!("{prefix}…")
+        } else {
+            truncate_ellipsis(prefix, max_width)
+        };
+    }
+    clipped
+}
+
 /// Drops trailing space-separated hotkey segments cleanly when the status bar is narrow,
-/// preventing truncated stubs such as `[Q]退` or `[Esc]返`.
+/// preventing truncated stubs such as `[Q]退` or orphan `[`.
 fn fit_status_hotkeys(hotkeys: &str, max_width: usize) -> String {
     if hotkeys.width() <= max_width {
         return hotkeys.to_string();
@@ -5072,5 +6643,319 @@ mod tests {
         app.screen = ScreenMode::Title;
         app.open_controls_modal();
         check_screen(&mut app, "SystemSettingsModal", false);
+    }
+
+    fn render_to_string(app: &mut App, w: u16, h: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+        terminal.draw(|f| render(f, app)).unwrap();
+        buffer_to_string(terminal.backend())
+    }
+
+    #[test]
+    fn wave19_dynamic_device_and_rebind_prompts_across_kb_xbox_ps_switch() {
+        use crate::app::MatchKind;
+        use crate::input::{
+            ActiveInputDevice, AnimSpeed, GamepadButtonToken, GamepadPromptStyle, KeyToken,
+            RebindableAction,
+        };
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        assert_eq!(app.active_device, ActiveInputDevice::KeyboardMouse);
+
+        // 1. Auto-switch transitions: None -> Some => Gamepad, Key => KB, PadBtn => Gamepad, Some -> None => KB
+        app.sync_gamepad_status(GamepadPromptStyle::Xbox, Some("Xbox Controller".into()));
+        assert_eq!(app.active_device, ActiveInputDevice::Gamepad);
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(app.active_device, ActiveInputDevice::KeyboardMouse);
+        app.on_gamepad_button(GamepadButtonToken::DPadUp);
+        assert_eq!(app.active_device, ActiveInputDevice::Gamepad);
+        app.sync_gamepad_status(GamepadPromptStyle::Xbox, None);
+        assert_eq!(app.active_device, ActiveInputDevice::KeyboardMouse);
+
+        // 2. Keyboard custom rebind live propagation (Confirm -> F, Pass -> V)
+        app.controls
+            .rebind_keyboard(RebindableAction::Confirm, KeyToken::Char('f'));
+        app.controls
+            .rebind_keyboard(RebindableAction::Pass, KeyToken::Char('v'));
+        app.screen = ScreenMode::Title;
+        let kb_title = render_to_string(&mut app, 120, 40);
+        assert!(
+            kb_title.contains("[F]"),
+            "Title screen should display live rebound Confirm key [F]:\n{kb_title}"
+        );
+        app.open_tutorial();
+        app.tutorial_select_focus_bar = true;
+        let kb_tut = render_to_string(&mut app, 120, 40);
+        assert!(
+            kb_tut.contains("[F]"),
+            "Tutorial Select bar & status should display live rebound Confirm key [F]:\n{kb_tut}"
+        );
+
+        // 3. Gamepad modes: Xbox, PlayStation, Switch (with swap_confirm_cancel = true)
+        app.controls.reset_defaults();
+        let profiles = [
+            (
+                "Xbox",
+                GamepadPromptStyle::Xbox,
+                false,
+                "[A]",
+                "[Y]",
+                "[Menu]",
+            ),
+            (
+                "PlayStation",
+                GamepadPromptStyle::PlayStation,
+                false,
+                "[×]",
+                "[△]",
+                "[Opt]",
+            ),
+            (
+                "SwitchSwapped",
+                GamepadPromptStyle::Switch,
+                true,
+                "[A]",
+                "[X]",
+                "[+]",
+            ),
+        ];
+
+        for (label, style, swap, expected_confirm, expected_pass, _expected_ctrl) in profiles {
+            app.controls.prompt_style = style;
+            app.controls.swap_confirm_cancel = swap;
+            app.sync_gamepad_status(style, Some(format!("{label} Pad")));
+            app.active_device = ActiveInputDevice::Gamepad;
+
+            // Title screen
+            app.screen = ScreenMode::Title;
+            let title_snap = render_to_string(&mut app, 120, 40);
+            assert!(
+                !title_snap.contains("[Enter]"),
+                "{label} Title must not contain [Enter]:\n{title_snap}"
+            );
+            assert!(
+                title_snap.contains(expected_confirm),
+                "{label} Title must show {expected_confirm}:\n{title_snap}"
+            );
+
+            // Play Hub (Menu)
+            app.open_menu();
+            app.hub_focus_bar = true;
+            let hub_snap = render_to_string(&mut app, 120, 40);
+            assert!(
+                !hub_snap.contains("[Enter]"),
+                "{label} Play Hub must not contain [Enter]:\n{hub_snap}"
+            );
+            assert!(
+                hub_snap.contains(expected_confirm),
+                "{label} Play Hub must show {expected_confirm}:\n{hub_snap}"
+            );
+
+            // Tutorial Select + Lesson 5 (PASS step)
+            app.open_tutorial();
+            app.tutorial_select_focus_bar = true;
+            let tut_sel = render_to_string(&mut app, 120, 40);
+            assert!(
+                !tut_sel.contains("[Enter]"),
+                "{label} Tutorial Select must not contain [Enter]:\n{tut_sel}"
+            );
+            assert!(
+                tut_sel.contains(expected_confirm),
+                "{label} Tutorial Select focused button must show {expected_confirm}:\n{tut_sel}"
+            );
+            // Lesson 5 step 0 requires Pass -> verify inline pass glyph adapts!
+            app.open_tutorial_lesson(4);
+            let tut_pass = render_to_string(&mut app, 120, 40);
+            assert!(
+                !tut_pass.contains("[Enter]"),
+                "{label} Tutorial Lesson 5 must not contain [Enter]:\n{tut_pass}"
+            );
+            assert!(
+                tut_pass.contains(expected_pass),
+                "{label} Tutorial Lesson 5 must show dynamic Pass glyph {expected_pass}:\n{tut_pass}"
+            );
+
+            // World Tour
+            app.open_tour();
+            app.tour_focus_bar = true;
+            let tour_snap = render_to_string(&mut app, 120, 40);
+            assert!(
+                !tour_snap.contains("[Enter]"),
+                "{label} World Tour must not contain [Enter]:\n{tour_snap}"
+            );
+            assert!(
+                tour_snap.contains(expected_confirm),
+                "{label} World Tour must show {expected_confirm}:\n{tour_snap}"
+            );
+
+            // Tabletop Finished 3-button overlay + ButtonBar
+            app.start_preset_match(false);
+            app.commit_mulligan();
+            app.match_kind = MatchKind::FullPreset;
+            app.game.phase = Phase::Finished;
+            app.show_finished_overlay = true;
+            app.finished_cursor = 1;
+            let fin_snap = render_to_string(&mut app, 120, 40);
+            assert!(
+                !fin_snap.contains("[Enter]"),
+                "{label} Tabletop Finished must not contain [Enter]:\n{fin_snap}"
+            );
+            assert!(
+                fin_snap.contains(expected_confirm),
+                "{label} Tabletop Finished focused button must show {expected_confirm}:\n{fin_snap}"
+            );
+            assert!(
+                !fin_snap.contains("[R] "),
+                "{label} Tabletop Finished unfocused buttons must hide KB [R] prefix:\n{fin_snap}"
+            );
+        }
+    }
+
+    #[test]
+    fn wave19_all_16_screens_status_bar_no_orphan_bracket_and_tutorial_polish() {
+        use crate::input::{ActiveInputDevice, AnimSpeed, GamepadPromptStyle};
+
+        let assert_clean_status_bar = |app: &mut App, label: &str| {
+            for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                let snap = render_to_string(app, w, h);
+                assert_no_banned_symbols(&snap, &format!("{label}@{w}x{h}"));
+                let bottom = snap.lines().last().unwrap_or("").trim_end();
+                // Verify zero unclosed `[` anywhere on the status bar!
+                let mut open_depth: i32 = 0;
+                for ch in bottom.chars() {
+                    if ch == '[' {
+                        open_depth += 1;
+                    } else if ch == ']' {
+                        open_depth = (open_depth - 1).max(0);
+                    }
+                }
+                assert_eq!(
+                    open_depth, 0,
+                    "{label}@{w}x{h}: orphan unclosed `[` in bottom bar: `{bottom}`"
+                );
+                // Left side before ` │ ` must never duplicate hotkey walls
+                if let Some((left_part, _right_part)) = bottom.split_once(" │ ") {
+                    assert!(
+                        !left_part.contains("[↑/↓]")
+                            && !left_part.contains("[Tab]底栏")
+                            && !left_part.contains("[Enter]"),
+                        "{label}@{w}x{h}: left status_line duplicated hotkeys: `{left_part}`"
+                    );
+                }
+            }
+        };
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+
+        // Sweep all 16 screen states in both KB and Gamepad modalities
+        for device in [ActiveInputDevice::KeyboardMouse, ActiveInputDevice::Gamepad] {
+            app.active_device = device;
+            if device == ActiveInputDevice::Gamepad {
+                app.controls.prompt_style = GamepadPromptStyle::Xbox;
+            }
+            let tag = if device == ActiveInputDevice::Gamepad {
+                "GP"
+            } else {
+                "KB"
+            };
+
+            app.screen = ScreenMode::Title;
+            assert_clean_status_bar(&mut app, &format!("Title-{tag}"));
+            app.open_menu();
+            assert_clean_status_bar(&mut app, &format!("Menu-{tag}"));
+            app.open_tour();
+            assert_clean_status_bar(&mut app, &format!("Tour-{tag}"));
+            app.open_tournament();
+            assert_clean_status_bar(&mut app, &format!("Tournament-{tag}"));
+            app.open_gold_saucer();
+            assert_clean_status_bar(&mut app, &format!("GoldSaucer-{tag}"));
+            app.open_carnival();
+            assert_clean_status_bar(&mut app, &format!("CarnivalSelect-{tag}"));
+            app.carnival_start_selected();
+            assert_clean_status_bar(&mut app, &format!("CarnivalPlay-{tag}"));
+            app.open_daily();
+            assert_clean_status_bar(&mut app, &format!("Daily-{tag}"));
+            app.open_draft();
+            assert_clean_status_bar(&mut app, &format!("Draft-{tag}"));
+            app.open_workshop();
+            assert_clean_status_bar(&mut app, &format!("Workshop-{tag}"));
+            app.open_tutorial();
+            assert_clean_status_bar(&mut app, &format!("TutorialSelect-{tag}"));
+            app.open_tutorial_lesson(0);
+            assert_clean_status_bar(&mut app, &format!("TutorialPlay-{tag}"));
+            app.open_codex();
+            assert_clean_status_bar(&mut app, &format!("Codex-{tag}"));
+            app.open_gallery();
+            assert_clean_status_bar(&mut app, &format!("Gallery-{tag}"));
+            app.open_honor();
+            assert_clean_status_bar(&mut app, &format!("Honor-{tag}"));
+            app.start_demo_showcase();
+            assert_clean_status_bar(&mut app, &format!("Tabletop-{tag}"));
+            app.open_replay();
+            assert_clean_status_bar(&mut app, &format!("Replay-{tag}"));
+        }
+
+        // Kalm Tutorial 120x40 screenshot-proven polish checks across all 4 locales
+        app.active_device = ActiveInputDevice::KeyboardMouse;
+        let expected_zh_titles = [
+            "占格扩张与阵地归属",
+            "R1 → R3 棋子升阶与抢格",
+            "强化、弱化与摧毁效果",
+            "紫色替换卡与力量传承",
+            "过牌（PASS）与逐行计分",
+        ];
+        for loc in [Locale::ZhCn, Locale::ZhTw, Locale::En, Locale::Ja] {
+            app.locale = loc;
+            app.open_tutorial();
+            app.tutorial_select_cursor = 4; // Lesson 5
+            let snap = render_to_string(&mut app, 120, 40);
+            if loc != Locale::En {
+                assert!(
+                    !snap.contains("Lesson "),
+                    "CJK locale {loc:?} must not leak English `Lesson `:\n{snap}"
+                );
+            }
+            if loc == Locale::ZhCn {
+                for t in expected_zh_titles {
+                    assert!(
+                        snap.contains(t),
+                        "Tutorial 120x40 must show complete lesson title `{t}` without ellipsis:\n{snap}"
+                    );
+                }
+                // Verify top quote (overview) != step 1 instruction (zero duplication)
+                let lesson5 = qbt_core::TutorialCatalog::embedded().get(4).unwrap();
+                let step1 = lesson5.steps[0].instruction(loc);
+                let step1_occurrences = snap.matches(&step1[..step1.len().min(24)]).count();
+                assert_eq!(
+                    step1_occurrences, 1,
+                    "Step 1 instruction must not be duplicated in top quote:\n{snap}"
+                );
+            }
+        }
+
+        // Regression check for extra bugs caught in Wave 19:
+        // 1) Carnival Select `[F]` cycles chapter filter (not bottom bar focus)
+        app.open_carnival();
+        let before_filter = app.carnival_filter;
+        app.on_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE));
+        assert_ne!(
+            app.carnival_filter, before_filter,
+            "Pressing [F] on Carnival Select must cycle chapter filter"
+        );
+        // 2) Tutorial Select `[W]` jumps to World Tour (not hijacked by overlay MoveUp)
+        for i in 0..qbt_core::TUTORIAL_LESSON_COUNT {
+            app.storage.mark_tutorial_lesson_completed(i);
+        }
+        app.open_tutorial();
+        app.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE));
+        assert_eq!(
+            app.screen,
+            ScreenMode::Tour,
+            "Pressing [W] on Tutorial Select must open World Tour"
+        );
     }
 }

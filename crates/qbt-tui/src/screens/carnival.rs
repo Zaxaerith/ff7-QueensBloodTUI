@@ -261,10 +261,10 @@ fn render_carnival_select(frame: &mut Frame, app: &mut App, area: Rect) {
         ),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 卡牌嘉年华 · [↑/↓]选关 [F/Tab]切章节 [I]导入QBP1 [Esc]返回 ",
-            " QUEEN'S BLOOD · 卡牌嘉年華 · [↑/↓]選關 [F/Tab]切章節 [I]匯入QBP1 [Esc]返回 ",
-            " QUEEN'S BLOOD · Card Carnival · [Up/Dn]Select [F/Tab]Ch [I]QBP1 [Esc]Back ",
-            " QUEEN'S BLOOD · カードカーニバル · [↑/↓]選択 [F/Tab]章 [I]QBP1 [Esc]戻る ",
+            " QUEEN'S BLOOD · 卡牌嘉年华 ",
+            " QUEEN'S BLOOD · 卡牌嘉年華 ",
+            " QUEEN'S BLOOD · Card Carnival ",
+            " QUEEN'S BLOOD · カードカーニバル ",
         ),
         progress_badge: format!("★ {cleared_count}/{total_puzzles}"),
         progress_complete: cleared_count == total_puzzles,
@@ -332,6 +332,22 @@ fn render_puzzle_list(
         })
         .collect();
 
+    let g = app.glyphs();
+    let list_foot = if g.is_gamepad() {
+        match app.locale {
+            Locale::ZhCn => format!("{}切章节 · {}切底栏", g.prev_next_tab(), g.focus_bar_key()),
+            Locale::ZhTw => format!("{}切章節 · {}切底欄", g.prev_next_tab(), g.focus_bar_key()),
+            Locale::En => format!("{}Chapter · {}Bar", g.prev_next_tab(), g.focus_bar_key()),
+            Locale::Ja => format!("{}章切替 · {}操作欄", g.prev_next_tab(), g.focus_bar_key()),
+        }
+    } else {
+        match app.locale {
+            Locale::ZhCn => format!("[F]切章节 · {}切底栏", g.focus_bar_key()),
+            Locale::ZhTw => format!("[F]切章節 · {}切底欄", g.focus_bar_key()),
+            Locale::En => format!("[F]Chapter · {}Bar", g.focus_bar_key()),
+            Locale::Ja => format!("[F]章切替 · {}操作欄", g.focus_bar_key()),
+        }
+    };
     let hits = render_dossier_list(
         frame,
         area,
@@ -347,13 +363,7 @@ fn render_puzzle_list(
         !app.carnival_select_focus_bar,
         1,
         &th,
-        Some(tr4(
-            app.locale,
-            "[F/Tab]切章节 · [↓]操作栏",
-            "[F/Tab]切章節 · [↓]操作欄",
-            "[F/Tab]Chapter · [Dn]Actions",
-            "[F/Tab]章切替 · [↓]操作バー",
-        )),
+        Some(&list_foot),
     );
     for (row_idx, rect) in hits {
         if let Some(&p_idx) = filtered.get(row_idx) {
@@ -771,36 +781,63 @@ fn render_play_header(
     compact: bool,
 ) {
     let th = app.theme.palette();
+    let g = app.glyphs();
     let status_span = match snap.result.as_ref().map(|r| r.status) {
         None => {
             if snap.score.winner == Some(Player::P1) {
                 Span::styled(
-                    tr(app.locale, "[★ 达标! 按P结算]", "[★ WIN READY! Press P]"),
+                    match app.locale {
+                        Locale::ZhCn => format!("[★ 达标! 按{}结算]", g.pass()),
+                        Locale::ZhTw => format!("[★ 達標! 按{}結算]", g.pass()),
+                        Locale::En => format!("[★ WIN READY! {}]", g.pass()),
+                        Locale::Ja => format!("[★ 目標達成! {}集計]", g.pass()),
+                    },
                     Style::default()
                         .fg(th.positive)
                         .add_modifier(Modifier::BOLD),
                 )
             } else {
                 Span::styled(
-                    format!("[{} {legal_count}]", tr(app.locale, "可落子", "Moves")),
+                    format!(
+                        "[{} {legal_count}]",
+                        tr4(app.locale, "可落子", "可落子", "Moves", "配置可")
+                    ),
                     Style::default().fg(th.p1),
                 )
             }
         }
         Some(PuzzleStatus::Passed) => Span::styled(
-            tr(app.locale, "[★ 通关成功!]", "[★ PASSED!]"),
+            tr4(
+                app.locale,
+                "[★ 通关成功!]",
+                "[★ 通關成功!]",
+                "[★ PASSED!]",
+                "[★ クリア!]",
+            ),
             Style::default()
                 .fg(th.positive)
                 .add_modifier(Modifier::BOLD),
         ),
         Some(PuzzleStatus::Failed) => Span::styled(
-            tr(app.locale, "[✕ 挑战失败]", "[✕ FAILED]"),
+            tr4(
+                app.locale,
+                "[✕ 挑战失败]",
+                "[✕ 挑戰失敗]",
+                "[✕ FAILED]",
+                "[✕ 失敗]",
+            ),
             Style::default()
                 .fg(th.negative)
                 .add_modifier(Modifier::BOLD),
         ),
         Some(PuzzleStatus::Draw) => Span::styled(
-            tr(app.locale, "[= 平局未过关]", "[= DRAW]"),
+            tr4(
+                app.locale,
+                "[= 平局未过关]",
+                "[= 平局未過關]",
+                "[= DRAW]",
+                "[= 引き分け]",
+            ),
             Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
         ),
     };
@@ -833,10 +870,12 @@ fn render_play_header(
             .borders(Borders::ALL)
             .border_style(Style::default().fg(th.border))
             .style(Style::default().bg(th.panel_bg))
-            .title(tr(
+            .title(tr4(
                 app.locale,
-                " Card Carnival · [R]重开 [H]求解提示 [E]导出QBP1 [P]结算 [Esc]选关 ",
-                " Card Carnival · [R]Retry [H]Hint [E]QBP1 [P]Finish [Esc]List ",
+                " 卡牌嘉年华 · 残局演练 ",
+                " 卡牌嘉年華 · 殘局演練 ",
+                " Card Carnival · Puzzle Mode ",
+                " カードカーニバル · パズル挑戦 ",
             ));
         frame.render_widget(Paragraph::new(line).block(block), area);
     }
@@ -1034,13 +1073,18 @@ fn render_carnival_hand(
             th.border
         }))
         .style(Style::default().bg(th.panel_bg))
-        .title(format!(
-            " {} ({}) [←/→ · Enter/1-{} {}] ",
-            tr(app.locale, "固定手牌", "Fixed Hand"),
-            hand.len(),
-            hand.len().max(1),
-            tr(app.locale, "锁牌 · Tab检视", "Lock · Tab Inspect")
-        ));
+        .title({
+            let g = app.glyphs();
+            format!(
+                " {} ({}) [{} · {} {} · {}] ",
+                tr4(app.locale, "固定手牌", "固定手牌", "Fixed Hand", "固定手札"),
+                hand.len(),
+                g.dir_lr(),
+                g.confirm_or_slots(hand.len().max(1)),
+                tr4(app.locale, "锁牌", "鎖牌", "Lock", "選択"),
+                g.inspect()
+            )
+        });
     let inner = outer.inner(area);
     frame.render_widget(outer, area);
 
@@ -1536,6 +1580,7 @@ fn render_carnival_result_overlay(
         .as_ref()
         .map(|p| p.result_cursor)
         .unwrap_or(0);
+    let g = app.glyphs();
     let rects = render_button_bar(
         frame,
         sections[1],
@@ -1545,12 +1590,14 @@ fn render_carnival_result_overlay(
         ButtonOrientation::Horizontal,
         1,
         &th,
+        &g,
     );
     app.hit_map.carnival_result_btns = rects;
 }
 
 fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
     let th = app.theme.palette();
+    let g = app.glyphs();
     let w = area.width.min(64).max(38.min(area.width));
     let h = area.height.min(8).max(6.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
@@ -1563,20 +1610,30 @@ fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
         .border_type(BorderType::Double)
         .border_style(Style::default().fg(th.border_focus))
         .style(Style::default().bg(th.panel_bg).fg(th.text))
-        .title(tr(
+        .title(tr4(
             app.locale,
             " 导入 QBP1- 残局分享码 ",
+            " 匯入 QBP1- 殘局分享碼 ",
             " Import QBP1- Puzzle Code ",
+            " QBP1- パズルコード読込 ",
         ));
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
 
+    let import_hint = match app.locale {
+        Locale::ZhCn => format!("{} 解码并开始挑战   {} 取消", g.confirm(), g.cancel()),
+        Locale::ZhTw => format!("{} 解碼並開始挑戰   {} 取消", g.confirm(), g.cancel()),
+        Locale::En => format!("{} Decode & Play   {} Cancel", g.confirm(), g.cancel()),
+        Locale::Ja => format!("{} 読込して挑戦   {} キャンセル", g.confirm(), g.cancel()),
+    };
     let lines = vec![
         Line::from(Span::styled(
-            tr(
+            tr4(
                 app.locale,
                 "粘贴或输入 QBP1- 开头的残局码：",
+                "貼上或輸入 QBP1- 開頭的殘局碼：",
                 "Paste or type a QBP1- puzzle share code:",
+                "QBP1- で始まるパズルコードを入力：",
             ),
             Style::default().fg(th.text_muted),
         )),
@@ -1587,14 +1644,7 @@ fn render_qbp1_import_modal(frame: &mut Frame, app: &App, area: Rect) {
                 .add_modifier(Modifier::BOLD),
         )),
         Line::from(""),
-        Line::from(Span::styled(
-            tr(
-                app.locale,
-                "[Enter] 解码并开始挑战   [Esc] 取消",
-                "[Enter] Decode & Play   [Esc] Cancel",
-            ),
-            Style::default().fg(th.text_dim),
-        )),
+        Line::from(Span::styled(import_hint, Style::default().fg(th.text_dim))),
     ];
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
 }

@@ -1138,14 +1138,19 @@ fn render_card_picker_modal(
         }
     };
 
+    let g = app.glyphs();
+    let picker_title = match app.locale {
+        Locale::ZhCn => format!(" {target_lbl} · {}选定 {}关闭 ", g.confirm(), g.cancel()),
+        Locale::ZhTw => format!(" {target_lbl} · {}選定 {}關閉 ", g.confirm(), g.cancel()),
+        Locale::En => format!(" {target_lbl} · {}Pick {}Close ", g.confirm(), g.cancel()),
+        Locale::Ja => format!(" {target_lbl} · {}決定 {}閉じる ", g.confirm(), g.cancel()),
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
         .style(Style::default().bg(th.panel_bg).fg(th.text))
         .border_style(Style::default().fg(th.border_focus))
-        .title(format!(
-            " {target_lbl} · [Tab]筛选 [/]搜 [Enter]选定 [Esc]关 "
-        ));
+        .title(picker_title);
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
     if inner.width < 24 || inner.height < 8 {
@@ -1342,13 +1347,13 @@ fn render_official_clone_modal(frame: &mut Frame, app: &App, area: Rect, cursor:
         )));
     }
     lines.push(Line::from(Span::styled(
-        tr4(
+        app.glyphs().format_inline_keys(tr4(
             app.locale,
             "[↑/↓] 选择官方关卡 · [Enter] 复制为草稿 · [Esc] 取消",
             "[↑/↓] 選擇官方關卡 · [Enter] 複製為草稿 · [Esc] 取消",
             "[Up/Dn] Select · [Enter] Clone as Draft · [Esc] Cancel",
             "[↑/↓] 選択 · [Enter] 下書きへ複製 · [Esc] 取消",
-        ),
+        )),
         Style::default().fg(th.text_dim),
     )));
     frame.render_widget(Paragraph::new(lines), inner);
@@ -1423,13 +1428,13 @@ fn render_slot_manager_modal(frame: &mut Frame, app: &App, area: Rect, cursor: u
         )));
     }
     lines.push(Line::from(Span::styled(
-        tr4(
+        app.glyphs().format_inline_keys(tr4(
             app.locale,
             "[Enter] 加载槽位 · [W] 存至选中槽 · [Esc] 关闭",
             "[Enter] 載入槽位 · [W] 存至選中槽 · [Esc] 關閉",
             "[Enter] Load Slot · [W] Save Here · [Esc] Close",
             "[Enter] 読込 · [W] ここへ保存 · [Esc] 閉じる",
-        ),
+        )),
         Style::default().fg(th.text_dim),
     )));
     frame.render_widget(Paragraph::new(lines), inner);

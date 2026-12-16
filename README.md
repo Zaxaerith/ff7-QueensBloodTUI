@@ -4,6 +4,11 @@ QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VI
 
 The game includes a 166-card rules engine, Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
 
+## What's New in v2.0.1
+
+- **Dynamic Input-Device & Keybind Prompts:** Status bars and `ButtonBar` controls live-adapt across Keyboard/Mouse, Xbox, PlayStation, and Switch glyph styles plus custom `[K]` rebinds (`input/prompts.rs`), with cleaner footer formatting across all screens and Kalm Tutorial polish.
+- **Terminal Focus Isolation & Gamepad Precision:** Added DECSET 1004 focus-loss repeat clearing & unfocused drain (`on_focus_lost()` / `drain_while_unfocused()`), multi-direction D-pad roll tracking, and analog stick hysteresis (`0.45` / `0.30` deadzones) for rock-solid navigation including Windows Terminal `F11` fullscreen toggles.
+
 ## What's New in v2.0.0
 
 - **Royal Crimson & Antique Gold Title Screen & 7 Terminal Themes:** Launch into a dedicated *FF7 Rebirth*-inspired Queen's Blood title stage (pixel crown, 4-row gradient halfblock logo, subtle crimson ember shimmer, 5-item full-row highlighted menu, and a dynamic framed showcase card reacting to focus) with the new default `queens-blood` theme alongside `wireframe`, `ff7`, `mako`, `gold-saucer`, `amber`, and `mono`.

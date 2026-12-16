@@ -118,42 +118,87 @@ pub fn render_board(frame: &mut Frame, app: &mut App, area: Rect, preview: Optio
         (Locale::En, Some(r)) => format!("· ★L{}+1D ", r + 1),
         _ => String::new(),
     };
+    let g = app.glyphs();
     let board_title = match (app.locale, app.play_state) {
         (Locale::ZhCn, PlayInputState::SelectCard) => {
-            format!(" 3×5 棋盘 [选牌态 · Tab/I检视] {bonus_title_suffix}")
+            format!(
+                " 3×5 棋盘 [选牌态 · {}检视] {bonus_title_suffix}",
+                g.inspect()
+            )
         }
         (Locale::ZhCn, PlayInputState::PlaceCard) => {
-            format!(" ★ 3×5 棋盘 [落子态 · Enter落牌 · Esc退回] {bonus_title_suffix}")
+            format!(
+                " ★ 3×5 棋盘 [落子态 · {}落牌 · {}退回] {bonus_title_suffix}",
+                g.confirm(),
+                g.cancel()
+            )
         }
         (Locale::ZhCn, PlayInputState::InspectBoard) => {
-            format!(" ★ 3×5 棋盘 [检视棋盘 · Esc/Tab返回] {bonus_title_suffix}")
+            format!(
+                " ★ 3×5 棋盘 [检视棋盘 · {}/{}返回] {bonus_title_suffix}",
+                g.cancel(),
+                g.inspect()
+            )
         }
         (Locale::ZhTw, PlayInputState::SelectCard) => {
-            format!(" 3×5 棋盤 [選牌態 · Tab/I檢視] {bonus_title_suffix}")
+            format!(
+                " 3×5 棋盤 [選牌態 · {}檢視] {bonus_title_suffix}",
+                g.inspect()
+            )
         }
         (Locale::ZhTw, PlayInputState::PlaceCard) => {
-            format!(" ★ 3×5 棋盤 [落子態 · Enter落牌 · Esc退回] {bonus_title_suffix}")
+            format!(
+                " ★ 3×5 棋盤 [落子態 · {}落牌 · {}退回] {bonus_title_suffix}",
+                g.confirm(),
+                g.cancel()
+            )
         }
         (Locale::ZhTw, PlayInputState::InspectBoard) => {
-            format!(" ★ 3×5 棋盤 [檢視棋盤 · Esc/Tab返回] {bonus_title_suffix}")
+            format!(
+                " ★ 3×5 棋盤 [檢視棋盤 · {}/{}返回] {bonus_title_suffix}",
+                g.cancel(),
+                g.inspect()
+            )
         }
         (Locale::En, PlayInputState::SelectCard) => {
-            format!(" 3x5 Board [SelectCard · Tab/I Inspect] {bonus_title_suffix}")
+            format!(
+                " 3x5 Board [SelectCard · {} Inspect] {bonus_title_suffix}",
+                g.inspect()
+            )
         }
         (Locale::En, PlayInputState::PlaceCard) => {
-            format!(" ★ 3x5 Board [PlaceCard · Enter Play · Esc Back] {bonus_title_suffix}")
+            format!(
+                " ★ 3x5 Board [PlaceCard · {} Play · {} Back] {bonus_title_suffix}",
+                g.confirm(),
+                g.cancel()
+            )
         }
         (Locale::En, PlayInputState::InspectBoard) => {
-            format!(" ★ 3x5 Board [InspectBoard · Esc/Tab Return] {bonus_title_suffix}")
+            format!(
+                " ★ 3x5 Board [InspectBoard · {}/{} Return] {bonus_title_suffix}",
+                g.cancel(),
+                g.inspect()
+            )
         }
         (Locale::Ja, PlayInputState::SelectCard) => {
-            format!(" 3×5 盤面 [カード選択 · Tab/I確認] {bonus_title_suffix}")
+            format!(
+                " 3×5 盤面 [カード選択 · {}確認] {bonus_title_suffix}",
+                g.inspect()
+            )
         }
         (Locale::Ja, PlayInputState::PlaceCard) => {
-            format!(" ★ 3×5 盤面 [配置モード · Enter配置 · Esc戻る] {bonus_title_suffix}")
+            format!(
+                " ★ 3×5 盤面 [配置モード · {}配置 · {}戻る] {bonus_title_suffix}",
+                g.confirm(),
+                g.cancel()
+            )
         }
         (Locale::Ja, PlayInputState::InspectBoard) => {
-            format!(" ★ 3×5 盤面 [盤面確認 · Esc/Tab戻る] {bonus_title_suffix}")
+            format!(
+                " ★ 3×5 盤面 [盤面確認 · {}/{}戻る] {bonus_title_suffix}",
+                g.cancel(),
+                g.inspect()
+            )
         }
     };
     let th = app.theme.palette();

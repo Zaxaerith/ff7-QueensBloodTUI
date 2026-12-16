@@ -189,10 +189,10 @@ fn render_tournament_header(
         title: cat.name(app.locale),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 第八神罗号锦标赛 (5+1) · [↑/↓]选轮 [Enter]出战 [D]牌组 [Esc]返回 ",
-            " QUEEN'S BLOOD · 第八神羅號錦標賽 (5+1) · [↑/↓]選輪 [Enter]出戰 [D]牌組 [Esc]返回 ",
-            " QUEEN'S BLOOD · Shinra-8 Tournament (5+1) · [Up/Dn]Round [Enter]Play [D]Deck [Esc]Back ",
-            " QUEEN'S BLOOD · 第八神羅丸大会 (5+1) · [↑/↓]回戦 [Enter]開始 [D]デッキ [Esc]戻る ",
+            " QUEEN'S BLOOD · 第八神罗号锦标赛 (5+1) ",
+            " QUEEN'S BLOOD · 第八神羅號錦標賽 (5+1) ",
+            " QUEEN'S BLOOD · Shinra-8 Tournament (5+1) ",
+            " QUEEN'S BLOOD · 第八神羅丸大会 (5+1) ",
         ),
         progress_badge: status_txt,
         progress_complete: matches!(

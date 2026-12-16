@@ -176,18 +176,10 @@ impl App {
                 self.board_col = if next_p == Player::P1 { 0 } else { COLS - 1 };
                 let p_tag = if next_p == Player::P1 { "P1" } else { "P2" };
                 self.status_line = match self.locale {
-                    Locale::ZhCn => format!(
-                        "{p_tag} 回合 [选牌态]：←/→选手牌 · Enter/1-9锁定落子 · Tab/I检视棋盘 · P过牌"
-                    ),
-                    Locale::ZhTw => format!(
-                        "{p_tag} 回合 [選牌態]：←/→選手牌 · Enter/1-9鎖定落子 · Tab/I檢視棋盤 · P過牌"
-                    ),
-                    Locale::En => format!(
-                        "{p_tag} Turn [SelectCard]: Lt/Rt hand · Enter/1-9 lock · Tab/I inspect · P pass"
-                    ),
-                    Locale::Ja => format!(
-                        "{p_tag} ターン [手札選択]：←/→選択・Enter/1-9配置・Tab/I確認・Pパス"
-                    ),
+                    Locale::ZhCn => format!("{p_tag} 回合 · 请选择手牌"),
+                    Locale::ZhTw => format!("{p_tag} 回合 · 請選擇手牌"),
+                    Locale::En => format!("{p_tag} Turn · Select a card"),
+                    Locale::Ja => format!("{p_tag} ターン · 手札を選択"),
                 };
             }
         }
@@ -282,19 +274,23 @@ impl App {
                             reason: HotseatCurtainReason::TurnHandoff,
                         });
                         let p_tag = if turn == Player::P1 { "P1" } else { "P2" };
+                        let g = self.glyphs();
                         self.status_line = match self.locale {
                             Locale::ZhCn => format!(
-                                "防偷看切换幕：请将屏幕交给 {p_tag}，按 [Enter/Space] 翻开手牌"
+                                "防偷看切换幕：请将屏幕交给 {p_tag}，按 {} 翻开手牌",
+                                g.confirm()
                             ),
                             Locale::ZhTw => format!(
-                                "防偷看切換幕：請將螢幕交給 {p_tag}，按 [Enter/Space] 翻開手牌"
+                                "防偷看切換幕：請將螢幕交給 {p_tag}，按 {} 翻開手牌",
+                                g.confirm()
                             ),
                             Locale::En => format!(
-                                "Privacy Handoff: Pass controls to {p_tag} · Press [Enter/Space] to reveal hand"
+                                "Privacy Handoff: Pass to {p_tag} · Press {} to reveal",
+                                g.confirm()
                             ),
-                            Locale::Ja => format!(
-                                "覗き見防止幕：{p_tag} へ交代してください · [Enter/Space] で手札表示"
-                            ),
+                            Locale::Ja => {
+                                format!("覗き見防止幕：{p_tag} へ交代 · {} で手札表示", g.confirm())
+                            }
                         };
                     } else {
                         self.play_state = PlayInputState::SelectCard;
@@ -305,18 +301,10 @@ impl App {
                         }
                         let p_tag = if turn == Player::P1 { "P1" } else { "P2" };
                         self.status_line = match self.locale {
-                            Locale::ZhCn => format!(
-                                "{p_tag} 回合 [选牌态]：←/→选手牌 · Enter/1-9锁定落子 · Tab/I检视棋盘 · P过牌"
-                            ),
-                            Locale::ZhTw => format!(
-                                "{p_tag} 回合 [選牌態]：←/→選手牌 · Enter/1-9鎖定落子 · Tab/I檢視棋盤 · P過牌"
-                            ),
-                            Locale::En => format!(
-                                "{p_tag} Turn [SelectCard]: Lt/Rt hand · Enter/1-9 lock · Tab/I inspect · P pass"
-                            ),
-                            Locale::Ja => format!(
-                                "{p_tag} ターン [手札選択]：←/→選択・Enter/1-9配置・Tab/I確認・Pパス"
-                            ),
+                            Locale::ZhCn => format!("{p_tag} 回合 · 请选择手牌"),
+                            Locale::ZhTw => format!("{p_tag} 回合 · 請選擇手牌"),
+                            Locale::En => format!("{p_tag} Turn · Select a card"),
+                            Locale::Ja => format!("{p_tag} ターン · 手札を選択"),
                         };
                     }
                 } else if turn == Player::P2 {
@@ -349,10 +337,12 @@ impl App {
                     {
                         self.hand_cursor = self.game.hands[0].len() - 1;
                     }
-                    self.status_line = tr(
+                    self.status_line = tr4(
                         self.locale,
-                        "你的回合 [选牌态]：←/→选手牌 · Enter/1-9锁定落子 · Tab/I检视棋盘 · P过牌",
-                        "Your turn [SelectCard]: Lt/Rt hand · Enter/1-9 lock · Tab/I inspect · P pass",
+                        "你的回合 · 请选择手牌",
+                        "你的回合 · 請選擇手牌",
+                        "Your turn · Select a card",
+                        "あなたのターン · 手札を選択",
                     )
                     .into();
                     self.refresh_tabletop_multipv();
@@ -633,10 +623,12 @@ impl App {
         self.selected_hand = None;
         self.mulligan_marks = [false; OPENING_HAND_SIZE];
         self.show_finished_overlay = false;
-        self.status_line = tr(
+        self.status_line = tr4(
             self.locale,
-            "8 卡样张残局 [选牌态]：←/→选手牌，Enter/1-5锁定落子，Tab/I检视棋盘，[X]AI分析，Esc对局菜单",
-            "Demo [SelectCard]: Lt/Rt hand, Enter/1-5 lock card, Tab/I inspect, [X]AI, Esc match menu",
+            "8 卡样张展示残局 · 请选择手牌",
+            "8 卡樣張展示殘局 · 請選擇手牌",
+            "8-Card Showcase · Select a card",
+            "8枚デモ局面 · 手札を選択",
         )
         .into();
         self.refresh_tabletop_multipv();
@@ -760,19 +752,19 @@ impl App {
                 let p2_label = self.p2_deck_label();
                 self.status_line = match self.locale {
                     Locale::ZhCn => format!(
-                        "本地双人 2P · P1 起手换牌（{p1_label} vs {p2_label} · {first_tag} · Seed {}）：[Space/1-5]勾选，[Enter]确认",
+                        "本地双人 2P · P1 起手换牌（{p1_label} vs {p2_label} · {first_tag} · Seed {}）",
                         self.match_seed
                     ),
                     Locale::ZhTw => format!(
-                        "本地雙人 2P · P1 起手換牌（{p1_label} vs {p2_label} · {first_tag} · Seed {}）：[Space/1-5]勾選，[Enter]確認",
+                        "本地雙人 2P · P1 起手換牌（{p1_label} vs {p2_label} · {first_tag} · Seed {}）",
                         self.match_seed
                     ),
                     Locale::En => format!(
-                        "Hotseat 2P · P1 Mulligan ({p1_label} vs {p2_label} · {first_tag} · Seed {}): [Space/1-5]Toggle, [Enter]Confirm",
+                        "Hotseat 2P · P1 Mulligan ({p1_label} vs {p2_label} · {first_tag} · Seed {})",
                         self.match_seed
                     ),
                     Locale::Ja => format!(
-                        "ローカル 2P · P1 マリガン（{p1_label} vs {p2_label}・{first_tag}・Seed {}）：[Space/1-5]選択 [Enter]決定",
+                        "ローカル 2P · P1 マリガン（{p1_label} vs {p2_label}・{first_tag}・Seed {}）",
                         self.match_seed
                     ),
                 };
@@ -853,9 +845,9 @@ impl App {
                 }
 
                 let first_tag = if first_player == Player::P1 {
-                    tr(self.locale, "P1 先手", "P1 First")
+                    tr4(self.locale, "P1 先手", "P1 先手", "P1 First", "P1 先攻")
                 } else {
-                    tr(self.locale, "AI 先手", "AI First")
+                    tr4(self.locale, "AI 先手", "AI 先手", "AI First", "AI 先攻")
                 };
                 let p1_label = self.active_deck_label();
                 let diff_tag = if let Some(ref name) = qbi_connected_name {
@@ -868,19 +860,19 @@ impl App {
                 } else {
                     self.status_line = match self.locale {
                         Locale::ZhCn => format!(
-                            "开局换牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）：[Space/1-5]勾选，[Enter]开局",
+                            "开局换牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）",
                             p2_preset.name, self.match_seed
                         ),
                         Locale::ZhTw => format!(
-                            "開局換牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）：[Space/1-5]勾選，[Enter]開局",
+                            "開局換牌（{p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}）",
                             p2_preset.name, self.match_seed
                         ),
                         Locale::En => format!(
-                            "Mulligan ({p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {}): [Space/1-5]Toggle, [Enter]Confirm",
+                            "Mulligan ({p1_label} vs {}[{diff_tag}] · {first_tag} · Seed {})",
                             p2_preset.id, self.match_seed
                         ),
                         Locale::Ja => format!(
-                            "マリガン（{p1_label} vs {}[{diff_tag}]・{first_tag}・Seed {}）：[Space/1-5]選択 [Enter]開始",
+                            "マリガン（{p1_label} vs {}[{diff_tag}]・{first_tag}・Seed {}）",
                             p2_preset.id, self.match_seed
                         ),
                     };
@@ -940,10 +932,12 @@ impl App {
                         ),
                     }
                 } else {
-                    tr(
+                    tr4(
                         self.locale,
-                        "生涯模式该区域尚未解锁（可回大厅按 [Tab] 切换自由模式）",
-                        "Region locked in Career Mode (press [Tab] in Lobby for Free Play)",
+                        "生涯模式该区域尚未解锁（可回大厅切换自由模式）",
+                        "生涯模式該區域尚未解鎖（可回大廳切換自由模式）",
+                        "Region locked in Career Mode (switch to Free Play in Hub)",
+                        "キャリア未解放エリアです（ハブでフリーモードに切替可能）",
                     )
                     .into()
                 };
@@ -1414,18 +1408,10 @@ impl App {
         }
 
         self.status_line = match self.locale {
-            Locale::ZhCn => {
-                format!("对局结束！{extra_zh} [Enter]继续/重赛 [V]回放与AI Coach [H/Esc]返回")
-            }
-            Locale::ZhTw => {
-                format!("對局結束！{extra_zh} [Enter]繼續/重賽 [V]回放與AI Coach [H/Esc]返回")
-            }
-            Locale::En => format!(
-                "Match finished!{extra_en} [Enter]Continue/Rematch [V]Replay & Coach [H/Esc]Back"
-            ),
-            Locale::Ja => {
-                format!("対戦終了！{extra_en} [Enter]続行/再戦 [V]リプレイ＆AIコーチ [H/Esc]戻る")
-            }
+            Locale::ZhCn => format!("对局结束！{extra_zh}"),
+            Locale::ZhTw => format!("對局結束！{extra_zh}"),
+            Locale::En => format!("Match finished!{extra_en}"),
+            Locale::Ja => format!("対戦終了！{extra_en}"),
         };
     }
 
@@ -1625,7 +1611,14 @@ impl App {
                             Locale::Ja => format!("{p_tag} がパスしました"),
                         }
                     } else {
-                        tr(self.locale, "你选择了 PASS", "You passed").into()
+                        tr4(
+                            self.locale,
+                            "你选择了 PASS",
+                            "你選擇了 PASS",
+                            "You passed",
+                            "パスしました",
+                        )
+                        .into()
                     };
                     self.handle_presenter_command(PresenterCommand::CheckNextTurn);
                 }
@@ -1660,12 +1653,23 @@ impl App {
                 InputAction::InspectBoard => {
                     self.selected_hand = None;
                     self.play_state = PlayInputState::InspectBoard;
-                    self.status_line = tr(
-                        self.locale,
-                        "[检视棋盘 · 按 取消/退回 返回选牌]",
-                        "[InspectBoard · Press Cancel/Tab to return]",
-                    )
-                    .into();
+                    let g = self.glyphs();
+                    self.status_line = match self.locale {
+                        Locale::ZhCn => {
+                            format!("检视棋盘中 · 按 {}/{} 返回选牌", g.cancel(), g.inspect())
+                        }
+                        Locale::ZhTw => {
+                            format!("檢視棋盤中 · 按 {}/{} 返回選牌", g.cancel(), g.inspect())
+                        }
+                        Locale::En => format!(
+                            "Inspecting board · {}/{} to return",
+                            g.cancel(),
+                            g.inspect()
+                        ),
+                        Locale::Ja => {
+                            format!("盤面確認中 · {}/{} で手札へ戻る", g.cancel(), g.inspect())
+                        }
+                    };
                 }
                 InputAction::Cancel => {
                     // Never quit match directly on Esc in SelectCard — open lightweight pause menu!
@@ -1699,10 +1703,12 @@ impl App {
                     // Sole exit back to SelectCard, preserving current hand_cursor!
                     self.selected_hand = None;
                     self.play_state = PlayInputState::SelectCard;
-                    self.status_line = tr(
+                    self.status_line = tr4(
                         self.locale,
-                        "已解锁手牌，返回 [选牌态]（保留原手牌索引）",
-                        "Card unlocked — returned to [SelectCard]",
+                        "已解锁手牌，返回手牌栏",
+                        "已解鎖手牌，返回手牌欄",
+                        "Card unlocked — returned to hand",
+                        "選択を解除し手札へ戻りました",
                     )
                     .into();
                 }
@@ -1727,10 +1733,12 @@ impl App {
                 }
                 InputAction::Cancel | InputAction::InspectBoard => {
                     self.play_state = PlayInputState::SelectCard;
-                    self.status_line = tr(
+                    self.status_line = tr4(
                         self.locale,
-                        "已退出检视棋盘，返回 [选牌态]",
-                        "Exited inspect mode — [SelectCard]",
+                        "已退出检视棋盘，返回手牌栏",
+                        "已退出檢視棋盤，返回手牌欄",
+                        "Exited inspect mode — returned to hand",
+                        "盤面確認を終了し手札へ戻りました",
                     )
                     .into();
                 }
@@ -1876,20 +1884,10 @@ impl App {
             ""
         };
         self.status_line = match self.locale {
-            Locale::ZhCn => format!(
-                "{prefix}开局换牌：已勾选 {count}/5 张 — [Space/1-5]勾选 [A]全选/清空 [Enter]确认"
-            ),
-            Locale::ZhTw => format!(
-                "{prefix}開局換牌：已勾選 {count}/5 張 — [Space/1-5]勾選 [A]全選/清空 [Enter]確認"
-            ),
-            Locale::En => {
-                format!(
-                    "{prefix}Mulligan: {count}/5 marked — [Space/1-5]Toggle [A]All [Enter]Confirm"
-                )
-            }
-            Locale::Ja => {
-                format!("{prefix}マリガン：{count}/5枚選択 — [Space/1-5]切替 [A]全選択 [Enter]決定")
-            }
+            Locale::ZhCn => format!("{prefix}开局换牌 · 已勾选 {count}/5 张"),
+            Locale::ZhTw => format!("{prefix}開局換牌 · 已勾選 {count}/5 張"),
+            Locale::En => format!("{prefix}Mulligan · {count}/5 marked"),
+            Locale::Ja => format!("{prefix}マリガン · {count}/5枚選択"),
         };
     }
 
@@ -1925,14 +1923,17 @@ impl App {
                     next_player: Player::P2,
                     reason: HotseatCurtainReason::OpeningMulligan,
                 });
-                self.status_line = tr4(
-                    self.locale,
-                    "P1 换牌完成 · 防偷看切换幕：请交给 P2，按 [Enter/Space] 翻开 P2 起手牌",
-                    "P1 換牌完成 · 防偷看切換幕：請交給 P2，按 [Enter/Space] 翻開 P2 起手牌",
-                    "P1 mulligan done · Privacy Curtain: pass to P2 & press [Enter/Space] to reveal P2 hand",
-                    "P1 マリガン完了 · 覗き見防止幕：P2 へ交代し [Enter/Space] で手札を表示",
-                )
-                .into();
+                let g = self.glyphs();
+                self.status_line = match self.locale {
+                    Locale::ZhCn => {
+                        format!("P1 换牌完成 · 请交给 P2，按 {} 翻开起手牌", g.confirm())
+                    }
+                    Locale::ZhTw => {
+                        format!("P1 換牌完成 · 請交給 P2，按 {} 翻開起手牌", g.confirm())
+                    }
+                    Locale::En => format!("P1 mulligan done · Pass to P2 & press {}", g.confirm()),
+                    Locale::Ja => format!("P1 マリガン完了 · P2へ交代し {} で表示", g.confirm()),
+                };
                 return;
             }
 
@@ -1957,14 +1958,19 @@ impl App {
                     next_player: self.game.turn,
                     reason: HotseatCurtainReason::TurnHandoff,
                 });
-                self.status_line = tr4(
-                    self.locale,
-                    "双人换牌完成 · 防偷看切换幕：P1 先手，请交给 P1 按 [Enter/Space] 开战",
-                    "雙人換牌完成 · 防偷看切換幕：P1 先手，請交給 P1 按 [Enter/Space] 開戰",
-                    "Both mulligans done · Privacy Curtain: P1 first — pass to P1 & press [Enter/Space]",
-                    "マリガン完了 · 覗き見防止幕：P1 先攻 — P1 へ交代し [Enter/Space] で開始",
-                )
-                .into();
+                let g = self.glyphs();
+                self.status_line = match self.locale {
+                    Locale::ZhCn => {
+                        format!("双人换牌完成 · P1 先手，请交给 P1 按 {} 开战", g.confirm())
+                    }
+                    Locale::ZhTw => {
+                        format!("雙人換牌完成 · P1 先手，請交給 P1 按 {} 開戰", g.confirm())
+                    }
+                    Locale::En => {
+                        format!("Mulligan done · P1 first — press {} to begin", g.confirm())
+                    }
+                    Locale::Ja => format!("マリガン完了 · P1 先攻 — {} で開始", g.confirm()),
+                };
             } else {
                 // P2 goes first and is already looking at the screen
                 self.hotseat_last_revealed_player = Some(Player::P2);
@@ -1972,10 +1978,10 @@ impl App {
                     .start_opening_banner(Player::P2, self.controls.anim_speed);
                 self.status_line = tr4(
                     self.locale,
-                    "双人换牌完成（P2 先手）— ←/→选手牌 · Enter/1-5锁定落子",
-                    "雙人換牌完成（P2 先手）— ←/→選手牌 · Enter/1-5鎖定落子",
-                    "Both mulligans done (P2 first) — Lt/Rt hand · Enter/1-5 lock",
-                    "マリガン完了（P2 先攻）— ←/→手札選択・Enter/1-5配置",
+                    "双人换牌完成 · P2 先手，请选择手牌",
+                    "雙人換牌完成 · P2 先手，請選擇手牌",
+                    "Both mulligans done · P2 first",
+                    "マリガン完了 · P2 先攻",
                 )
                 .into();
                 self.drain_instant_presentation();
@@ -2028,18 +2034,16 @@ impl App {
             };
         } else {
             self.status_line = match self.locale {
-                Locale::ZhCn => format!(
-                    "换牌完成（P1 先手）：你换 {p1_swapped} 张，AI 换 {ai_swapped} 张 — ←/→选手牌 · Enter/1-5锁定落子"
-                ),
-                Locale::ZhTw => format!(
-                    "換牌完成（P1 先手）：你換 {p1_swapped} 張，AI 換 {ai_swapped} 張 — ←/→選手牌 · Enter/1-5鎖定落子"
-                ),
-                Locale::En => format!(
-                    "Mulligan done (P1 first): swapped {p1_swapped}/{ai_swapped} — Lt/Rt hand · Enter/1-5 lock"
-                ),
-                Locale::Ja => format!(
-                    "マリガン完了（P1先攻）：{p1_swapped}/{ai_swapped}枚交換 — ←/→手札選択・Enter/1-5配置"
-                ),
+                Locale::ZhCn => {
+                    format!("换牌完成（P1 先手）：你换 {p1_swapped} 张，AI 换 {ai_swapped} 张")
+                }
+                Locale::ZhTw => {
+                    format!("換牌完成（P1 先手）：你換 {p1_swapped} 張，AI 換 {ai_swapped} 張")
+                }
+                Locale::En => {
+                    format!("Mulligan done (P1 first): swapped {p1_swapped}/{ai_swapped}")
+                }
+                Locale::Ja => format!("マリガン完了（P1先攻）：{p1_swapped}/{ai_swapped}枚交換"),
             };
         }
         self.drain_instant_presentation();
@@ -2138,23 +2142,15 @@ impl App {
             let name = self.card_name(def.id);
             let cost = cost_label(def, self.locale);
             self.status_line = match self.locale {
-                Locale::ZhCn => format!(
-                    "[落子态] 已锁 [{}] {name} ({cost} PWR:{}) — 方向键选格，Enter落牌，Esc/右键退回选牌",
-                    idx + 1,
-                    def.power
-                ),
-                Locale::ZhTw => format!(
-                    "[落子態] 已鎖 [{}] {name} ({cost} PWR:{}) — 方向鍵選格，Enter落牌，Esc/右鍵退回選牌",
-                    idx + 1,
-                    def.power
-                ),
+                Locale::ZhCn => format!("已锁手牌 {}「{name}」({cost} PWR:{})", idx + 1, def.power),
+                Locale::ZhTw => format!("已鎖手牌 {}「{name}」({cost} PWR:{})", idx + 1, def.power),
                 Locale::En => format!(
-                    "[PlaceCard] Locked [{}] {name} ({cost} PWR:{}) — Arrows aim, Enter play, Esc/RClick back",
+                    "Locked card {} \"{name}\" ({cost} PWR:{})",
                     idx + 1,
                     def.power
                 ),
                 Locale::Ja => format!(
-                    "[配置] 選択中 [{}] {name} ({cost} PWR:{}) — 矢印移動・Enter配置・Esc/右クリック戻る",
+                    "手札 {}「{name}」選択中 ({cost} PWR:{})",
                     idx + 1,
                     def.power
                 ),
@@ -2171,10 +2167,12 @@ impl App {
             return;
         }
         let Some(hand_idx) = self.selected_hand else {
-            self.status_line = tr(
+            self.status_line = tr4(
                 self.locale,
                 "请先在手牌栏锁定一张卡牌",
+                "請先在手牌欄鎖定一張卡牌",
                 "Lock a card from your hand first",
+                "先に手札からカードを選択してください",
             )
             .into();
             return;
@@ -2210,28 +2208,49 @@ impl App {
                 let card = self.game.hands[actor.index()]
                     .get(hand_idx)
                     .and_then(|&id| self.card_def(id));
+                let cancel_key = self.glyphs().cancel().to_string();
                 self.status_line = if let Some(def) = card {
                     if def.placement == Placement::Replace {
-                        tr(
-                            self.locale,
-                            "替换卡仅可覆盖己方已场上的卡牌（按 Esc 退回选牌）",
-                            "Replacement cards must replace an allied card (Esc to unlock)",
-                        )
-                        .into()
+                        match self.locale {
+                            Locale::ZhCn => {
+                                format!("替换卡仅可覆盖己方已场上的卡牌（{cancel_key} 退回选牌）")
+                            }
+                            Locale::ZhTw => {
+                                format!("替換卡僅可覆蓋己方已場上的卡牌（{cancel_key} 退回選牌）")
+                            }
+                            Locale::En => format!(
+                                "Replacement cards must replace an allied card ({cancel_key} back)"
+                            ),
+                            Locale::Ja => format!(
+                                "上書きカードは味方カード上のみ配置可（{cancel_key} で戻る）"
+                            ),
+                        }
                     } else if tile.card.is_some() {
-                        tr(
-                            self.locale,
-                            "该格已有卡牌（仅替换卡可覆盖友方卡；按 Esc 退回选牌）",
-                            "Tile occupied (Esc to unlock)",
-                        )
-                        .into()
+                        match self.locale {
+                            Locale::ZhCn => {
+                                format!("该格已有卡牌（仅替换卡可覆盖友方卡；{cancel_key} 退回）")
+                            }
+                            Locale::ZhTw => {
+                                format!("該格已有卡牌（僅替換卡可覆蓋友方卡；{cancel_key} 退回）")
+                            }
+                            Locale::En => format!("Tile occupied ({cancel_key} to unlock)"),
+                            Locale::Ja => format!("配置済みマスです（{cancel_key} で手札へ戻る）"),
+                        }
                     } else if tile.owner != Some(actor) {
-                        tr(
-                            self.locale,
-                            "非法位置：仅可落在己方棋子格（按 Esc 退回选牌）",
-                            "Illegal tile: must place on allied pawn tile (Esc to unlock)",
-                        )
-                        .into()
+                        match self.locale {
+                            Locale::ZhCn => {
+                                format!("非法位置：仅可落在己方棋子格（{cancel_key} 退回选牌）")
+                            }
+                            Locale::ZhTw => {
+                                format!("非法位置：僅可落在己方棋子格（{cancel_key} 退回選牌）")
+                            }
+                            Locale::En => format!(
+                                "Illegal tile: must place on allied pawn tile ({cancel_key} back)"
+                            ),
+                            Locale::Ja => {
+                                format!("配置不可：自陣マスのみ配置可（{cancel_key} で戻る）")
+                            }
+                        }
                     } else {
                         match self.locale {
                             Locale::ZhCn => {
@@ -2250,7 +2269,14 @@ impl App {
                         }
                     }
                 } else {
-                    tr(self.locale, "非法落牌位置", "Illegal move").into()
+                    tr4(
+                        self.locale,
+                        "非法落牌位置",
+                        "非法落牌位置",
+                        "Illegal move",
+                        "配置できないマスです",
+                    )
+                    .into()
                 };
             }
         }

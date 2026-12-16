@@ -312,13 +312,15 @@ fn render_draft_empty_lobby(frame: &mut Frame, app: &mut App, area: Rect, compac
     let btn_rect = Rect::new(bx, chunks[1].y, btn_w, chunks[1].height);
     app.hit_map.draft_btn_primary = Some(btn_rect);
 
-    let lbl = tr4(
+    let g = app.glyphs();
+    let lbl = g.format_inline_keys(tr4(
         app.locale,
         "[Enter] 开始新一轮魔晄轮抽",
         "[Enter] 開始新一輪魔晄輪抽",
         "[Enter] Start New Mako Draft",
         "[Enter] 魔晄ドラフトを開始",
-    );
+    ));
+    let lbl = lbl.as_str();
     if btn_rect.height >= 3 {
         let btn = Block::default()
             .borders(Borders::ALL)
@@ -524,14 +526,15 @@ fn render_candidate_card(
                 }),
             ),
             if selected {
+                let pick_hint = app.glyphs().format_inline_keys(tr4(
+                    app.locale,
+                    "  ★ [Enter]选择此卡",
+                    "  ★ [Enter]選擇此卡",
+                    "  ★ [Enter] Pick",
+                    "  ★ [Enter] 決定",
+                ));
                 Span::styled(
-                    tr4(
-                        app.locale,
-                        "  ★ [Enter]选择此卡",
-                        "  ★ [Enter]選擇此卡",
-                        "  ★ [Enter] Pick",
-                        "  ★ [Enter] 決定",
-                    ),
+                    pick_hint,
                     Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
                 )
             } else {
@@ -591,15 +594,32 @@ fn render_drafted_deck_dock(
     }
 
     if snap.drafted_deck.is_empty() {
+        let g = app.glyphs();
+        let empty_hint = match app.locale {
+            Locale::ZhCn => format!(
+                "尚未选择卡牌 — 用 {} + {} 从上方三张候选牌中挑选第 1 张",
+                g.dir_lr(),
+                g.confirm()
+            ),
+            Locale::ZhTw => format!(
+                "尚未選擇卡牌 — 用 {} + {} 從上方三張候選牌中挑選第 1 張",
+                g.dir_lr(),
+                g.confirm()
+            ),
+            Locale::En => format!(
+                "No cards picked yet — use {} + {} to pick card #1",
+                g.dir_lr(),
+                g.confirm()
+            ),
+            Locale::Ja => format!(
+                "まだカード未選択 — {} + {} で1枚目を選択",
+                g.dir_lr(),
+                g.confirm()
+            ),
+        };
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                tr4(
-                    app.locale,
-                    "尚未选择卡牌 — 用 [←/→] 或 [1-3] 从上方三张候选牌中挑选第 1 张",
-                    "尚未選擇卡牌 — 用 [←/→] 或 [1-3] 從上方三張候選牌中挑選第 1 張",
-                    "No cards picked yet — press [1-3] or [Lt/Rt]+[Enter] to pick card #1",
-                    "まだカード未選択 — [1-3] または [←/→]+[Enter] で1枚目を選択",
-                ),
+                empty_hint,
                 Style::default().fg(th.text_dim),
             ))),
             inner,
@@ -724,14 +744,15 @@ fn render_draft_gauntlet_hub(
                     "★ Victory! You cleared the 5-win Mako Draft gauntlet!",
                     "★ 制覇達成！即興デッキで5勝を成し遂げました！",
                 )
+                .to_string()
             } else {
-                tr4(
+                app.glyphs().format_inline_keys(tr4(
                     app.locale,
                     "本轮魔晄轮抽已达 2 败淘汰。按 [Enter] 可开启新一轮轮抽！",
                     "本輪魔晄輪抽已達 2 敗淘汰。按 [Enter] 可開啟新一輪輪抽！",
                     "Run ended at 2 losses. Press [Enter] to start a fresh draft!",
                     "2敗により今回の挑戦は終了しました。[Enter] で新規開始できます。",
-                )
+                ))
             };
             lines.push(Line::from(Span::styled(
                 banner,
@@ -766,13 +787,13 @@ fn render_draft_gauntlet_hub(
             ]));
             if snap.can_start_next_match {
                 lines.push(Line::from(Span::styled(
-                    tr4(
+                    app.glyphs().format_inline_keys(tr4(
                         app.locale,
                         "上一战已结算 — 按 [Enter] 迎战下一位进阶挑战者！",
                         "上一戰已結算 — 按 [Enter] 迎戰下一位進階挑戰者！",
                         "Previous match settled — press [Enter] for the next opponent!",
                         "前戦終了 — [Enter] で次の挑戦者との対戦へ進みます！",
-                    ),
+                    )),
                     Style::default().fg(th.accent),
                 )));
             }
@@ -910,6 +931,7 @@ fn render_draft_gauntlet_hub(
             "[Enter] 対戦開始 / 再開",
         )
     };
+    let g = app.glyphs();
     let pri_spec = crate::widgets::button_bar::ButtonSpec::new(primary_lbl, th.accent);
     crate::widgets::button_bar::render_button_in_rect(
         frame,
@@ -917,15 +939,16 @@ fn render_draft_gauntlet_hub(
         &pri_spec,
         !app.draft_focus_bar || app.draft_btn_cursor == 0,
         &th,
+        &g,
     );
 
     app.hit_map.draft_btn_abandon = Some(btn_rows[1]);
     let abandon_lbl = tr4(
         app.locale,
-        "[X] 放弃当前轮抽进度  │  [Esc] 保留断点返回大厅",
-        "[X] 放棄當前輪抽進度  │  [Esc] 保留斷點返回大廳",
-        "[X] Abandon Run  │  [Esc] Save & Return to Lobby",
-        "[X] 挑戦放棄  │  [Esc] 保存してロビーへ",
+        "[X] 放弃当前轮抽进度",
+        "[X] 放棄當前輪抽進度",
+        "[X] Abandon Current Run",
+        "[X] 進行中のドラフトを放棄",
     );
     let ab_spec = crate::widgets::button_bar::ButtonSpec::new(abandon_lbl, th.negative);
     crate::widgets::button_bar::render_button_in_rect(
@@ -934,6 +957,7 @@ fn render_draft_gauntlet_hub(
         &ab_spec,
         app.draft_focus_bar && app.draft_btn_cursor == 1,
         &th,
+        &g,
     );
 }
 
@@ -974,13 +998,25 @@ fn render_draft_abandon_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         .constraints([Constraint::Min(2), Constraint::Length(3)])
         .split(inner);
 
-    let msg = tr4(
-        app.locale,
-        "放弃后将清除当前选牌与连胜断点存档（历史最高记录保留）。若仅想暂离，请按 [Esc] 保留进度。",
-        "放棄後將清除當前選牌與連勝斷點存檔（歷史最高紀錄保留）。若僅想暫離，請按 [Esc] 保留進度。",
-        "Abandoning clears this run's deck & checkpoint (aggregate stats remain). Press [Esc] to keep it saved.",
-        "放棄すると今回の構築と進行データは消去されます（累計記録は保持）。一時中断は [Esc] を押してください。",
-    );
+    let g = app.glyphs();
+    let msg = match app.locale {
+        Locale::ZhCn => format!(
+            "放弃后将清除当前选牌与连胜断点存档（历史最高记录保留）。若仅想暂离，请按 {} 保留进度。",
+            g.cancel()
+        ),
+        Locale::ZhTw => format!(
+            "放棄後將清除當前選牌與連勝斷點存檔（歷史最高紀錄保留）。若僅想暫離，請按 {} 保留進度。",
+            g.cancel()
+        ),
+        Locale::En => format!(
+            "Abandoning clears this run's deck & checkpoint (aggregate stats remain). Press {} to keep it saved.",
+            g.cancel()
+        ),
+        Locale::Ja => format!(
+            "放棄すると今回の構築と進行データは消去されます（累計記録は保持）。一時中断は {} を押してください。",
+            g.cancel()
+        ),
+    };
     frame.render_widget(
         Paragraph::new(msg)
             .alignment(Alignment::Center)
@@ -1007,6 +1043,7 @@ fn render_draft_abandon_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         crate::widgets::button_bar::ButtonOrientation::Horizontal,
         1,
         &th,
+        &g,
     );
     app.hit_map.draft_confirm_cancel = rects.first().copied();
     app.hit_map.draft_confirm_ok = rects.get(1).copied();

@@ -20,7 +20,8 @@ const VID_MICROSOFT: u16 = 0x045E;
 const VID_SONY: u16 = 0x054C;
 const VID_NINTENDO: u16 = 0x057E;
 
-const STICK_DEADZONE: f32 = 0.45;
+const STICK_ENGAGE_DEADZONE: f32 = 0.45;
+const STICK_RELEASE_DEADZONE: f32 = 0.30;
 const REPEAT_INITIAL_MS: u64 = 280;
 const REPEAT_INTERVAL_MS: u64 = 110;
 
@@ -87,6 +88,7 @@ enum DeviceLayout {
 struct SlotState {
     prev_buttons: u32,
     held_dir: Option<GamepadButtonToken>,
+    suppressed_dir: Option<GamepadButtonToken>,
     repeat_timer_ms: u64,
     repeating: bool,
 }
@@ -104,6 +106,78 @@ impl WinmmPoller {
             slots: vec![SlotState::default(); count],
             detected_style: None,
             detected_name: None,
+        }
+    }
+
+    /// Clear all held/repeat directional states when the terminal loses focus.
+    pub fn on_focus_lost(&mut self) {
+        for slot in &mut self.slots {
+            slot.held_dir = None;
+            slot.suppressed_dir = None;
+            slot.repeat_timer_ms = 0;
+            slot.repeating = false;
+        }
+    }
+
+    /// Snapshot hardware button & directional states while unfocused without emitting any events,
+    /// so presses made in another window never replay when focus returns.
+    pub fn drain_while_unfocused(&mut self, xinput_active: bool) {
+        self.detected_style = None;
+        self.detected_name = None;
+
+        for id in 0..self.slots.len() {
+            let mut caps: JoyCapsW = unsafe { std::mem::zeroed() };
+            let cap_res = unsafe { joyGetDevCapsW(id, &mut caps, size_of::<JoyCapsW>() as u32) };
+            if cap_res != JOYERR_NOERROR {
+                self.slots[id] = SlotState::default();
+                continue;
+            }
+
+            let name = decode_utf16_z(&caps.sz_pname);
+            if is_xinput_device(caps.w_mid, &name, xinput_active) {
+                self.slots[id] = SlotState::default();
+                continue;
+            }
+
+            let mut info: JoyInfoEx = unsafe { std::mem::zeroed() };
+            info.dw_size = size_of::<JoyInfoEx>() as u32;
+            info.dw_flags = JOY_RETURNALL;
+            let pos_res = unsafe { joyGetPosEx(id as u32, &mut info) };
+            if pos_res != JOYERR_NOERROR {
+                self.slots[id] = SlotState::default();
+                continue;
+            }
+
+            let layout = classify_layout(caps.w_mid, &name);
+            if self.detected_style.is_none() {
+                self.detected_style = Some(match layout {
+                    DeviceLayout::PlayStation => GamepadPromptStyle::PlayStation,
+                    DeviceLayout::Switch => GamepadPromptStyle::Switch,
+                    DeviceLayout::GenericHid => GamepadPromptStyle::Xbox,
+                });
+                self.detected_name = Some(if name.is_empty() {
+                    format!("HID {:04X}:{:04X}", caps.w_mid, caps.w_pid)
+                } else {
+                    name
+                });
+            }
+
+            let cur_dir = decode_direction(
+                info.dw_pov,
+                info.dw_xpos,
+                info.dw_ypos,
+                caps.w_xmin,
+                caps.w_xmax,
+                caps.w_ymin,
+                caps.w_ymax,
+                false,
+            );
+            let slot = &mut self.slots[id];
+            slot.prev_buttons = info.dw_buttons;
+            slot.held_dir = None;
+            slot.suppressed_dir = cur_dir;
+            slot.repeat_timer_ms = 0;
+            slot.repeating = false;
         }
     }
 
@@ -126,6 +200,7 @@ impl WinmmPoller {
             let name = decode_utf16_z(&caps.sz_pname);
             // Deduplicate Microsoft / Xbox / XInput devices already served by `gilrs` xinput backend
             if is_xinput_device(caps.w_mid, &name, xinput_active) {
+                self.slots[id] = SlotState::default();
                 continue;
             }
 
@@ -160,7 +235,7 @@ impl WinmmPoller {
                 collect_mapped_buttons(newly_pressed, layout, &mut out);
             }
 
-            // Combined POV hat + left stick directional state with hold-to-repeat
+            // Combined POV hat + left stick directional state with hold-to-repeat & hysteresis
             let cur_dir = decode_direction(
                 info.dw_pov,
                 info.dw_xpos,
@@ -169,7 +244,15 @@ impl WinmmPoller {
                 caps.w_xmax,
                 caps.w_ymin,
                 caps.w_ymax,
+                slot.held_dir.is_some(),
             );
+
+            if let Some(sup) = slot.suppressed_dir {
+                if cur_dir == Some(sup) {
+                    continue;
+                }
+                slot.suppressed_dir = None;
+            }
 
             match cur_dir {
                 Some(dir) if Some(dir) == slot.held_dir => {
@@ -333,6 +416,7 @@ fn collect_mapped_buttons(mask: u32, layout: DeviceLayout, out: &mut Vec<Gamepad
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn decode_direction(
     pov: u32,
     xpos: u32,
@@ -341,6 +425,7 @@ fn decode_direction(
     xmax: u32,
     ymin: u32,
     ymax: u32,
+    already_held: bool,
 ) -> Option<GamepadButtonToken> {
     if pov != JOY_POVCENTERED && pov < 36000 {
         return match pov {
@@ -353,7 +438,12 @@ fn decode_direction(
 
     let nx = normalize_axis(xpos, xmin, xmax);
     let ny = normalize_axis(ypos, ymin, ymax);
-    if nx.abs() < STICK_DEADZONE && ny.abs() < STICK_DEADZONE {
+    let threshold = if already_held {
+        STICK_RELEASE_DEADZONE
+    } else {
+        STICK_ENGAGE_DEADZONE
+    };
+    if nx.abs() < threshold && ny.abs() < threshold {
         return None;
     }
     if nx.abs() >= ny.abs() {

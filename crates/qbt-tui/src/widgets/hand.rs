@@ -38,17 +38,30 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
         frame.render_widget(dock, area);
         if inner.width > 0 && inner.height > 0 {
             let y = inner.y + inner.height / 2;
+            let g = app.glyphs();
+            let hidden_msg = match app.locale {
+                Locale::ZhCn => format!(
+                    "■■■ 手牌已加密遮蔽 · 等待下一位玩家按 {} 翻开 ■■■",
+                    g.confirm()
+                ),
+                Locale::ZhTw => format!(
+                    "■■■ 手牌已加密遮蔽 · 等待下一位玩家按 {} 翻開 ■■■",
+                    g.confirm()
+                ),
+                Locale::En => format!(
+                    "■■■ HAND HIDDEN · Waiting for next player to press {} ■■■",
+                    g.confirm()
+                ),
+                Locale::Ja => format!(
+                    "■■■ 手札非表示 · 次のプレイヤーが {} を押すまで待機 ■■■",
+                    g.confirm()
+                ),
+            };
             draw_centered_text(
                 frame.buffer_mut(),
                 inner,
                 y,
-                tr4(
-                    app.locale,
-                    "■■■ 手牌已加密遮蔽 · 等待下一位玩家按 [Enter/Space] 翻开 ■■■",
-                    "■■■ 手牌已加密遮蔽 · 等待下一位玩家按 [Enter/Space] 翻開 ■■■",
-                    "■■■ HAND HIDDEN · Waiting for next player to press [Enter/Space] ■■■",
-                    "■■■ 手札非表示 · 次のプレイヤーが [Enter/Space] を押すまで待機 ■■■",
-                ),
+                &hidden_msg,
                 Style::default()
                     .fg(th.text_dim)
                     .add_modifier(Modifier::BOLD),
@@ -64,47 +77,81 @@ pub fn render_hand(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) 
         ""
     };
     let hand_len = app.game.hands[actor.index()].len();
+    let g = app.glyphs();
+    let pick_key = g.confirm_or_slots(hand_len.min(9));
     let title = if hand_len > 0 {
         match (app.locale, app.play_state) {
             (Locale::ZhCn, PlayInputState::SelectCard) => format!(
-                " ★ {actor_tag}选牌态 · 手牌 ({hand_len}) [←/→移动 · Enter/1-{}锁牌 · Tab检视] ",
-                hand_len.min(9)
+                " ★ {actor_tag}选牌态 · 手牌 ({hand_len}) [{}移动 · {pick_key}锁牌 · {}检视] ",
+                g.dir_lr(),
+                g.inspect()
             ),
             (Locale::ZhCn, PlayInputState::PlaceCard) => {
-                format!(" {actor_tag}手牌 ({hand_len}) [已锁牌 · 棋盘落子中 · Esc退回] ")
+                format!(
+                    " {actor_tag}手牌 ({hand_len}) [已锁牌 · 棋盘落子中 · {}退回] ",
+                    g.cancel()
+                )
             }
             (Locale::ZhCn, PlayInputState::InspectBoard) => {
-                format!(" {actor_tag}手牌 ({hand_len}) [检视棋盘中 · Esc/Tab返回] ")
+                format!(
+                    " {actor_tag}手牌 ({hand_len}) [检视棋盘中 · {}/{}返回] ",
+                    g.cancel(),
+                    g.inspect()
+                )
             }
             (Locale::ZhTw, PlayInputState::SelectCard) => format!(
-                " ★ {actor_tag}選牌態 · 手牌 ({hand_len}) [←/→移動 · Enter/1-{}鎖牌 · Tab檢視] ",
-                hand_len.min(9)
+                " ★ {actor_tag}選牌態 · 手牌 ({hand_len}) [{}移動 · {pick_key}鎖牌 · {}檢視] ",
+                g.dir_lr(),
+                g.inspect()
             ),
             (Locale::ZhTw, PlayInputState::PlaceCard) => {
-                format!(" {actor_tag}手牌 ({hand_len}) [已鎖牌 · 棋盤落子中 · Esc退回] ")
+                format!(
+                    " {actor_tag}手牌 ({hand_len}) [已鎖牌 · 棋盤落子中 · {}退回] ",
+                    g.cancel()
+                )
             }
             (Locale::ZhTw, PlayInputState::InspectBoard) => {
-                format!(" {actor_tag}手牌 ({hand_len}) [檢視棋盤中 · Esc/Tab返回] ")
+                format!(
+                    " {actor_tag}手牌 ({hand_len}) [檢視棋盤中 · {}/{}返回] ",
+                    g.cancel(),
+                    g.inspect()
+                )
             }
             (Locale::En, PlayInputState::SelectCard) => format!(
-                " ★ {actor_tag}SelectCard · Hand ({hand_len}) [Lt/Rt · Enter/1-{} Lock · Tab Inspect] ",
-                hand_len.min(9)
+                " ★ {actor_tag}SelectCard · Hand ({hand_len}) [{} · {pick_key} Lock · {} Inspect] ",
+                g.dir_lr(),
+                g.inspect()
             ),
             (Locale::En, PlayInputState::PlaceCard) => {
-                format!(" {actor_tag}Hand ({hand_len}) [Card Locked · Esc to Return] ")
+                format!(
+                    " {actor_tag}Hand ({hand_len}) [Card Locked · {} to Return] ",
+                    g.cancel()
+                )
             }
             (Locale::En, PlayInputState::InspectBoard) => {
-                format!(" {actor_tag}Hand ({hand_len}) [Inspecting Board · Esc/Tab Return] ")
+                format!(
+                    " {actor_tag}Hand ({hand_len}) [Inspecting Board · {}/{} Return] ",
+                    g.cancel(),
+                    g.inspect()
+                )
             }
             (Locale::Ja, PlayInputState::SelectCard) => format!(
-                " ★ {actor_tag}選択中 · 手札 ({hand_len}) [←/→移動 · Enter/1-{}選択 · Tab確認] ",
-                hand_len.min(9)
+                " ★ {actor_tag}選択中 · 手札 ({hand_len}) [{}移動 · {pick_key}選択 · {}確認] ",
+                g.dir_lr(),
+                g.inspect()
             ),
             (Locale::Ja, PlayInputState::PlaceCard) => {
-                format!(" {actor_tag}手札 ({hand_len}) [選択済 · 配置中 · Escで戻る] ")
+                format!(
+                    " {actor_tag}手札 ({hand_len}) [選択済 · 配置中 · {}で戻る] ",
+                    g.cancel()
+                )
             }
             (Locale::Ja, PlayInputState::InspectBoard) => {
-                format!(" {actor_tag}手札 ({hand_len}) [盤面確認中 · Esc/Tabで戻る] ")
+                format!(
+                    " {actor_tag}手札 ({hand_len}) [盤面確認中 · {}/{}で戻る] ",
+                    g.cancel(),
+                    g.inspect()
+                )
             }
         }
     } else {

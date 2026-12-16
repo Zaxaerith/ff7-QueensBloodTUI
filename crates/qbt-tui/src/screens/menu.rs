@@ -331,10 +331,10 @@ fn render_menu_header(
             .border_style(Style::default().fg(th.border))
             .title(tr4(
                 app.locale,
-                " QUEEN'S BLOOD · 模式大厅 (Play Hub) · [←/→]切分类 · [Tab]生涯↔自由 · [Esc]回标题 ",
-                " QUEEN'S BLOOD · 模式大廳 (Play Hub) · [←/→]切分類 · [Tab]生涯↔自由 · [Esc]回標題 ",
-                " QUEEN'S BLOOD · Play Hub · [Lt/Rt] Category · [Tab] Career/Free · [Esc] Title ",
-                " QUEEN'S BLOOD · プレイハブ · [←/→]カテゴリ · [Tab]キャリア↔フリー · [Esc]タイトル ",
+                " QUEEN'S BLOOD · 模式大厅 (Play Hub) ",
+                " QUEEN'S BLOOD · 模式大廳 (Play Hub) ",
+                " QUEEN'S BLOOD · Play Hub ",
+                " QUEEN'S BLOOD · プレイハブ ",
             ));
         let inner = block.inner(area);
         frame.render_widget(block, area);
@@ -2166,6 +2166,7 @@ fn render_mode_briefing(
                 "フリー対戦開始",
             )
         };
+        let g = app.glyphs();
         let spec = crate::widgets::button_bar::ButtonSpec::new(start_lbl, th.accent);
         crate::widgets::button_bar::render_button_in_rect(
             frame,
@@ -2173,6 +2174,7 @@ fn render_mode_briefing(
             &spec,
             app.hub_focus_bar && app.hub_btn_cursor == 0,
             &th,
+            &g,
         );
     } else {
         let btn_h = rows[1].height.min(3);
@@ -2290,6 +2292,7 @@ fn render_mode_briefing(
                 "対戦開始",
             ),
         };
+        let g = app.glyphs();
         let spec = crate::widgets::button_bar::ButtonSpec::new(start_lbl, accent);
         crate::widgets::button_bar::render_button_in_rect(
             frame,
@@ -2297,6 +2300,7 @@ fn render_mode_briefing(
             &spec,
             app.hub_focus_bar && app.hub_btn_cursor == 0,
             &th,
+            &g,
         );
     }
 }
@@ -2551,6 +2555,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
         } else {
             None
         };
+        let g = app.glyphs();
         let rects = crate::widgets::button_bar::render_button_bar(
             frame,
             Rect::new(v[1].x, v[1].y, v[1].width, btn_h),
@@ -2560,6 +2565,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
             crate::widgets::button_bar::ButtonOrientation::Horizontal,
             1,
             &th,
+            &g,
         );
         app.hit_map.menu_btn_deck_pick = rects.first().copied();
         app.hit_map.menu_btn_deck_edit = rects.get(1).copied();
@@ -2594,6 +2600,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
         } else {
             None
         };
+        let g = app.glyphs();
         let rects = crate::widgets::button_bar::render_button_bar(
             frame,
             Rect::new(v[1].x, v[1].y, v[1].width, btn_h),
@@ -2603,6 +2610,7 @@ fn render_active_deck_card(frame: &mut Frame, app: &mut App, area: Rect, compact
             crate::widgets::button_bar::ButtonOrientation::Horizontal,
             1,
             &th,
+            &g,
         );
         app.hit_map.menu_btn_deck_pick = rects.first().copied();
         app.hit_map.menu_btn_deck_edit = rects.get(1).copied();
@@ -2627,21 +2635,22 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
 
     frame.render_widget(Clear, modal);
     let th = app.theme.palette();
+    let g = app.glyphs();
     let picker_title = if app.deck_picker_for_p2 {
         tr4(
             app.locale,
-            " 选择 P2 出战牌组（免生涯锁）· 8自建 + 8预设 [Enter确认 · Esc关闭] ",
-            " 選擇 P2 出戰牌組（免生涯鎖）· 8自建 + 8預設 [Enter確認 · Esc關閉] ",
-            " Pick P2 Deck (Career-Exempt) · 8 Custom + 8 Presets [Enter Equip · Esc] ",
-            " P2 デッキ選択（制限なし）· 自作8枠 + 公式8組 [Enter決定 · Esc] ",
+            " 选择 P2 出战牌组（免生涯锁）· 8自建 + 8预设 ",
+            " 選擇 P2 出戰牌組（免生涯鎖）· 8自建 + 8預設 ",
+            " Pick P2 Deck (Career-Exempt) · 8 Custom + 8 Presets ",
+            " P2 デッキ選択（制限なし）· 自作8枠 + 公式8組 ",
         )
     } else {
         tr4(
             app.locale,
-            " 选择出战牌组 · 8自建槽位 + 8官方预设 [Enter确认 · E编辑 · Esc关闭] ",
-            " 選擇出戰牌組 · 8自建槽位 + 8官方預設 [Enter確認 · E編輯 · Esc關閉] ",
-            " Pick Battle Deck · 8 Custom + 8 Presets [Enter Equip · E Edit · Esc Close] ",
-            " 出戦デッキ選択 · 自作8枠 + 公式8組 [Enter決定 · E編集 · Esc閉じる] ",
+            " 选择出战牌组 · 8自建槽位 + 8官方预设 ",
+            " 選擇出戰牌組 · 8自建槽位 + 8官方預設 ",
+            " Pick Battle Deck · 8 Custom + 8 Presets ",
+            " 出戦デッキ選択 · 自作8枠 + 公式8組 ",
         )
     };
     let block = Block::default()
@@ -2789,15 +2798,66 @@ pub fn render_deck_picker_modal(frame: &mut Frame, app: &mut App, area: Rect) {
             Rect::new(f_in.x, f_in.y, f_in.width, 1),
         );
         if f_in.height >= 2 {
+            let dp_hint = if g.is_gamepad() {
+                match app.locale {
+                    Locale::ZhCn => format!(
+                        "{}移动  {}设为出战  {}关闭",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        "{}移動  {}設為出戰  {}關閉",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        "{}Move  {}Equip  {}Close",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        "{}移動  {}装備  {}閉じる",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            } else {
+                match app.locale {
+                    Locale::ZhCn => format!(
+                        "{}移动  {}设为出战  [E]去工坊编辑  {}关闭",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::ZhTw => format!(
+                        "{}移動  {}設為出戰  [E]去工坊編輯  {}關閉",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::En => format!(
+                        "{}Move  {}Equip  [E]Edit in Workshop  {}Close",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                    Locale::Ja => format!(
+                        "{}移動  {}装備  [E]工房で編集  {}閉じる",
+                        g.dir_all(),
+                        g.confirm(),
+                        g.cancel()
+                    ),
+                }
+            };
             draw_centered_text(
                 frame.buffer_mut(),
                 f_in,
                 f_in.y + 1,
-                tr(
-                    app.locale,
-                    "[↑/↓/←/→]移动  [Enter]设为出战  [E]去工坊编辑  [Esc]关闭",
-                    "[Arrows]Move  [Enter]Equip  [E]Edit in Workshop  [Esc]Close",
-                ),
+                &dp_hint,
                 Style::default().fg(th.text_dim),
             );
         }
@@ -2897,14 +2957,21 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     let modal = Rect::new(x, y, w, h);
 
     frame.render_widget(Clear, modal);
+    let g = app.glyphs();
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
         .border_style(Style::default().fg(th.border_focus))
         .style(Style::default().bg(th.panel_bg).fg(th.text))
         .title(format!(
-            " {} ({}/20) [↑/↓选择 · Enter观看 · Esc关闭] ",
-            tr(app.locale, "历史回放档案", "Replay History"),
+            " {} ({}/20) ",
+            tr4(
+                app.locale,
+                "历史回放档案",
+                "歷史回放檔案",
+                "Replay History",
+                "リプレイ履歴"
+            ),
             app.storage.data.recent_replays.len()
         ));
     let inner = block.inner(modal);
@@ -2915,21 +2982,26 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
 
     let replays = &app.storage.data.recent_replays;
     if replays.is_empty() {
+        let close_hint = match app.locale {
+            Locale::ZhCn => format!("按 {} 返回模式大厅", g.cancel()),
+            Locale::ZhTw => format!("按 {} 返回模式大廳", g.cancel()),
+            Locale::En => format!("Press {} to close", g.cancel()),
+            Locale::Ja => format!("{} で戻る", g.cancel()),
+        };
         let msg = vec![
             Line::from(""),
             Line::from(Span::styled(
-                tr(
+                tr4(
                     app.locale,
                     "尚无本地存档回放：完成任意一局对战后将自动记录在此（最多保留最近 20 局）。",
+                    "尚無本地存檔回放：完成任意一局對戰後將自動記錄在此（最多保留最近 20 局）。",
                     "No saved replays yet. Finish any match to archive it here (up to 20 matches).",
+                    "保存済みのリプレイはありません。対戦終了後に自動で最大20件まで保存されます。",
                 ),
                 Style::default().fg(th.text_muted),
             )),
             Line::from(""),
-            Line::from(Span::styled(
-                tr(app.locale, "按 [Esc] 返回模式大厅", "Press [Esc] to close"),
-                Style::default().fg(th.text_dim),
-            )),
+            Line::from(Span::styled(close_hint, Style::default().fg(th.text_dim))),
         ];
         frame.render_widget(Paragraph::new(msg).wrap(Wrap { trim: true }), inner);
         return;
@@ -2991,15 +3063,37 @@ fn render_replay_history_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 
     let foot_y = inner.y + inner.height - 1;
+    let hist_hint = match app.locale {
+        Locale::ZhCn => format!(
+            "{}选择  {}打开回放时间轴  {}关闭",
+            g.dir_ud(),
+            g.confirm(),
+            g.cancel()
+        ),
+        Locale::ZhTw => format!(
+            "{}選擇  {}開啟回放時間軸  {}關閉",
+            g.dir_ud(),
+            g.confirm(),
+            g.cancel()
+        ),
+        Locale::En => format!(
+            "{}Select  {}Open Replay  {}Close",
+            g.dir_ud(),
+            g.confirm(),
+            g.cancel()
+        ),
+        Locale::Ja => format!(
+            "{}選択  {}リプレイ再生  {}閉じる",
+            g.dir_ud(),
+            g.confirm(),
+            g.cancel()
+        ),
+    };
     draw_centered_text(
         frame.buffer_mut(),
         inner,
         foot_y,
-        tr(
-            app.locale,
-            "[Enter] 打开回放时间轴（可按 [A] 开启 AI Coach 复盘）  [Esc] 关闭",
-            "[Enter] Open Replay Timeline (press [A] for AI Coach)  [Esc] Close",
-        ),
+        &hist_hint,
         Style::default().fg(th.text_dim),
     );
 }

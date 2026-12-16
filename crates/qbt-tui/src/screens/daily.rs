@@ -224,10 +224,10 @@ fn render_daily_header(
         ),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 每日挑战 · 全球同日同种子 · [←/→]切日期 [T]今日 [U]切牌组 [Esc]返回 ",
-            " QUEEN'S BLOOD · 每日挑戰 · 全球同日同種子 · [←/→]切日期 [T]今日 [U]切牌組 [Esc]返回 ",
-            " QUEEN'S BLOOD · Daily Challenge · [Lt/Rt]Date [T]Today [U]Deck [Esc]Back ",
-            " QUEEN'S BLOOD · デイリー挑戦 · [←/→]日付 [T]本日 [U]デッキ [Esc]戻る ",
+            " QUEEN'S BLOOD · 每日挑战 · 全球同日同种子 ",
+            " QUEEN'S BLOOD · 每日挑戰 · 全球同日同種子 ",
+            " QUEEN'S BLOOD · Daily Challenge ",
+            " QUEEN'S BLOOD · デイリー挑戦 ",
         ),
         progress_badge: match app.locale {
             Locale::ZhCn => format!("★ 通关 {cleared_days} 天"),
@@ -308,6 +308,30 @@ fn render_daily_date_list(
         })
         .collect();
 
+    let g = app.glyphs();
+    let daily_foot = if g.is_gamepad() {
+        match app.locale {
+            Locale::ZhCn => format!("{}切日期 · {}切底栏", g.dir_lr(), g.focus_bar_key()),
+            Locale::ZhTw => format!("{}切日期 · {}切底欄", g.dir_lr(), g.focus_bar_key()),
+            Locale::En => format!("{}Date · {}Bar", g.dir_lr(), g.focus_bar_key()),
+            Locale::Ja => format!("{}日付 · {}操作欄", g.dir_lr(), g.focus_bar_key()),
+        }
+    } else {
+        match app.locale {
+            Locale::ZhCn => format!(
+                "{}切日期 · [T]今日 · {}切底栏",
+                g.dir_lr(),
+                g.focus_bar_key()
+            ),
+            Locale::ZhTw => format!(
+                "{}切日期 · [T]今日 · {}切底欄",
+                g.dir_lr(),
+                g.focus_bar_key()
+            ),
+            Locale::En => format!("{}Date · [T]Today · {}Bar", g.dir_lr(), g.focus_bar_key()),
+            Locale::Ja => format!("{}日付 · [T]本日 · {}操作欄", g.dir_lr(), g.focus_bar_key()),
+        }
+    };
     let hits = render_dossier_list(
         frame,
         area,
@@ -323,13 +347,7 @@ fn render_daily_date_list(
         !app.daily_focus_bar,
         2,
         &th,
-        Some(tr4(
-            app.locale,
-            "[←/→]切日期 · [T]今日 · [↓]操作栏",
-            "[←/→]切日期 · [T]今日 · [↓]操作欄",
-            "[Lt/Rt]Date · [T]Today · [Dn]Actions",
-            "[←/→]日付 · [T]本日 · [↓]操作バー",
-        )),
+        Some(&daily_foot),
     );
     for (row_idx, rect) in hits {
         if let Some(&d) = dates.get(row_idx) {
@@ -444,14 +462,13 @@ fn render_daily_dossier(
         )
     } else {
         (
-            tr4(
+            app.glyphs().format_inline_keys(tr4(
                 app.locale,
                 "尚未挑战当日题目 — 按 [Enter] 开始全球同题首战！",
                 "尚未挑戰當日題目 — 按 [Enter] 開始全球同題首戰！",
                 "Not yet attempted — press [Enter] for the unified-seed match!",
                 "未挑戦 — [Enter] で本日の共通シード対戦を開始！",
-            )
-            .to_string(),
+            )),
             th.accent,
             0,
         )

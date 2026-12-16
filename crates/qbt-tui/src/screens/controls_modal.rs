@@ -41,30 +41,42 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     app.hit_map.controls_footer_btns.clear();
 
     let th = app.theme.palette();
+    let glyphs = app.glyphs();
     let w = area.width.saturating_sub(4).min(80).max(56.min(area.width));
     let h = area
         .height
         .saturating_sub(2)
-        .min(24)
+        .min(25)
         .max(16.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
     let y = area.y + area.height.saturating_sub(h) / 2;
     let modal = Rect::new(x, y, w, h);
 
     frame.render_widget(Clear, modal);
-    let title = tr4(
-        app.locale,
-        " 系统设置中心 [K] · 显示/语言/主题/操控与手柄 ",
-        " 系統設定中心 [K] · 顯示/語言/主題/操控與手把 ",
-        " System Settings [K] · Display, Theme & Controls ",
-        " システム設定 [K] · 表示・テーマ・操作とパッド ",
-    );
+    let title = match app.locale {
+        Locale::ZhCn => format!(
+            " 系统设置中心 {} · 显示/语言/主题/操控与手柄 ",
+            glyphs.controls()
+        ),
+        Locale::ZhTw => format!(
+            " 系統設定中心 {} · 顯示/語言/主題/操控與手把 ",
+            glyphs.controls()
+        ),
+        Locale::En => format!(
+            " System Settings {} · Display, Theme & Controls ",
+            glyphs.controls()
+        ),
+        Locale::Ja => format!(
+            " システム設定 {} · 表示・テーマ・操作とパッド ",
+            glyphs.controls()
+        ),
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
         .style(Style::default().bg(th.panel_bg).fg(th.text))
         .border_style(Style::default().fg(th.border_focus))
-        .title(truncate_ellipsis(title, w.saturating_sub(2) as usize));
+        .title(truncate_ellipsis(&title, w.saturating_sub(2) as usize));
     let inner = block.inner(modal);
     frame.render_widget(block, modal);
     if inner.height < 6 || inner.width < 28 {
@@ -72,6 +84,10 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 
     let footer_btn_h: u16 = if inner.height >= 16 { 3 } else { 1 };
+    let show_wt_tip = (std::env::var_os("WT_SESSION").is_some()
+        || app.gamepad_connected_name.is_some())
+        && inner.height >= 12;
+    let wt_tip_h: u16 = if show_wt_tip { 1 } else { 0 };
     let capture_h: u16 = if app.controls_capture != ControlsCaptureMode::None {
         1
     } else {
@@ -81,6 +97,7 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1),
+            Constraint::Length(wt_tip_h),
             Constraint::Min(4),
             Constraint::Length(capture_h),
             Constraint::Length(footer_btn_h),
@@ -131,8 +148,24 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         }),
     );
 
+    if show_wt_tip {
+        let tip = tr4(
+            app.locale,
+            "WT防跳焦提示: F11全屏或 Ctrl+Shift+P→Focus Mode 隐藏顶栏；如开 Steam 请关桌面手柄布局",
+            "WT防跳焦提示: F11全螢幕或 Ctrl+Shift+P→Focus Mode 隱藏頂欄；如開 Steam 請關桌面手把配置",
+            "WT Pad Tip: F11 or Ctrl+Shift+P->Focus Mode hides tab bar; disable Steam Desktop Pad",
+            "WTパッド対策: F11全画面/Focus Mode でタブ非表示；Steamデスクトップ配置もOFF推奨",
+        );
+        frame.buffer_mut().set_string(
+            sections[1].x,
+            sections[1].y,
+            truncate_ellipsis(tip, sections[1].width as usize),
+            Style::default().fg(th.warning),
+        );
+    }
+
     // Scrollable settings list (Display & Language + Controls & Gamepad)
-    let list_area = sections[1];
+    let list_area = sections[2];
     let visible = list_area.height as usize;
     let cursor = app.controls_cursor.min(CONTROLS_MODAL_ROWS - 1);
     let scroll = if cursor >= visible && visible > 0 {
@@ -156,53 +189,90 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         let (section_tag, label, value_text, accent) = match row_idx {
             CONTROLS_MODAL_LOCALE_ROW => (
                 tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
-                tr4(
-                    app.locale,
-                    "界面语言 [L]",
-                    "介面語言 [L]",
-                    "Language [L]",
-                    "表示言語 [L]",
-                )
-                .to_string(),
+                if glyphs.is_gamepad() {
+                    tr4(app.locale, "界面语言", "介面語言", "Language", "表示言語").to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "界面语言 [L]",
+                        "介面語言 [L]",
+                        "Language [L]",
+                        "表示言語 [L]",
+                    )
+                    .to_string()
+                },
                 format!("< {} >", app.locale.label()),
                 th.accent_alt,
             ),
             CONTROLS_MODAL_THEME_ROW => (
                 tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
-                tr4(
-                    app.locale,
-                    "终端配色主题 [T]",
-                    "終端配色主題 [T]",
-                    "Color Theme [T]",
-                    "カラーテーマ [T]",
-                )
-                .to_string(),
+                if glyphs.is_gamepad() {
+                    tr4(
+                        app.locale,
+                        "终端配色主题",
+                        "終端配色主題",
+                        "Color Theme",
+                        "カラーテーマ",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "终端配色主题 [T]",
+                        "終端配色主題 [T]",
+                        "Color Theme [T]",
+                        "カラーテーマ [T]",
+                    )
+                    .to_string()
+                },
                 format!("< {} >", app.theme.label(app.locale)),
                 th.accent,
             ),
             CONTROLS_MODAL_GRAPHICS_ROW => (
                 tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
-                tr4(
-                    app.locale,
-                    "图形渲染模式 [M]",
-                    "圖形渲染模式 [M]",
-                    "Graphics Mode [M]",
-                    "描画モード [M]",
-                )
-                .to_string(),
+                if glyphs.is_gamepad() {
+                    tr4(
+                        app.locale,
+                        "图形渲染模式",
+                        "圖形渲染模式",
+                        "Graphics Mode",
+                        "描画モード",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "图形渲染模式 [M]",
+                        "圖形渲染模式 [M]",
+                        "Graphics Mode [M]",
+                        "描画モード [M]",
+                    )
+                    .to_string()
+                },
                 format!("< {} >", app.graphics.label()),
                 th.p1,
             ),
             CONTROLS_MODAL_BACKDROP_ROW => (
                 tr4(app.locale, "[显示]", "[顯示]", "[DSP]", "[表示]"),
-                tr4(
-                    app.locale,
-                    "立绘衬底背景 [B]",
-                    "立繪襯底背景 [B]",
-                    "Sprite Backdrop [B]",
-                    "立絵背景 [B]",
-                )
-                .to_string(),
+                if glyphs.is_gamepad() {
+                    tr4(
+                        app.locale,
+                        "立绘衬底背景",
+                        "立繪襯底背景",
+                        "Sprite Backdrop",
+                        "立絵背景",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "立绘衬底背景 [B]",
+                        "立繪襯底背景 [B]",
+                        "Sprite Backdrop [B]",
+                        "立絵背景 [B]",
+                    )
+                    .to_string()
+                },
                 format!("< {} >", app.backdrop.label()),
                 th.p1,
             ),
@@ -325,17 +395,29 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 
     if capture_h > 0 {
+        let cap_msg = match app.locale {
+            Locale::ZhCn => format!(
+                "捕获模式：按任意键盘键重绑键盘，或按手柄按键重绑手柄；{} 取消",
+                glyphs.cancel()
+            ),
+            Locale::ZhTw => format!(
+                "捕獲模式：按任意鍵盤鍵重綁鍵盤，或按手把按鍵重綁手把；{} 取消",
+                glyphs.cancel()
+            ),
+            Locale::En => format!(
+                "Capture: press any key for KB or gamepad btn for Pad; {} cancel",
+                glyphs.cancel()
+            ),
+            Locale::Ja => format!(
+                "入力待機：キーまたはパッドボタンで割当変更；{} キャンセル",
+                glyphs.cancel()
+            ),
+        };
         draw_centered_text(
             frame.buffer_mut(),
-            sections[2],
-            sections[2].y,
-            tr4(
-                app.locale,
-                "捕获模式：按任意键盘键重绑键盘，或按手柄按键重绑手柄；[Esc] 取消",
-                "捕獲模式：按任意鍵盤鍵重綁鍵盤，或按手把按鍵重綁手把；[Esc] 取消",
-                "Capture: press any key for KB or gamepad btn for Pad; [Esc] cancel",
-                "入力待機：キーまたはパッドボタンで割当変更；[Esc] キャンセル",
-            ),
+            sections[3],
+            sections[3].y,
+            &cap_msg,
             Style::default()
                 .fg(th.border_focus)
                 .add_modifier(Modifier::BOLD),
@@ -377,13 +459,14 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     ];
     let rects = render_button_bar(
         frame,
-        sections[3],
+        sections[4],
         &footer_btns,
         app.controls_btn_cursor,
         app.controls_focus_bar,
         ButtonOrientation::Horizontal,
         1,
         &th,
+        &glyphs,
     );
     app.hit_map.controls_footer_btns = rects;
 }
@@ -391,6 +474,7 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
 pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     app.hit_map.pause_menu_rows.clear();
     let th = app.theme.palette();
+    let glyphs = app.glyphs();
     let w = area.width.saturating_sub(6).min(48).max(34.min(area.width));
     let h = area
         .height
@@ -438,6 +522,12 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         )
     };
 
+    let settings_lbl = match app.locale {
+        Locale::ZhCn => format!("系统设置 {}", glyphs.controls()),
+        Locale::ZhTw => format!("系統設定 {}", glyphs.controls()),
+        Locale::En => format!("System Settings {}", glyphs.controls()),
+        Locale::Ja => format!("システム設定 {}", glyphs.controls()),
+    };
     let options = [
         (
             PauseMenuOption::Resume,
@@ -459,16 +549,7 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                 "最初からやり直す",
             ),
         ),
-        (
-            PauseMenuOption::Controls,
-            tr4(
-                app.locale,
-                "系统设置 [K]",
-                "系統設定 [K]",
-                "System Settings [K]",
-                "システム設定 [K]",
-            ),
-        ),
+        (PauseMenuOption::Controls, settings_lbl.as_str()),
         (PauseMenuOption::ReturnToMenu, exit_label),
     ];
 
@@ -493,17 +574,37 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         draw_centered_text(frame.buffer_mut(), row_rect, row_y, &text, style);
     }
     if inner.height >= 2 {
+        let pause_hint = match app.locale {
+            Locale::ZhCn => format!(
+                "{}选择  {}确认  {}继续对局",
+                glyphs.dir_ud(),
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            Locale::ZhTw => format!(
+                "{}選擇  {}確認  {}繼續對局",
+                glyphs.dir_ud(),
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            Locale::En => format!(
+                "{}Select  {}Confirm  {}Resume",
+                glyphs.dir_ud(),
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+            Locale::Ja => format!(
+                "{}選択  {}決定  {}再開",
+                glyphs.dir_ud(),
+                glyphs.confirm(),
+                glyphs.cancel()
+            ),
+        };
         draw_centered_text(
             frame.buffer_mut(),
             inner,
             inner.y + inner.height - 1,
-            tr4(
-                app.locale,
-                "[↑/↓]选择  [Enter/A]确认  [Esc/B]继续对局",
-                "[↑/↓]選擇  [Enter/A]確認  [Esc/B]繼續對局",
-                "[Up/Dn]Select  [Enter/A]Confirm  [Esc/B]Resume",
-                "[↑/↓]選択  [Enter/A]決定  [Esc/B]再開",
-            ),
+            &pause_hint,
             Style::default().fg(th.text_dim),
         );
     }

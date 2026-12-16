@@ -214,10 +214,10 @@ fn render_gs_header(frame: &mut Frame, app: &mut App, area: Rect, compact: bool)
         ),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 金碟游乐场 · [Tab/←/→]切页签 [↑/↓]选关 [D]牌组 [Esc]返回 ",
-            " QUEEN'S BLOOD · 金碟遊樂場 · [Tab/←/→]切頁籤 [↑/↓]選關 [D]牌組 [Esc]返回 ",
-            " QUEEN'S BLOOD · Gold Saucer · [Tab/Lt/Rt]Tabs [Up/Dn]Select [D]Deck [Esc]Back ",
-            " QUEEN'S BLOOD · ゴールドソーサー · [Tab/←/→]切替 [↑/↓]選択 [D]デッキ [Esc]戻る ",
+            " QUEEN'S BLOOD · 金碟游乐场 ",
+            " QUEEN'S BLOOD · 金碟遊樂場 ",
+            " QUEEN'S BLOOD · Gold Saucer ",
+            " QUEEN'S BLOOD · ゴールドソーサー ",
         ),
         progress_badge: format!("★ {total_done}/{total_all}"),
         progress_complete: total_done == total_all,
@@ -269,6 +269,25 @@ fn render_challenge_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
+    let g = app.glyphs();
+    let ch_foot = match app.locale {
+        Locale::ZhCn => format!(
+            "{}切生存战 · {}切底栏",
+            g.prev_next_tab(),
+            g.focus_bar_key()
+        ),
+        Locale::ZhTw => format!(
+            "{}切生存戰 · {}切底欄",
+            g.prev_next_tab(),
+            g.focus_bar_key()
+        ),
+        Locale::En => format!("{}Survival · {}Bar", g.prev_next_tab(), g.focus_bar_key()),
+        Locale::Ja => format!(
+            "{}生存戦へ · {}操作欄",
+            g.prev_next_tab(),
+            g.focus_bar_key()
+        ),
+    };
     let hits = render_dossier_list(
         frame,
         area,
@@ -284,13 +303,7 @@ fn render_challenge_list(frame: &mut Frame, app: &mut App, area: Rect) {
         !app.gold_saucer_focus_bar,
         2,
         &th,
-        Some(tr4(
-            app.locale,
-            "[Tab]切生存战 · [↓]操作栏",
-            "[Tab]切生存戰 · [↓]操作欄",
-            "[Tab]Survival · [Dn]Actions",
-            "[Tab]生存戦へ · [↓]操作バー",
-        )),
+        Some(&ch_foot),
     );
     app.hit_map.gold_saucer_rows = hits;
 }
@@ -595,6 +608,13 @@ fn render_survival_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
+    let g = app.glyphs();
+    let surv_foot = match app.locale {
+        Locale::ZhCn => format!("{}切特殊挑战 · 共享15张卡库", g.prev_next_tab()),
+        Locale::ZhTw => format!("{}切特殊挑戰 · 共享15張卡庫", g.prev_next_tab()),
+        Locale::En => format!("{}Challenges · Shared 15-Card Deck", g.prev_next_tab()),
+        Locale::Ja => format!("{}特殊挑戦へ · 15枚デッキ共有", g.prev_next_tab()),
+    };
     let hits = render_dossier_list(
         frame,
         area,
@@ -610,13 +630,7 @@ fn render_survival_list(frame: &mut Frame, app: &mut App, area: Rect) {
         !app.gold_saucer_focus_bar,
         2,
         &th,
-        Some(tr4(
-            app.locale,
-            "[Tab]切特殊挑战 · 共享15张卡库",
-            "[Tab]切特殊挑戰 · 共享15張卡庫",
-            "[Tab]Challenges · Shared 15-Card Deck",
-            "[Tab]特殊挑戦へ · 15枚デッキ共有",
-        )),
+        Some(&surv_foot),
     );
     app.hit_map.gold_saucer_rows = hits;
 }

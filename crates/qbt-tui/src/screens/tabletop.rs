@@ -225,11 +225,12 @@ fn render_hotseat_curtain(frame: &mut Frame, app: &mut App, area: Rect, curtain:
     let btn_rect = Rect::new(btn_x, btn_y, btn_w, btn_h);
     app.hit_map.hotseat_btn_reveal = Some(btn_rect);
 
+    let g = app.glyphs();
     let btn_label = match app.locale {
-        Locale::ZhCn => format!("[Enter / Space] 翻开 {p_tag} 手牌"),
-        Locale::ZhTw => format!("[Enter / Space] 翻開 {p_tag} 手牌"),
-        Locale::En => format!("[Enter / Space] Reveal {p_tag} Hand"),
-        Locale::Ja => format!("[Enter / Space] {p_tag} の手札を表示"),
+        Locale::ZhCn => format!("{} 翻开 {p_tag} 手牌", g.confirm()),
+        Locale::ZhTw => format!("{} 翻開 {p_tag} 手牌", g.confirm()),
+        Locale::En => format!("{} Reveal {p_tag} Hand", g.confirm()),
+        Locale::Ja => format!("{} {p_tag} の手札を表示", g.confirm()),
     };
     if btn_h >= 3 {
         let btn_block = Block::default()
@@ -832,18 +833,68 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         );
     }
 
-    let hint_text = if chunks[0].width >= 66 {
-        tr(
-            app.locale,
-            "[←/→]查看详情  [Space/1-5]勾选换牌  [A]全换/清空  [Enter]确认开局",
-            "[Lt/Rt]Inspect  [Space/1-5]Toggle Swap  [A]All/None  [Enter]Confirm",
-        )
+    let g = app.glyphs();
+    let hint_text = if g.is_gamepad() {
+        match app.locale {
+            Locale::ZhCn => format!(
+                "{}选牌  {}底栏  {}勾选/确认  {}暂停",
+                g.dir_lr(),
+                g.dir_down(),
+                g.confirm(),
+                g.cancel()
+            ),
+            Locale::ZhTw => format!(
+                "{}選牌  {}底欄  {}勾選/確認  {}暫停",
+                g.dir_lr(),
+                g.dir_down(),
+                g.confirm(),
+                g.cancel()
+            ),
+            Locale::En => format!(
+                "{}Card  {}Bar  {}Mark/Confirm  {}Pause",
+                g.dir_lr(),
+                g.dir_down(),
+                g.confirm(),
+                g.cancel()
+            ),
+            Locale::Ja => format!(
+                "{}選択  {}ボタン  {}切替/決定  {}停止",
+                g.dir_lr(),
+                g.dir_down(),
+                g.confirm(),
+                g.cancel()
+            ),
+        }
+    } else if chunks[0].width >= 66 {
+        match app.locale {
+            Locale::ZhCn => format!(
+                "{}查看详情  [Space/1-5]勾选换牌  [A]全换/清空  {}确认开局",
+                g.dir_lr(),
+                g.confirm()
+            ),
+            Locale::ZhTw => format!(
+                "{}檢視詳情  [Space/1-5]勾選換牌  [A]全換/清空  {}確認開局",
+                g.dir_lr(),
+                g.confirm()
+            ),
+            Locale::En => format!(
+                "{}Inspect  [Space/1-5]Toggle Swap  [A]All/None  {}Confirm",
+                g.dir_lr(),
+                g.confirm()
+            ),
+            Locale::Ja => format!(
+                "{}詳細  [Space/1-5]交換切替  [A]全選択  {}開始",
+                g.dir_lr(),
+                g.confirm()
+            ),
+        }
     } else {
-        tr(
-            app.locale,
-            "[Space/1-5]勾选  [A]全选  [Enter]确认开局",
-            "[Space/1-5]Toggle  [A]All  [Enter]Confirm",
-        )
+        match app.locale {
+            Locale::ZhCn => format!("[Space/1-5]勾选  [A]全选  {}确认开局", g.confirm()),
+            Locale::ZhTw => format!("[Space/1-5]勾選  [A]全選  {}確認開局", g.confirm()),
+            Locale::En => format!("[Space/1-5]Toggle  [A]All  {}Confirm", g.confirm()),
+            Locale::Ja => format!("[Space/1-5]切替  [A]全選択  {}開始", g.confirm()),
+        }
     };
     let hint_y = if header_h >= 2 {
         chunks[0].y + 1
@@ -854,7 +905,7 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         frame.buffer_mut(),
         chunks[0],
         hint_y,
-        hint_text,
+        &hint_text,
         Style::default().fg(th.text_muted),
     );
 
@@ -1093,6 +1144,7 @@ fn render_mulligan_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         crate::widgets::button_bar::ButtonOrientation::Horizontal,
         1,
         &th,
+        &g,
     );
     app.hit_map.mulligan_btn_toggle_all = rects.first().copied();
     app.hit_map.mulligan_btn_confirm = rects.get(1).copied();
@@ -1484,23 +1536,59 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
     let primary_lbl = match &app.match_kind {
         MatchKind::Tournament { .. } => {
             if rewards.as_ref().is_some_and(|r| r.tournament_can_advance) {
-                tr(app.locale, "[R] 晋级下轮", "[R] Next Rnd")
+                tr4(
+                    app.locale,
+                    "[R] 晋级下轮",
+                    "[R] 晉級下輪",
+                    "[R] Next Rnd",
+                    "[R] 次の回戦",
+                )
             } else if rewards
                 .as_ref()
                 .is_some_and(|r| r.tournament_can_exhibition)
             {
-                tr(app.locale, "[R] 红十三EX", "[R] Red XIII")
+                tr4(
+                    app.locale,
+                    "[R] 红十三EX",
+                    "[R] 紅十三EX",
+                    "[R] Red XIII",
+                    "[R] レッドXIII戦",
+                )
             } else if rewards.as_ref().is_some_and(|r| r.tournament_can_retry) {
-                tr(app.locale, "[R] 重赛重试", "[R] Retry")
+                tr4(
+                    app.locale,
+                    "[R] 重赛重试",
+                    "[R] 重賽重試",
+                    "[R] Retry",
+                    "[R] 再挑戦",
+                )
             } else {
-                tr(app.locale, "[R] 新届锦标", "[R] New Run")
+                tr4(
+                    app.locale,
+                    "[R] 新届锦标",
+                    "[R] 新屆錦標",
+                    "[R] New Run",
+                    "[R] 新規大会",
+                )
             }
         }
         MatchKind::GoldSaucerSurvival { .. } => {
             if rewards.as_ref().is_some_and(|r| r.survival_can_advance) {
-                tr(app.locale, "[R] 下轮生存", "[R] Next Rnd")
+                tr4(
+                    app.locale,
+                    "[R] 下轮生存",
+                    "[R] 下輪生存",
+                    "[R] Next Rnd",
+                    "[R] 次の連戦",
+                )
             } else {
-                tr(app.locale, "[R] 再战生存", "[R] Retry Run")
+                tr4(
+                    app.locale,
+                    "[R] 再战生存",
+                    "[R] 再戰生存",
+                    "[R] Retry Run",
+                    "[R] 再挑戦",
+                )
             }
         }
         MatchKind::DailyChallenge { .. } => tr4(
@@ -1545,10 +1633,20 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         "[V] リプレイ",
     );
     let back_lbl = match &app.match_kind {
-        MatchKind::Tournament { .. } => tr(app.locale, "[H] 锦标赛树", "[H] Bracket"),
-        MatchKind::GoldSaucerChallenge { .. } | MatchKind::GoldSaucerSurvival { .. } => {
-            tr(app.locale, "[H] 金碟大厅", "[H] Saucer")
-        }
+        MatchKind::Tournament { .. } => tr4(
+            app.locale,
+            "[H] 锦标赛树",
+            "[H] 錦標賽樹",
+            "[H] Bracket",
+            "[H] トーナメント",
+        ),
+        MatchKind::GoldSaucerChallenge { .. } | MatchKind::GoldSaucerSurvival { .. } => tr4(
+            app.locale,
+            "[H] 金碟大厅",
+            "[H] 金碟大廳",
+            "[H] Saucer",
+            "[H] ソーサー",
+        ),
         MatchKind::DailyChallenge { .. } => tr4(
             app.locale,
             "[H] 每日挑战",
@@ -1572,6 +1670,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         ),
     };
 
+    let fin_glyphs = app.glyphs();
     let fin_btns = [
         crate::widgets::button_bar::ButtonSpec::new(primary_lbl, th.accent),
         crate::widgets::button_bar::ButtonSpec::new(replay_lbl, th.accent_alt),
@@ -1586,6 +1685,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
         crate::widgets::button_bar::ButtonOrientation::Horizontal,
         1,
         &th,
+        &fin_glyphs,
     );
     app.hit_map.finished_btn_rematch = fin_rects.first().copied();
     app.hit_map.finished_btn_replay = fin_rects.get(1).copied();

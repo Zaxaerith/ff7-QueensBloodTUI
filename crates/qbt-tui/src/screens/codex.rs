@@ -98,10 +98,10 @@ fn render_codex_header(frame: &mut Frame, app: &mut App, area: Rect, compact: bo
             .style(Style::default().bg(th.panel_bg))
             .title(tr4(
                 app.locale,
-                " 牌组与图鉴 · [G/LB/RB]切换像素鉴赏台 · [Tab]生涯↔自由卡池 · [Esc]返回 ",
-                " 牌組與圖鑑 · [G/LB/RB]切換像素鑑賞台 · [Tab]生涯↔自由卡池 · [Esc]返回 ",
-                " Decks & Codex · [G/LB/RB] Pixel Gallery · [Tab] Career/Free Pool · [Esc] Back ",
-                " デッキ・図鑑 · [G/LB/RB] ギャラリー切替 · [Tab] プール切替 · [Esc] 戻る ",
+                " 牌组工坊 & 166 卡图鉴 ",
+                " 牌組工坊 & 166 卡圖鑑 ",
+                " Decks & 166-Card Codex ",
+                " デッキ工房 & 全166枚図鑑 ",
             ));
         let inner = block.inner(area);
         frame.render_widget(block, area);
@@ -1192,11 +1192,13 @@ fn render_import_modal(frame: &mut Frame, app: &App, area: Rect) {
         )),
         Line::from(""),
         Line::from(Span::styled(
-            tr(
+            app.glyphs().format_inline_keys(tr4(
                 app.locale,
                 "[Enter] 确认导入   [Esc] 取消",
+                "[Enter] 確認匯入   [Esc] 取消",
                 "[Enter] Import   [Esc] Cancel",
-            ),
+                "[Enter] 読込   [Esc] キャンセル",
+            )),
             Style::default().fg(th.text_dim),
         )),
     ];
@@ -1259,11 +1261,13 @@ fn render_rename_modal(frame: &mut Frame, app: &App, area: Rect) {
         )),
         Line::from(""),
         Line::from(Span::styled(
-            tr(
+            app.glyphs().format_inline_keys(tr4(
                 app.locale,
                 "[Enter] 保存名称   [Esc] 取消",
+                "[Enter] 儲存名稱   [Esc] 取消",
                 "[Enter] Save Name   [Esc] Cancel",
-            ),
+                "[Enter] 保存   [Esc] キャンセル",
+            )),
             Style::default().fg(th.text_dim),
         )),
     ];

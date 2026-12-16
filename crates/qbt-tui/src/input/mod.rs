@@ -4,8 +4,11 @@
 //! gamepad polling (`gilrs` + Windows `winmm.dll` companion driver).
 
 pub mod gamepad;
+pub mod prompts;
 #[cfg(windows)]
 mod winmm;
+
+pub use prompts::{ActiveInputDevice, PromptGlyphs};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use qbt_core::Locale;
@@ -461,6 +464,15 @@ impl ControlConfig {
                     .join("/")
             })
             .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "-".into())
+    }
+
+    /// First (primary) keyboard binding label for compact dynamic prompts (`[Enter]`, `[Esc]`, `[P]`).
+    pub fn first_key_label(&self, action: RebindableAction) -> String {
+        self.keyboard
+            .get(&action)
+            .and_then(|keys| keys.first())
+            .map(|k| k.label())
             .unwrap_or_else(|| "-".into())
     }
 
