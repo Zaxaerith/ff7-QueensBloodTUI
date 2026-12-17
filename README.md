@@ -1,5 +1,25 @@
 # Queen's Blood TUI (QBT)
 
+<p align="center"><img src="docs/media/banner.svg" alt="Queen's Blood — Terminal Edition" width="100%"></p>
+
+<p align="center"><strong>Final Fantasy VII Rebirth's card game, reimagined for your terminal.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Zaxaerith/ff7-QueensBloodTUI?style=flat-square"></a>
+  <a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Zaxaerith/ff7-QueensBloodTUI/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Code license: GPL-3.0-only" src="https://img.shields.io/badge/code%20license-GPL--3.0--only-506779?style=flat-square"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e?style=flat-square&amp;logo=rust">
+</p>
+<p align="center">
+  <img alt="Windows x86-64" src="https://img.shields.io/badge/Windows-x86__64-0078D4?style=flat-square">
+  <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86__64-596675?style=flat-square&amp;logo=linux">
+  <img alt="macOS ARM64" src="https://img.shields.io/badge/macOS-ARM64-555555?style=flat-square&amp;logo=apple">
+</p>
+<p align="center"><a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/releases/latest"><strong>Download</strong></a> · <a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/releases">Release notes</a> · <a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/issues">Report an issue</a></p>
+<p align="center">166 cards · World Tour &amp; career · Deck building · AI replay analysis · Controller support</p>
+
+---
+
 QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VII Rebirth*. It runs in Windows Terminal, Linux terminals, and macOS terminals, shipping as standalone single-file portable binaries (`qbt` and `qbt-engine`) with zero external runtime dependencies.
 
 The game includes a 166-card rules engine, Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
