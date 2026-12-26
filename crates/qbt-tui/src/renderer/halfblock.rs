@@ -150,7 +150,8 @@ pub fn render_sprite_on_bg(
     matte_override: Option<Color>,
     fallback_label: &str,
 ) {
-    if area.width == 0 || area.height == 0 {
+    let clip = area.intersection(*buf.area());
+    if clip.width == 0 || clip.height == 0 {
         return;
     }
 
@@ -160,7 +161,7 @@ pub fn render_sprite_on_bg(
     };
 
     if mode == GraphicsMode::TextOnly || grid.is_empty() {
-        render_text_fallback(buf, area, sprite, fallback_label);
+        render_text_fallback(buf, clip, sprite, fallback_label);
         return;
     }
 
@@ -171,35 +172,36 @@ pub fn render_sprite_on_bg(
         _ => (backdrop, backdrop.bg_color()),
     };
 
-    if area.width >= native_cw && area.height >= native_ch {
-        let ox = area.x + (area.width - native_cw) / 2;
-        let oy = area.y + (area.height - native_ch) / 2;
-        blit_halfblock_native(buf, ox, oy, grid, eff_backdrop, bg_matte);
+    if clip.width >= native_cw && clip.height >= native_ch {
+        let ox = clip.x + (clip.width - native_cw) / 2;
+        let oy = clip.y + (clip.height - native_ch) / 2;
+        blit_halfblock_native(buf, clip, ox, oy, grid, eff_backdrop, bg_matte);
         return;
     }
 
-    if area.width < MIN_SCALED_W || area.height < MIN_SCALED_H {
-        render_text_fallback(buf, area, sprite, fallback_label);
+    if clip.width < MIN_SCALED_W || clip.height < MIN_SCALED_H {
+        render_text_fallback(buf, clip, sprite, fallback_label);
         return;
     }
 
-    let (dst_px_w, dst_px_h) = compute_scaled_pixel_dims(grid.width, grid.height, area);
+    let (dst_px_w, dst_px_h) = compute_scaled_pixel_dims(grid.width, grid.height, clip);
     if dst_px_w < 2 || dst_px_h < 2 {
-        render_text_fallback(buf, area, sprite, fallback_label);
+        render_text_fallback(buf, clip, sprite, fallback_label);
         return;
     }
 
-    let dst_cw = dst_px_w as u16;
-    let dst_ch = dst_px_h.div_ceil(2) as u16;
-    let ox = area.x + area.width.saturating_sub(dst_cw) / 2;
-    let oy = area.y + area.height.saturating_sub(dst_ch) / 2;
+    let dst_cw = (dst_px_w as u16).min(clip.width);
+    let dst_ch = (dst_px_h.div_ceil(2) as u16).min(clip.height);
+    let ox = clip.x + clip.width.saturating_sub(dst_cw) / 2;
+    let oy = clip.y + clip.height.saturating_sub(dst_ch) / 2;
     blit_halfblock_scaled(
         buf,
+        clip,
         ox,
         oy,
         grid,
-        dst_px_w,
-        dst_px_h,
+        dst_cw as usize,
+        dst_px_h.min((clip.height as usize) * 2),
         eff_backdrop,
         bg_matte,
     );
@@ -231,8 +233,10 @@ fn compute_scaled_pixel_dims(src_w: usize, src_h: usize, area: Rect) -> (usize, 
     (dst_w, dst_h)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_halfblock_cell(
     buf: &mut Buffer,
+    clip: Rect,
     x: u16,
     y: u16,
     top: Option<Rgb>,
@@ -240,6 +244,13 @@ fn write_halfblock_cell(
     backdrop: BackdropMode,
     bg_matte: Color,
 ) {
+    if x < clip.x
+        || x >= clip.x.saturating_add(clip.width)
+        || y < clip.y
+        || y >= clip.y.saturating_add(clip.height)
+    {
+        return;
+    }
     let cell = &mut buf[(x, y)];
     match (top, bot) {
         (Some(t), Some(b)) => {
@@ -265,6 +276,7 @@ fn write_halfblock_cell(
 
 fn blit_halfblock_native(
     buf: &mut Buffer,
+    clip: Rect,
     ox: u16,
     oy: u16,
     grid: &PixelGrid,
@@ -280,6 +292,7 @@ fn blit_halfblock_native(
             let bot = grid.get(cx, py_bot);
             write_halfblock_cell(
                 buf,
+                clip,
                 ox + cx as u16,
                 oy + cy as u16,
                 top,
@@ -294,6 +307,7 @@ fn blit_halfblock_native(
 #[allow(clippy::too_many_arguments)]
 fn blit_halfblock_scaled(
     buf: &mut Buffer,
+    clip: Rect,
     ox: u16,
     oy: u16,
     grid: &PixelGrid,
@@ -318,6 +332,7 @@ fn blit_halfblock_scaled(
             let bot = sy_bot.and_then(|sy| grid.get(sx, sy));
             write_halfblock_cell(
                 buf,
+                clip,
                 ox + cx as u16,
                 oy + cy as u16,
                 top,

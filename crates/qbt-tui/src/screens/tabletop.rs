@@ -77,20 +77,45 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
 
     let preview = app.current_move_preview();
     render_board(frame, app, left[0], preview.as_ref());
+    crate::widgets::fx::render_board_fx_postprocess(
+        frame.buffer_mut(),
+        left[0],
+        &app.hit_map.board_cells,
+        &app.battle_fx,
+        app.locale,
+        &app.theme.palette(),
+    );
     render_hand(frame, app, left[1], compact_vertical);
-    render_inspector(frame, app, body[1], preview.as_ref(), compact_inspector);
+    if app.battle_fx.active_banter().is_some() && body[1].height >= 10 {
+        let banter_h: u16 = if body[1].height >= 18 { 4 } else { 3 };
+        let r_split = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Length(banter_h), Constraint::Min(6)])
+            .split(body[1]);
+        render_reactive_banter_bubble(frame, app, r_split[0]);
+        render_inspector(frame, app, r_split[1], preview.as_ref(), compact_inspector);
+    } else {
+        render_inspector(frame, app, body[1], preview.as_ref(), compact_inspector);
+    }
 
     app.hit_map.mulligan_cards.clear();
     app.hit_map.mulligan_btn_confirm = None;
     app.hit_map.finished_btn_rematch = None;
     app.hit_map.finished_btn_menu = None;
     app.hit_map.finished_btn_replay = None;
+    app.hit_map.finished_btn_share = None;
+    app.hit_map.finished_btn_pack = None;
+    app.hit_map.deck_tracker_rect = None;
     app.hit_map.hotseat_btn_reveal = None;
+    app.hit_map.pass_confirm_btn_ok = None;
+    app.hit_map.pass_confirm_btn_cancel = None;
 
     if let Some(curtain) = app.hotseat_curtain {
         render_hotseat_curtain(frame, app, body[0], curtain);
     } else if app.game.phase == Phase::Mulligan {
         render_mulligan_overlay(frame, app, body[0], compact_vertical);
+    } else if app.deck_tracker_open && app.game.phase == Phase::Playing {
+        render_deck_tracker_drawer(frame, app, root[1], body[1]);
     } else if let Some(banner) = app
         .presenter
         .banner(app.locale, &app.active_opponent_display_name())
@@ -101,6 +126,409 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 
     render_status_bar(frame, app, root[2]);
+}
+
+/// Fair own-remaining-deck tracker drawer (`[D]` in Playing phase, also reachable via Pause Menu).
+/// Displays unordered remaining cards, 4-tier next-draw odds (with high-contrast `⇄` badge),
+/// `no_turn_draw` banner when applicable, and explicit fair-play disclaimer.
+fn render_deck_tracker_drawer(frame: &mut Frame, app: &mut App, body_area: Rect, right_col: Rect) {
+    let th = app.theme.palette();
+    let g = app.glyphs();
+    let actor = app.active_human_player();
+    let report = qbt_core::track_own_remaining_deck(&app.game, actor, app.catalog);
+
+    let drawer_w = right_col
+        .width
+        .max(42)
+        .min(body_area.width.saturating_sub(2))
+        .min(54);
+    let drawer_h = body_area.height.saturating_sub(2).clamp(12, 26);
+    let dx = body_area.x + body_area.width.saturating_sub(drawer_w + 1);
+    let dy = body_area.y + body_area.height.saturating_sub(drawer_h) / 2;
+    let drawer = Rect::new(dx, dy, drawer_w, drawer_h);
+    app.hit_map.deck_tracker_rect = Some(drawer);
+
+    frame.render_widget(Clear, drawer);
+    let side_tag = if app.is_hotseat() {
+        if actor == Player::P1 { "P1" } else { "P2" }
+    } else {
+        "P1"
+    };
+    let title = match app.locale {
+        Locale::ZhCn => format!(" ★ {side_tag} 己方剩余牌库 (Deck Tracker) "),
+        Locale::ZhTw => format!(" ★ {side_tag} 己方剩餘牌庫 (Deck Tracker) "),
+        Locale::En => format!(" ★ {side_tag} Own Deck Tracker "),
+        Locale::Ja => format!(" ★ {side_tag} 自分の残りデッキ "),
+    };
+    let blk = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(th.border_focus))
+        .title(truncate_ellipsis(
+            &title,
+            drawer_w.saturating_sub(2) as usize,
+        ));
+    let inner = blk.inner(drawer);
+    frame.render_widget(blk, drawer);
+    if inner.width < 20 || inner.height < 6 {
+        return;
+    }
+
+    let hdr_h: u16 = if report.no_turn_draw { 3 } else { 2 };
+    let v = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(hdr_h),
+            Constraint::Min(3),
+            Constraint::Length(2),
+        ])
+        .split(inner);
+
+    // 1. Summary header + 4-tier next-draw odds
+    let rem_str = match app.locale {
+        Locale::ZhCn => format!("剩余 {} 张  │  下一抽费用分布", report.remaining_total),
+        Locale::ZhTw => format!("剩餘 {} 張  │  下一抽費用分布", report.remaining_total),
+        Locale::En => format!("{} cards left  │  Next-draw odds", report.remaining_total),
+        Locale::Ja => format!("残り {} 枚  │  次ドロー確率", report.remaining_total),
+    };
+    let mut hdr_lines = vec![Line::from(Span::styled(
+        truncate_ellipsis(&rem_str, v[0].width as usize),
+        Style::default().fg(th.p1).add_modifier(Modifier::BOLD),
+    ))];
+    if report.no_turn_draw {
+        hdr_lines.push(Line::from(Span::styled(
+            truncate_ellipsis(
+                tr4(
+                    app.locale,
+                    "▲ 本局禁抽牌（仅查看余牌）",
+                    "▲ 本局禁抽牌（僅查看餘牌）",
+                    "▲ Turn draw disabled (remaining view only)",
+                    "▲ ドロー禁止ルール（残枚数のみ表示）",
+                ),
+                v[0].width as usize,
+            ),
+            Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+        )));
+    }
+    hdr_lines.push(Line::from(vec![
+        Span::styled("R1 ", Style::default().fg(th.positive)),
+        Span::styled(
+            format!("{:.1}%", report.rank1_prob_pct),
+            Style::default().fg(th.text).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" · R2 ", Style::default().fg(th.accent)),
+        Span::styled(
+            format!("{:.1}%", report.rank2_prob_pct),
+            Style::default().fg(th.text).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" · R3 ", Style::default().fg(th.p2)),
+        Span::styled(
+            format!("{:.1}%", report.rank3_prob_pct),
+            Style::default().fg(th.text).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" · ", Style::default().fg(th.border_subtle)),
+        Span::styled(
+            format!("⇄ {:.1}%", report.replace_prob_pct),
+            Style::default()
+                .fg(th.replace_badge)
+                .add_modifier(Modifier::BOLD),
+        ),
+    ]));
+    frame.render_widget(Paragraph::new(hdr_lines), v[0]);
+
+    // 2. Scrollable unordered remaining cards list
+    let list_blk = Block::default()
+        .borders(Borders::TOP)
+        .border_style(Style::default().fg(th.border_subtle));
+    let l_inner = list_blk.inner(v[1]);
+    frame.render_widget(list_blk, v[1]);
+    if l_inner.height > 0 && l_inner.width > 0 {
+        if report.entries.is_empty() {
+            draw_centered_text(
+                frame.buffer_mut(),
+                l_inner,
+                l_inner.y,
+                tr4(
+                    app.locale,
+                    "己方牌库已抽空（0 张）",
+                    "己方牌庫已抽空（0 張）",
+                    "Your deck is empty (0 cards)",
+                    "自分のデッキは空です（0枚）",
+                ),
+                Style::default().fg(th.text_dim),
+            );
+        } else {
+            let max_scroll = report.entries.len().saturating_sub(1);
+            let scroll = app.deck_tracker_scroll.min(max_scroll);
+            app.deck_tracker_scroll = scroll;
+            let visible = l_inner.height as usize;
+            for (row_i, entry) in report.entries.iter().skip(scroll).take(visible).enumerate() {
+                let y = l_inner.y + row_i as u16;
+                let cost_badge = if entry.is_replace {
+                    "⇄ ".to_string()
+                } else {
+                    format!("R{}", entry.cost)
+                };
+                let prefix = format!(
+                    "#{:03} {:<2} P{:<2} ",
+                    entry.card_id, cost_badge, entry.base_power
+                );
+                let suffix = format!(" ×{} {:>5.1}%", entry.count, entry.draw_prob_pct);
+                let name_budget =
+                    (l_inner.width as usize).saturating_sub(prefix.len() + suffix.len() + 1);
+                let cname = truncate_ellipsis(&app.card_name(entry.card_id), name_budget);
+                let line = Line::from(vec![
+                    Span::styled(
+                        prefix,
+                        Style::default().fg(if entry.is_replace {
+                            th.replace_badge
+                        } else {
+                            th.text_muted
+                        }),
+                    ),
+                    Span::styled(cname, Style::default().fg(th.text)),
+                    Span::styled(
+                        suffix,
+                        Style::default()
+                            .fg(if report.no_turn_draw {
+                                th.text_dim
+                            } else {
+                                th.border_focus
+                            })
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                ]);
+                frame.render_widget(
+                    Paragraph::new(line),
+                    Rect::new(l_inner.x, y, l_inner.width, 1),
+                );
+            }
+        }
+    }
+
+    // 3. Fair-play disclaimer & dynamic close hint
+    let fair_line = tr4(
+        app.locale,
+        "无序余牌统计 · 不含牌序与敌方暗牌",
+        "無序餘牌統計 · 不含牌序與敵方暗牌",
+        "Unordered own deck only · No order or enemy hand",
+        "順不同の残札集計 · 山札順・相手手札は非参照",
+    );
+    let close_hint = match app.locale {
+        Locale::ZhCn => format!("{}滚动 · [D]/{}关闭", g.dir_ud(), g.cancel()),
+        Locale::ZhTw => format!("{}捲動 · [D]/{}關閉", g.dir_ud(), g.cancel()),
+        Locale::En => format!("{}Scroll · [D]/{}Close", g.dir_ud(), g.cancel()),
+        Locale::Ja => format!("{}移動 · [D]/{}閉じる", g.dir_ud(), g.cancel()),
+    };
+    let foot_lines = vec![
+        Line::from(Span::styled(
+            truncate_ellipsis(fair_line, v[2].width as usize),
+            Style::default().fg(th.text_dim),
+        )),
+        Line::from(Span::styled(
+            truncate_ellipsis(&close_hint, v[2].width as usize),
+            Style::default().fg(th.text_muted),
+        )),
+    ];
+    frame.render_widget(
+        Paragraph::new(foot_lines).alignment(Alignment::Center),
+        v[2],
+    );
+}
+
+/// GWT-inspired anti-misclick PASS confirmation modal showing live 3-lane scores, total delta,
+/// remaining hand cards, consecutive-pass final-round warning, and 2 focusable `ButtonBar` buttons.
+pub fn render_pass_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect) {
+    app.hit_map.pass_confirm_btn_ok = None;
+    app.hit_map.pass_confirm_btn_cancel = None;
+
+    let th = app.theme.palette();
+    let g = app.glyphs();
+    let w = area.width.saturating_sub(4).clamp(42, 66);
+    let h = area.height.saturating_sub(4).clamp(11, 14);
+    let x = area.x + area.width.saturating_sub(w) / 2;
+    let y = area.y + area.height.saturating_sub(h) / 2;
+    let modal = Rect::new(x, y, w, h);
+
+    let ends_match = app.game.passes >= 1;
+    let actor = app.active_human_player();
+    let hand_left = app.game.hands[actor.index()].len();
+    let bd = score_breakdown_with_catalog(&app.game, app.catalog);
+    let diff = bd.scores[0] - bd.scores[1];
+    let diff_str = if diff > 0 {
+        format!("+{diff}")
+    } else {
+        format!("{diff}")
+    };
+
+    frame.render_widget(Clear, modal);
+    let title = tr4(
+        app.locale,
+        " 确认过牌 (PASS 防误触) ",
+        " 確認過牌 (PASS 防誤觸) ",
+        " Confirm PASS (Anti-Misclick) ",
+        " パス確認（誤操作防止） ",
+    );
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(if ends_match {
+            th.crimson
+        } else {
+            th.border_focus
+        }))
+        .title(truncate_ellipsis(title, w.saturating_sub(2) as usize));
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+    if inner.height < 6 || inner.width < 24 {
+        return;
+    }
+
+    let btn_h: u16 = if inner.height >= 9 { 3 } else { 1 };
+    let v = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Min(4), Constraint::Length(btn_h)])
+        .split(inner);
+
+    let lane_line = Line::from(vec![
+        Span::styled("L1 ", Style::default().fg(th.text_dim)),
+        Span::styled(
+            format!("{}:{}", bd.rows[0][0], bd.rows[0][1]),
+            Style::default()
+                .fg(if bd.rows[0][0] > bd.rows[0][1] {
+                    th.p1
+                } else if bd.rows[0][1] > bd.rows[0][0] {
+                    th.p2
+                } else {
+                    th.text_muted
+                })
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("  │  L2 ", Style::default().fg(th.text_dim)),
+        Span::styled(
+            format!("{}:{}", bd.rows[1][0], bd.rows[1][1]),
+            Style::default()
+                .fg(if bd.rows[1][0] > bd.rows[1][1] {
+                    th.p1
+                } else if bd.rows[1][1] > bd.rows[1][0] {
+                    th.p2
+                } else {
+                    th.text_muted
+                })
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("  │  L3 ", Style::default().fg(th.text_dim)),
+        Span::styled(
+            format!("{}:{}", bd.rows[2][0], bd.rows[2][1]),
+            Style::default()
+                .fg(if bd.rows[2][0] > bd.rows[2][1] {
+                    th.p1
+                } else if bd.rows[2][1] > bd.rows[2][0] {
+                    th.p2
+                } else {
+                    th.text_muted
+                })
+                .add_modifier(Modifier::BOLD),
+        ),
+    ]);
+
+    let summary_line = Line::from(vec![
+        Span::styled(
+            tr4(app.locale, "当前总分 ", "目前總分 ", "Total ", "合計 "),
+            Style::default().fg(th.text_dim),
+        ),
+        Span::styled(
+            format!("{} : {} ({diff_str})", bd.scores[0], bd.scores[1]),
+            Style::default()
+                .fg(if diff > 0 {
+                    th.positive
+                } else if diff < 0 {
+                    th.negative
+                } else {
+                    th.accent
+                })
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("  │  ", Style::default().fg(th.border_subtle)),
+        Span::styled(
+            match app.locale {
+                Locale::ZhCn => format!("剩余手牌 {hand_left} 张"),
+                Locale::ZhTw => format!("剩餘手牌 {hand_left} 張"),
+                Locale::En => format!("Hand: {hand_left} card(s)"),
+                Locale::Ja => format!("残り手札 {hand_left} 枚"),
+            },
+            Style::default().fg(th.text),
+        ),
+    ]);
+
+    let warning_line = if ends_match {
+        Line::from(Span::styled(
+            tr4(
+                app.locale,
+                "★ 对手刚刚已 PASS — 确认过牌将立即结束本局并计分！",
+                "★ 對手剛剛已 PASS — 確認過牌將立即結束本局並計分！",
+                "★ Opponent just PASSED — confirming ends the match immediately!",
+                "★ 相手が直前にパス済 — 決定すると即座に対戦終了・集計します！",
+            ),
+            Style::default()
+                .fg(th.negative)
+                .add_modifier(Modifier::BOLD),
+        ))
+    } else {
+        Line::from(Span::styled(
+            tr4(
+                app.locale,
+                "跳过本回合出牌（可在 [K] 设置中关闭二次确认改为一键直过）",
+                "跳過本回合出牌（可在 [K] 設定中關閉二次確認改為一鍵直過）",
+                "Skip playing a card this turn (toggle instant PASS in [K] Settings)",
+                "このターンをパスします（[K]設定で即時パスへ切替可能）",
+            ),
+            Style::default().fg(th.text_muted),
+        ))
+    };
+
+    let body = Paragraph::new(vec![lane_line, summary_line, Line::from(""), warning_line])
+        .alignment(Alignment::Center)
+        .style(Style::default().bg(th.panel_bg).fg(th.text));
+    frame.render_widget(body, v[0]);
+
+    let btns = [
+        crate::widgets::button_bar::ButtonSpec::new(
+            tr4(
+                app.locale,
+                "确认过牌 (PASS)",
+                "確認過牌 (PASS)",
+                "Confirm PASS",
+                "パスを確定",
+            ),
+            if ends_match { th.crimson } else { th.warning },
+        ),
+        crate::widgets::button_bar::ButtonSpec::new(
+            tr4(
+                app.locale,
+                "[Esc] 继续出牌",
+                "[Esc] 繼續出牌",
+                "[Esc] Keep Playing",
+                "[Esc] プレイ続行",
+            ),
+            th.positive,
+        ),
+    ];
+    let rects = crate::widgets::button_bar::render_button_bar(
+        frame,
+        v[1],
+        &btns,
+        app.pass_confirm_cursor.min(1),
+        true,
+        crate::widgets::button_bar::ButtonOrientation::Horizontal,
+        2,
+        &th,
+        &g,
+    );
+    app.hit_map.pass_confirm_btn_ok = rects.first().copied();
+    app.hit_map.pass_confirm_btn_cancel = rects.get(1).copied();
 }
 
 fn render_hotseat_curtain(frame: &mut Frame, app: &mut App, area: Rect, curtain: HotseatCurtain) {
@@ -298,13 +726,67 @@ fn render_presentation_banner(frame: &mut Frame, app: &App, board_area: Rect, ba
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), inner);
 }
 
+fn render_reactive_banter_bubble(frame: &mut Frame, app: &App, area: Rect) {
+    let Some(banter) = app.battle_fx.active_banter() else {
+        return;
+    };
+    if area.width < 12 || area.height < 2 {
+        return;
+    }
+    let th = app.theme.palette();
+    let pulse = (banter.elapsed_ms / 180).is_multiple_of(2);
+    let border_col = match banter.aura {
+        crate::widgets::fx::BanterAura::GoldConfidence => {
+            if pulse {
+                th.border_focus
+            } else {
+                th.accent
+            }
+        }
+        crate::widgets::fx::BanterAura::CrimsonShock => {
+            if pulse {
+                th.crimson
+            } else {
+                th.negative
+            }
+        }
+    };
+    let title = format!(" ★ {} ", banter.speaker);
+    let blk = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .style(Style::default().bg(th.card_matte).fg(th.text))
+        .border_style(Style::default().fg(border_col))
+        .title(truncate_ellipsis(
+            &title,
+            area.width.saturating_sub(2) as usize,
+        ));
+    let inner = blk.inner(area);
+    frame.render_widget(blk, area);
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+    let quote = format!("「{}」", banter.text);
+    frame.render_widget(
+        Paragraph::new(quote)
+            .style(
+                Style::default()
+                    .fg(th.text)
+                    .bg(th.card_matte)
+                    .add_modifier(Modifier::BOLD),
+            )
+            .wrap(ratatui::widgets::Wrap { trim: true }),
+        inner,
+    );
+}
+
 fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bool) {
     let th = app.theme.palette();
     let score = score_breakdown_with_catalog(&app.game, app.catalog);
     let displayed_scores = app
         .presenter
         .lane_scoring_view()
-        .map(|v| v.revealed_totals)
+        .map(|v| v.display_totals)
         .unwrap_or(score.scores);
     let diff = difficulty_label(app.ai_difficulty, app.locale);
     let is_hotseat = app.is_hotseat();
@@ -1167,8 +1649,8 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             n += 1;
         }
         n
-    });
-    let modal_w = area.width.saturating_sub(4).clamp(48, 72);
+    }) + u16::from(app.share_card_copied_feedback);
+    let modal_w = area.width.saturating_sub(2).clamp(52, 78).min(area.width);
     let target_h = (if compact { 15 } else { 17 } + extra_rows).min(23);
     let modal_h = target_h.min(area.height.saturating_sub(2));
     if modal_w < 44 || modal_h < 12 {
@@ -1458,13 +1940,13 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             table_lines.push(Line::from(Span::styled(
                 match app.locale {
                     Locale::ZhCn => format!(
-                        "★ 猎血者升段：Lv.{} → Lv.{} {}！",
+                        "★ 战血升段：Lv.{} → Lv.{} {}！",
                         old_r.rank,
                         new_r.rank,
                         new_r.title(app.locale)
                     ),
                     Locale::ZhTw => format!(
-                        "★ 獵血者升段：Lv.{} → Lv.{} {}！",
+                        "★ 戰血升段：Lv.{} → Lv.{} {}！",
                         old_r.rank,
                         new_r.rank,
                         new_r.title(app.locale)
@@ -1526,6 +2008,23 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
                 Style::default().fg(th.accent_alt),
             )));
         }
+    }
+    if app.share_card_copied_feedback {
+        table_lines.push(Line::from(Span::styled(
+            truncate_ellipsis(
+                tr4(
+                    app.locale,
+                    "✓ 精美战报卡已复制至剪贴板（支持直接粘贴分享）",
+                    "✓ 精美戰報卡已複製至剪貼簿（支援直接貼上分享）",
+                    "✓ Match Share Card copied to clipboard (ready to paste!)",
+                    "✓ 戦績シェアカードをクリップボードにコピーしました！",
+                ),
+                sections[1].width as usize,
+            ),
+            Style::default()
+                .fg(th.positive)
+                .add_modifier(Modifier::BOLD),
+        )));
     }
 
     frame.render_widget(
@@ -1671,16 +2170,38 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
     };
 
     let fin_glyphs = app.glyphs();
-    let fin_btns = [
+    let has_pack = app.has_unclaimed_pack();
+    let share_lbl = tr4(
+        app.locale,
+        "[C] 复制战报卡",
+        "[C] 複製戰報卡",
+        "[C] Share Card",
+        "[C] 戦績コピー",
+    );
+    let pack_lbl = tr4(
+        app.locale,
+        "[O] ★开启卡包",
+        "[O] ★開啟卡包",
+        "[O] ★Open Pack",
+        "[O] ★パック開封",
+    );
+    let mut fin_btns = vec![
         crate::widgets::button_bar::ButtonSpec::new(primary_lbl, th.accent),
         crate::widgets::button_bar::ButtonSpec::new(replay_lbl, th.accent_alt),
         crate::widgets::button_bar::ButtonSpec::new(back_lbl, th.text),
+        crate::widgets::button_bar::ButtonSpec::new(share_lbl, th.p1),
     ];
+    if has_pack {
+        fin_btns.push(crate::widgets::button_bar::ButtonSpec::new(
+            pack_lbl,
+            th.border_focus,
+        ));
+    }
     let fin_rects = crate::widgets::button_bar::render_button_bar(
         frame,
         sections[2],
         &fin_btns,
-        app.finished_cursor,
+        app.finished_cursor.min(fin_btns.len().saturating_sub(1)),
         true,
         crate::widgets::button_bar::ButtonOrientation::Horizontal,
         1,
@@ -1690,4 +2211,6 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
     app.hit_map.finished_btn_rematch = fin_rects.first().copied();
     app.hit_map.finished_btn_replay = fin_rects.get(1).copied();
     app.hit_map.finished_btn_menu = fin_rects.get(2).copied();
+    app.hit_map.finished_btn_share = fin_rects.get(3).copied();
+    app.hit_map.finished_btn_pack = fin_rects.get(4).copied();
 }

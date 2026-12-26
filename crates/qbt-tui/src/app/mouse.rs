@@ -75,6 +75,127 @@ impl App {
             }
             return;
         }
+        if self.pass_confirm_open {
+            match mouse.kind {
+                MouseEventKind::Moved => {
+                    if self
+                        .hit_map
+                        .pass_confirm_btn_ok
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.pass_confirm_cursor = 0;
+                    } else if self
+                        .hit_map
+                        .pass_confirm_btn_cancel
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.pass_confirm_cursor = 1;
+                    }
+                }
+                MouseEventKind::Down(MouseButton::Left) => {
+                    if self
+                        .hit_map
+                        .pass_confirm_btn_ok
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.pass_confirm_cursor = 0;
+                        self.on_pass_confirm_action(InputAction::Confirm);
+                        return;
+                    }
+                    if self
+                        .hit_map
+                        .pass_confirm_btn_cancel
+                        .is_some_and(|r| r.contains(pos))
+                    {
+                        self.pass_confirm_cursor = 1;
+                        self.on_pass_confirm_action(InputAction::Cancel);
+                        return;
+                    }
+                }
+                MouseEventKind::Down(MouseButton::Right) => {
+                    self.on_pass_confirm_action(InputAction::Cancel);
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.pack_opening.is_some() {
+            match mouse.kind {
+                MouseEventKind::Moved => {
+                    for (idx, rect) in self.hit_map.pack_btns.iter().enumerate() {
+                        if rect.contains(pos) {
+                            if let Some(ref mut pack) = self.pack_opening {
+                                pack.focus_bar = true;
+                                pack.btn_cursor = idx.min(2);
+                            }
+                            return;
+                        }
+                    }
+                    for (local_i, &(_, rect)) in self.hit_map.pack_cards.iter().enumerate() {
+                        if rect.contains(pos) {
+                            if let Some(ref mut pack) = self.pack_opening {
+                                pack.focus_bar = false;
+                                pack.card_cursor = local_i;
+                            }
+                            return;
+                        }
+                    }
+                }
+                MouseEventKind::Down(MouseButton::Left) => {
+                    if self.pack_opening.as_ref().is_some_and(|p| p.is_tearing()) {
+                        if let Some(ref mut pack) = self.pack_opening {
+                            pack.skip_tear();
+                        }
+                        return;
+                    }
+                    for (idx, rect) in self.hit_map.pack_btns.iter().enumerate() {
+                        if rect.contains(pos) {
+                            if let Some(ref mut pack) = self.pack_opening {
+                                pack.focus_bar = true;
+                                pack.btn_cursor = idx.min(2);
+                            }
+                            self.execute_pack_bar_button(idx);
+                            return;
+                        }
+                    }
+                    let speed = self.controls.anim_speed;
+                    for (local_i, &(global_i, rect)) in self.hit_map.pack_cards.iter().enumerate() {
+                        if rect.contains(pos) {
+                            if let Some(ref mut pack) = self.pack_opening {
+                                pack.focus_bar = false;
+                                pack.card_cursor = local_i;
+                                pack.flip_card(global_i, speed);
+                            }
+                            return;
+                        }
+                    }
+                }
+                MouseEventKind::Down(MouseButton::Right) => {
+                    self.on_pack_opening_action(InputAction::Cancel);
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.screen == ScreenMode::Tabletop && self.deck_tracker_open {
+            match mouse.kind {
+                MouseEventKind::ScrollUp => self.on_deck_tracker_action(InputAction::MoveUp),
+                MouseEventKind::ScrollDown => self.on_deck_tracker_action(InputAction::MoveDown),
+                MouseEventKind::Down(MouseButton::Right) => {
+                    self.toggle_deck_tracker();
+                }
+                MouseEventKind::Down(MouseButton::Left)
+                    if !self
+                        .hit_map
+                        .deck_tracker_rect
+                        .is_some_and(|r| r.contains(pos)) =>
+                {
+                    self.toggle_deck_tracker();
+                }
+                _ => {}
+            }
+            return;
+        }
         if self.honor_reset_confirm_open {
             match mouse.kind {
                 MouseEventKind::Moved => {
@@ -201,6 +322,10 @@ impl App {
         match self.screen {
             ScreenMode::Title => match mouse.kind {
                 MouseEventKind::Moved => {
+                    self.hovered_title_locale = self
+                        .hit_map
+                        .title_btn_locale
+                        .is_some_and(|r| r.contains(pos));
                     for (idx, &(_, rect)) in self.hit_map.title_items.iter().enumerate() {
                         if rect.contains(pos) {
                             self.title_cursor = idx;
@@ -368,6 +493,18 @@ impl App {
                             }
                         }
                     } else {
+                        self.hovered_hub_tab = self
+                            .hit_map
+                            .hub_category_tabs
+                            .iter()
+                            .find(|(_, r)| r.contains(pos))
+                            .map(|(cat, _)| *cat);
+                        self.hovered_hub_mode_pill = self
+                            .hit_map
+                            .menu_btn_career_toggle
+                            .is_some_and(|r| r.contains(pos));
+                        self.hovered_hub_item = None;
+
                         if self.hit_map.menu_btn_start.is_some_and(|r| r.contains(pos)) {
                             self.hub_focus_bar = true;
                             self.hub_btn_cursor = 0;
@@ -406,6 +543,7 @@ impl App {
                         }
                         for (idx, &(_, rect)) in self.hit_map.menu_items.iter().enumerate() {
                             if rect.contains(pos) {
+                                self.hovered_hub_item = Some(idx);
                                 self.hub_focus_bar = false;
                                 self.hub_cursors[self.hub_category.index()] = idx;
                                 self.sync_menu_cursor_from_hub();
@@ -514,6 +652,17 @@ impl App {
                         {
                             self.carnival_select_focus_bar = true;
                             self.carnival_select_btn_cursor = 1;
+                        } else {
+                            let filtered = self.carnival_filtered_indices();
+                            for &(p_idx, rect) in &self.hit_map.carnival_rows {
+                                if rect.contains(pos)
+                                    && let Some(c) = filtered.iter().position(|&i| i == p_idx)
+                                {
+                                    self.carnival_select_focus_bar = false;
+                                    self.carnival_cursor = c;
+                                    break;
+                                }
+                            }
                         }
                     } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                         self.on_carnival_select_action(InputAction::Cancel);
@@ -558,6 +707,137 @@ impl App {
                 }
             }
             ScreenMode::Tour => {
+                if self.tour_view == TourViewMode::WorldMap {
+                    match mouse.kind {
+                        MouseEventKind::ScrollUp => {
+                            if self.hit_map.tour_map_rect.contains(pos) {
+                                self.tour_map_zoom_by(1.25);
+                            }
+                        }
+                        MouseEventKind::ScrollDown => {
+                            if self.hit_map.tour_map_rect.contains(pos) {
+                                self.tour_map_zoom_by(1.0 / 1.25);
+                            }
+                        }
+                        MouseEventKind::Moved => {
+                            for (idx, &(_, rect)) in self.hit_map.tour_map_btns.iter().enumerate() {
+                                if rect.contains(pos) {
+                                    self.tour_focus_bar = true;
+                                    self.tour_map_btn_cursor = idx;
+                                    return;
+                                }
+                            }
+                            if self.tour_map_drag_anchor.is_none() && !self.tour_map_manual_cam {
+                                let hovered = self
+                                    .hit_map
+                                    .tour_map_nodes
+                                    .iter()
+                                    .find(|h| h.visible && h.hit_rect.contains(pos))
+                                    .map(|h| h.node_idx);
+                                if let Some(node_idx) = hovered {
+                                    self.tour_focus_bar = false;
+                                    if self.tour_map_node_idx != node_idx {
+                                        self.select_tour_map_node(node_idx);
+                                    }
+                                }
+                            }
+                        }
+                        MouseEventKind::Down(MouseButton::Left) => {
+                            for (idx, &(action, rect)) in
+                                self.hit_map.tour_map_btns.iter().enumerate()
+                            {
+                                if rect.contains(pos) {
+                                    self.tour_map_drag_anchor = None;
+                                    self.tour_focus_bar = true;
+                                    self.tour_map_btn_cursor = idx;
+                                    self.execute_tour_map_button(action);
+                                    return;
+                                }
+                            }
+                            if self.hit_map.tour_map_rect.contains(pos) {
+                                let (cam_lon, cam_lat) = if self.tour_map_projection
+                                    == MapProjection::OrthographicGlobe
+                                {
+                                    (self.tour_globe_lon, self.tour_globe_lat)
+                                } else {
+                                    (self.tour_map_pan_lon, self.tour_map_pan_lat)
+                                };
+                                self.tour_map_drag_anchor =
+                                    Some((pos.x, pos.y, cam_lon, cam_lat, false));
+                            }
+                        }
+                        MouseEventKind::Drag(MouseButton::Left) => {
+                            if let Some((sx, sy, start_lon, start_lat, mut dragged)) =
+                                self.tour_map_drag_anchor
+                            {
+                                let dx_cells = f64::from(pos.x) - f64::from(sx);
+                                let dy_cells = f64::from(pos.y) - f64::from(sy);
+                                if !dragged && (dx_cells.abs() > 1.0 || dy_cells.abs() > 1.0) {
+                                    dragged = true;
+                                }
+                                if dragged {
+                                    self.tour_map_manual_cam = true;
+                                    self.tour_focus_bar = false;
+                                    self.tour_map_last_click_node = None;
+                                    if self.tour_map_projection == MapProjection::OrthographicGlobe
+                                    {
+                                        let (rx, ry) = self.hit_map.tour_map_globe_radii;
+                                        let rx_cells = (rx * 0.5).max(8.0);
+                                        let ry_cells = (ry * 0.5).max(4.0);
+                                        let dlon = -dx_cells * (180.0 / rx_cells);
+                                        let dlat = dy_cells * (150.0 / ry_cells);
+                                        self.tour_globe_lon = wrap_lon(start_lon + dlon);
+                                        self.tour_globe_lat = (start_lat + dlat).clamp(-82.0, 82.0);
+                                        self.tour_globe_target_lon = self.tour_globe_lon;
+                                        self.tour_globe_target_lat = self.tour_globe_lat;
+                                    } else {
+                                        let map_w = self.hit_map.tour_map_rect.width.max(16) as f64;
+                                        let map_h = self.hit_map.tour_map_rect.height.max(8) as f64;
+                                        let dlon =
+                                            -(dx_cells / map_w) * (360.0 / self.tour_map_zoom);
+                                        let dlat =
+                                            (dy_cells / map_h) * (170.0 / self.tour_map_zoom);
+                                        self.tour_map_pan_lon = wrap_lon(start_lon + dlon);
+                                        self.tour_map_pan_lat =
+                                            (start_lat + dlat).clamp(-65.0, 65.0);
+                                    }
+                                }
+                                self.tour_map_drag_anchor =
+                                    Some((sx, sy, start_lon, start_lat, dragged));
+                            }
+                        }
+                        MouseEventKind::Up(MouseButton::Left) => {
+                            if let Some((_, _, _, _, dragged)) = self.tour_map_drag_anchor.take()
+                                && !dragged
+                            {
+                                let clicked = self
+                                    .hit_map
+                                    .tour_map_nodes
+                                    .iter()
+                                    .find(|h| h.visible && h.hit_rect.contains(pos))
+                                    .map(|h| h.node_idx);
+                                if let Some(node_idx) = clicked {
+                                    self.tour_focus_bar = false;
+                                    if self.tour_map_last_click_node == Some(node_idx)
+                                        && self.tour_map_node_idx == node_idx
+                                    {
+                                        self.tour_map_last_click_node = None;
+                                        self.enter_tour_map_region();
+                                    } else {
+                                        self.select_tour_map_node(node_idx);
+                                        self.tour_map_last_click_node = Some(node_idx);
+                                    }
+                                }
+                            }
+                        }
+                        MouseEventKind::Down(MouseButton::Right) => {
+                            self.tour_map_drag_anchor = None;
+                            self.on_tour_action(InputAction::Cancel);
+                        }
+                        _ => {}
+                    }
+                    return;
+                }
                 if matches!(mouse.kind, MouseEventKind::Moved) {
                     if self.hit_map.tour_btn_start.is_some_and(|r| r.contains(pos)) {
                         self.tour_focus_bar = true;
@@ -572,6 +852,18 @@ impl App {
                     {
                         self.tour_focus_bar = true;
                         self.tour_btn_cursor = 2;
+                    } else {
+                        let filtered = self.tour_filtered_indices();
+                        for &(entry_idx, rect) in &self.hit_map.tour_rows {
+                            if rect.contains(pos)
+                                && let Some(c) = filtered.iter().position(|&i| i == entry_idx)
+                            {
+                                self.tour_focus_bar = false;
+                                self.tour_cursor = c;
+                                self.sync_tour_difficulty_default();
+                                break;
+                            }
+                        }
                     }
                 } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                     self.on_tour_action(InputAction::Cancel);
@@ -643,6 +935,14 @@ impl App {
                     {
                         self.tournament_focus_bar = true;
                         self.tournament_btn_cursor = 2;
+                    } else {
+                        for &(r_idx, rect) in &self.hit_map.tournament_rows {
+                            if rect.contains(pos) {
+                                self.tournament_focus_bar = false;
+                                self.tournament_cursor = r_idx;
+                                break;
+                            }
+                        }
                     }
                 } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                     self.on_tournament_action(InputAction::Cancel);
@@ -718,6 +1018,14 @@ impl App {
                     {
                         self.gold_saucer_focus_bar = true;
                         self.gold_saucer_btn_cursor = if has_sec { 2 } else { 1 };
+                    } else {
+                        for &(idx, rect) in &self.hit_map.gold_saucer_rows {
+                            if rect.contains(pos) {
+                                self.gold_saucer_focus_bar = false;
+                                self.gold_saucer_cursor = idx;
+                                break;
+                            }
+                        }
                     }
                 } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                     self.on_gold_saucer_action(InputAction::Cancel);
@@ -796,7 +1104,37 @@ impl App {
                 }
             }
             ScreenMode::Codex => {
+                if matches!(mouse.kind, MouseEventKind::Moved) {
+                    self.hovered_codex_synergy = None;
+                    for &(arch, rect) in &self.hit_map.codex_synergy_tabs {
+                        if rect.contains(pos) {
+                            self.hovered_codex_synergy = Some(arch);
+                            return;
+                        }
+                    }
+                    self.hovered_codex_btn =
+                        if self.hit_map.codex_btn_copy.is_some_and(|r| r.contains(pos)) {
+                            Some(0)
+                        } else if self
+                            .hit_map
+                            .codex_btn_import
+                            .is_some_and(|r| r.contains(pos))
+                        {
+                            Some(1)
+                        } else if self.hit_map.codex_btn_play.is_some_and(|r| r.contains(pos)) {
+                            Some(2)
+                        } else {
+                            None
+                        };
+                    return;
+                }
                 if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+                    for &(arch, rect) in &self.hit_map.codex_synergy_tabs {
+                        if rect.contains(pos) {
+                            self.set_codex_synergy(arch);
+                            return;
+                        }
+                    }
                     for &(target, rect) in &self.hit_map.collection_tabs {
                         if rect.contains(pos) {
                             match target {
@@ -934,6 +1272,14 @@ impl App {
                     {
                         self.daily_focus_bar = true;
                         self.daily_btn_cursor = 1;
+                    } else {
+                        for &(date, rect) in &self.hit_map.daily_rows {
+                            if rect.contains(pos) {
+                                self.daily_focus_bar = false;
+                                self.daily_selected_date = date;
+                                return;
+                            }
+                        }
                     }
                 } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                     self.on_daily_action(InputAction::Cancel);
@@ -1421,6 +1767,18 @@ impl App {
                             .is_some_and(|r| r.contains(pos))
                         {
                             self.finished_cursor = 2;
+                        } else if self
+                            .hit_map
+                            .finished_btn_share
+                            .is_some_and(|r| r.contains(pos))
+                        {
+                            self.finished_cursor = 3;
+                        } else if self
+                            .hit_map
+                            .finished_btn_pack
+                            .is_some_and(|r| r.contains(pos))
+                        {
+                            self.finished_cursor = 4;
                         }
                     } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
                         if self
@@ -1448,6 +1806,24 @@ impl App {
                         {
                             self.finished_cursor = 2;
                             self.execute_finished_button(2);
+                            return;
+                        }
+                        if self
+                            .hit_map
+                            .finished_btn_share
+                            .is_some_and(|r| r.contains(pos))
+                        {
+                            self.finished_cursor = 3;
+                            self.execute_finished_button(3);
+                            return;
+                        }
+                        if self
+                            .hit_map
+                            .finished_btn_pack
+                            .is_some_and(|r| r.contains(pos))
+                        {
+                            self.finished_cursor = 4;
+                            self.execute_finished_button(4);
                         }
                     } else if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right)) {
                         self.on_finished_action(InputAction::Cancel);

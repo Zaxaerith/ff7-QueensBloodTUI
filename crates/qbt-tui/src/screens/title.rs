@@ -163,15 +163,18 @@ fn render_stage_top_ornaments(frame: &mut Frame, app: &mut App, stage: Rect, th:
         let px = stage.x + stage.width - pill_w - 3;
         let pill_rect = Rect::new(px, top_y, pill_w, 1);
         app.hit_map.title_btn_locale = Some(pill_rect);
-        buf.set_string(
-            px,
-            top_y,
-            &lang_pill,
+        let pill_style = if app.hovered_title_locale {
+            Style::default()
+                .fg(th.panel_bg)
+                .bg(th.border_focus)
+                .add_modifier(Modifier::BOLD)
+        } else {
             Style::default()
                 .fg(th.accent)
                 .bg(th.panel_bg)
-                .add_modifier(Modifier::BOLD),
-        );
+                .add_modifier(Modifier::BOLD)
+        };
+        buf.set_string(px, top_y, &lang_pill, pill_style);
     }
 }
 
@@ -610,10 +613,10 @@ fn title_item_copy(
             };
             let sub = tr4(
                 app.locale,
-                "世界巡回 · 神罗号锦标赛 · 金碟游乐场 · 嘉年华 · 自由/轮抽",
-                "世界巡迴 · 神羅號錦標賽 · 金碟遊樂場 · 嘉年華 · 自由/輪抽",
+                "世界巡回 · 第八神罗丸锦标赛 · 金碟游乐场 · 嘉年华 · 自由/轮抽",
+                "世界巡迴 · 第八神羅丸錦標賽 · 金碟遊樂場 · 嘉年華 · 自由/輪抽",
                 "World Tour · Shinra-8 · Gold Saucer · Carnival · Free & Draft",
-                "ワールドツアー・神羅号大会・ゴールドソーサー・各種対戦",
+                "ワールドツアー・第八神羅丸大会・ゴールドソーサー・各種対戦",
             )
             .to_string();
             (label, badge, sub)
@@ -653,8 +656,8 @@ fn title_item_copy(
             let badge = format!("Lv.{} {}", rank.rank, rank.title(app.locale));
             let sub = tr4(
                 app.locale,
-                "猎血者 12 段位阶梯 · 九大区域征服进度 · 金碟奖牌墙",
-                "獵血者 12 段位階梯 · 九大區域征服進度 · 金碟獎牌牆",
+                "战血 12 段位阶梯 · 九大区域征服进度 · 金碟奖牌墙",
+                "戰血 12 段位階梯 · 九大區域征服進度 · 金碟獎牌牆",
                 "12 Blood Hunter Ranks · 9 Regions · Gold Saucer Trophy Hall",
                 "バウター12階級・全9エリア制覇状況・サバイバルメダル",
             )
@@ -1091,25 +1094,25 @@ fn render_title_footer(frame: &mut Frame, app: &App, area: Rect, th: &ThemePalet
     } else if area.width >= 96 {
         match app.locale {
             Locale::ZhCn => format!(
-                " {} 选择   {} 确认   [L] 语言   {} 设置   [Q] 退出",
+                " {} 选择   {} 确认   [T] 主题   [M] 图形   [L] 语言   {} 设置   [Q] 退出",
                 g.dir_ud(),
                 g.confirm(),
                 g.controls()
             ),
             Locale::ZhTw => format!(
-                " {} 選擇   {} 確認   [L] 語言   {} 設定   [Q] 退出",
+                " {} 選擇   {} 確認   [T] 主題   [M] 圖形   [L] 語言   {} 設定   [Q] 退出",
                 g.dir_ud(),
                 g.confirm(),
                 g.controls()
             ),
             Locale::En => format!(
-                " {} Select   {} Confirm   [L] Language   {} Settings   [Q] Quit",
+                " {} Select   {} Confirm   [T] Theme   [M] Mode   [L] Lang   {} Settings   [Q] Quit",
                 g.dir_ud(),
                 g.confirm(),
                 g.controls()
             ),
             Locale::Ja => format!(
-                " {} 選択   {} 決定   [L] 言語   {} 設定   [Q] 終了",
+                " {} 選択   {} 決定   [T] テーマ   [M] 描画   [L] 言語   {} 設定   [Q] 終了",
                 g.dir_ud(),
                 g.confirm(),
                 g.controls()
@@ -1186,10 +1189,10 @@ fn resumable_badge(app: &App) -> Option<String> {
         return Some(
             tr4(
                 app.locale,
-                "可续打：神罗号",
-                "可續打：神羅號",
+                "可续打：神罗丸",
+                "可續打：神羅丸",
                 "Resume: Shinra-8",
-                "再開可：神羅号",
+                "再開可：神羅丸",
             )
             .to_string(),
         );

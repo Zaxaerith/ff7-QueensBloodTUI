@@ -12,6 +12,7 @@
 use crate::input::ControlConfig;
 use crate::renderer::halfblock::{BackdropMode, GraphicsMode};
 use crate::theme::ThemeId;
+use crate::widgets::world_map::MapProjection;
 use qbt_core::{
     CardId, CareerProgress, ChallengerDifficulty, DailyMedal, DraftSession, Locale, Player, Replay,
     SavedSurvival, SavedTournament, TUTORIAL_LESSON_COUNT, WorkshopDraft,
@@ -151,6 +152,9 @@ pub struct SaveData {
     /// Persisted retro terminal color theme (`--theme` / `[K]` settings).
     #[serde(default)]
     pub theme: ThemeId,
+    /// Persisted Gaia World Map GIS projection preference (`[J]` on World Tour map).
+    #[serde(default)]
+    pub map_projection: MapProjection,
     /// Local offline Daily Challenge completion records keyed by `YYYYMMDD`.
     #[serde(default)]
     pub daily_records: BTreeMap<u32, DailyRecord>,
@@ -265,6 +269,7 @@ impl Default for SaveData {
             graphics: GraphicsMode::default(),
             backdrop: BackdropMode::default(),
             theme: ThemeId::default(),
+            map_projection: MapProjection::default(),
             daily_records: BTreeMap::new(),
             active_draft: None,
             draft_stats: DraftStats::default(),
@@ -500,6 +505,11 @@ impl SaveStore {
 
     pub fn set_theme(&mut self, theme: ThemeId) {
         self.data.theme = theme;
+        let _ = self.save();
+    }
+
+    pub fn set_map_projection(&mut self, projection: MapProjection) {
+        self.data.map_projection = projection;
         let _ = self.save();
     }
 
@@ -1111,6 +1121,41 @@ mod tests {
         assert!(reloaded2.last_error.is_none());
         assert_eq!(reloaded2.tutorial_completed_count(), TUTORIAL_LESSON_COUNT);
         assert!(reloaded2.is_tutorial_all_completed());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn storage_persists_map_projection_and_compat_with_legacy_save() {
+        let dir = unique_temp_dir("map_projection");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // 1. Legacy save.v1.json without `map_projection` defaults cleanly to Mercator
+        let legacy_json = serde_json::json!({
+            "schema_version": 1,
+            "custom_deck": [],
+            "cleared_puzzles": [],
+            "defeated_challengers": [],
+            "recent_replays": []
+        });
+        fs::write(
+            dir.join(SAVE_FILE_NAME),
+            serde_json::to_string_pretty(&legacy_json).unwrap(),
+        )
+        .unwrap();
+
+        let mut store = SaveStore::load(Some(dir.clone()));
+        assert!(store.last_error.is_none());
+        assert_eq!(store.data.map_projection, MapProjection::Mercator);
+
+        // 2. Round-trip every projection variant to disk
+        for proj in MapProjection::ALL {
+            store.set_map_projection(proj);
+            let reloaded = SaveStore::load(Some(dir.clone()));
+            assert!(reloaded.last_error.is_none());
+            assert_eq!(reloaded.data.map_projection, proj);
+        }
 
         let _ = fs::remove_dir_all(&dir);
     }

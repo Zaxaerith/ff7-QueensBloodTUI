@@ -326,6 +326,10 @@ impl AnimSpeed {
     }
 }
 
+fn default_pass_confirm_enabled() -> bool {
+    true
+}
+
 /// Persistent user control & presentation settings stored inside `save.v1.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ControlConfig {
@@ -339,6 +343,9 @@ pub struct ControlConfig {
     pub swap_confirm_cancel: bool,
     #[serde(default)]
     pub anim_speed: AnimSpeed,
+    /// Require two-step confirmation before committing PASS in regular matches (GWT anti-misclick).
+    #[serde(default = "default_pass_confirm_enabled")]
+    pub pass_confirm_enabled: bool,
 }
 
 impl Default for ControlConfig {
@@ -349,6 +356,7 @@ impl Default for ControlConfig {
             prompt_style: GamepadPromptStyle::Auto,
             swap_confirm_cancel: false,
             anim_speed: AnimSpeed::Normal,
+            pass_confirm_enabled: default_pass_confirm_enabled(),
         }
     }
 }

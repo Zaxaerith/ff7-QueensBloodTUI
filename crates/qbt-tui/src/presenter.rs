@@ -57,12 +57,14 @@ pub struct BannerSpec {
     pub accent: Color,
 }
 
-/// Read-only view of lane-by-lane end-of-match scoring animation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Read-only view of lane-by-lane end-of-match scoring animation with ease-out rolling counters.
+#[derive(Debug, Clone, PartialEq)]
 pub struct LaneScoringView {
     pub active_lane: Option<usize>,
     pub revealed_lanes: usize,
     pub revealed_totals: [i64; 2],
+    pub display_totals: [i64; 2],
+    pub roll_progress: f64,
     pub breakdown: ScoreBreakdown,
 }
 
@@ -130,12 +132,15 @@ pub enum PresentationPhase {
     LaneScoring {
         breakdown: ScoreBreakdown,
         lane: usize,
+        prev_totals: [i64; 2],
         revealed_totals: [i64; 2],
         remaining_ms: u64,
+        total_ms: u64,
     },
     TotalTally {
         breakdown: ScoreBreakdown,
         remaining_ms: u64,
+        total_ms: u64,
     },
 }
 
@@ -312,6 +317,7 @@ impl MatchPresenter {
                 self.phase = PresentationPhase::TotalTally {
                     breakdown: b,
                     remaining_ms: 0,
+                    total_ms: 0,
                 };
                 self.tick(Duration::ZERO, speed)
             }
@@ -327,6 +333,7 @@ impl MatchPresenter {
                 self.phase = PresentationPhase::TotalTally {
                     breakdown: b,
                     remaining_ms: 0,
+                    total_ms: 0,
                 };
                 self.tick(Duration::ZERO, speed)
             }
@@ -502,11 +509,14 @@ impl MatchPresenter {
                 if consume(remaining_ms, dt_ms) {
                     let b = breakdown.clone();
                     let lane0 = lane_awarded_points(&b, 0);
+                    let dur = speed.scale_ms(LANE_SCORE_MS);
                     self.phase = PresentationPhase::LaneScoring {
                         breakdown: b,
                         lane: 0,
+                        prev_totals: [0, 0],
                         revealed_totals: lane0,
-                        remaining_ms: speed.scale_ms(LANE_SCORE_MS),
+                        remaining_ms: dur,
+                        total_ms: dur,
                     };
                 }
                 None
@@ -514,21 +524,28 @@ impl MatchPresenter {
             PresentationPhase::LaneScoring {
                 breakdown,
                 lane,
+                prev_totals,
                 revealed_totals,
                 remaining_ms,
+                total_ms,
             } => {
                 if consume(remaining_ms, dt_ms) {
                     if *lane + 1 < ROWS {
                         *lane += 1;
+                        *prev_totals = *revealed_totals;
                         let add = lane_awarded_points(breakdown, *lane);
                         revealed_totals[0] += add[0];
                         revealed_totals[1] += add[1];
-                        *remaining_ms = speed.scale_ms(LANE_SCORE_MS);
+                        let dur = speed.scale_ms(LANE_SCORE_MS);
+                        *remaining_ms = dur;
+                        *total_ms = dur;
                     } else {
                         let b = breakdown.clone();
+                        let dur = speed.scale_ms(TOTAL_TALLY_MS);
                         self.phase = PresentationPhase::TotalTally {
                             breakdown: b,
-                            remaining_ms: speed.scale_ms(TOTAL_TALLY_MS),
+                            remaining_ms: dur,
+                            total_ms: dur,
                         };
                     }
                 }
@@ -590,20 +607,48 @@ impl MatchPresenter {
             PresentationPhase::LaneScoring {
                 breakdown,
                 lane,
+                prev_totals,
                 revealed_totals,
-                ..
-            } => Some(LaneScoringView {
-                active_lane: Some(*lane),
-                revealed_lanes: *lane + 1,
-                revealed_totals: *revealed_totals,
-                breakdown: breakdown.clone(),
-            }),
-            PresentationPhase::TotalTally { breakdown, .. } => Some(LaneScoringView {
-                active_lane: None,
-                revealed_lanes: ROWS,
-                revealed_totals: breakdown.scores,
-                breakdown: breakdown.clone(),
-            }),
+                remaining_ms,
+                total_ms,
+            } => {
+                let progress = if *total_ms == 0 {
+                    1.0
+                } else {
+                    1.0 - (*remaining_ms as f64 / *total_ms as f64).clamp(0.0, 1.0)
+                };
+                let display_totals = [
+                    crate::widgets::fx::ease_out_i64(prev_totals[0], revealed_totals[0], progress),
+                    crate::widgets::fx::ease_out_i64(prev_totals[1], revealed_totals[1], progress),
+                ];
+                Some(LaneScoringView {
+                    active_lane: Some(*lane),
+                    revealed_lanes: *lane + 1,
+                    revealed_totals: *revealed_totals,
+                    display_totals,
+                    roll_progress: progress,
+                    breakdown: breakdown.clone(),
+                })
+            }
+            PresentationPhase::TotalTally {
+                breakdown,
+                remaining_ms,
+                total_ms,
+            } => {
+                let progress = if *total_ms == 0 {
+                    1.0
+                } else {
+                    1.0 - (*remaining_ms as f64 / *total_ms as f64).clamp(0.0, 1.0)
+                };
+                Some(LaneScoringView {
+                    active_lane: None,
+                    revealed_lanes: ROWS,
+                    revealed_totals: breakdown.scores,
+                    display_totals: breakdown.scores,
+                    roll_progress: progress,
+                    breakdown: breakdown.clone(),
+                })
+            }
             _ => None,
         }
     }
@@ -728,25 +773,38 @@ impl MatchPresenter {
             PresentationPhase::LaneScoring {
                 breakdown,
                 lane,
+                prev_totals,
                 revealed_totals,
-                ..
+                remaining_ms,
+                total_ms,
             } => {
+                let progress = if *total_ms == 0 {
+                    1.0
+                } else {
+                    1.0 - (*remaining_ms as f64 / *total_ms as f64).clamp(0.0, 1.0)
+                };
+                let roll_p1 =
+                    crate::widgets::fx::ease_out_i64(prev_totals[0], revealed_totals[0], progress);
+                let roll_p2 =
+                    crate::widgets::fx::ease_out_i64(prev_totals[1], revealed_totals[1], progress);
                 let r = *lane;
                 let p1 = breakdown.rows[r][0];
                 let p2 = breakdown.rows[r][1];
                 let verdict = if p1 > p2 {
+                    let disp = crate::widgets::fx::ease_out_i64(0, p1, progress);
                     match locale {
-                        Locale::ZhCn => format!("L{} 结算：P1 +{p1} 获胜！（对手 → 0）", r + 1),
-                        Locale::ZhTw => format!("L{} 結算：P1 +{p1} 獲勝！（對手 → 0）", r + 1),
-                        Locale::En => format!("Lane {}: P1 +{p1} WINS! (Opp -> 0)", r + 1),
-                        Locale::Ja => format!("L{} 集計：P1 +{p1} 勝利！（相手 → 0）", r + 1),
+                        Locale::ZhCn => format!("L{} 结算：P1 +{disp} 获胜！（对手 → 0）", r + 1),
+                        Locale::ZhTw => format!("L{} 結算：P1 +{disp} 獲勝！（對手 → 0）", r + 1),
+                        Locale::En => format!("Lane {}: P1 +{disp} WINS! (Opp -> 0)", r + 1),
+                        Locale::Ja => format!("L{} 集計：P1 +{disp} 勝利！（相手 → 0）", r + 1),
                     }
                 } else if p2 > p1 {
+                    let disp = crate::widgets::fx::ease_out_i64(0, p2, progress);
                     match locale {
-                        Locale::ZhCn => format!("L{} 结算：对手 +{p2} 获胜！（P1 → 0）", r + 1),
-                        Locale::ZhTw => format!("L{} 結算：對手 +{p2} 獲勝！（P1 → 0）", r + 1),
-                        Locale::En => format!("Lane {}: OPP +{p2} WINS! (P1 -> 0)", r + 1),
-                        Locale::Ja => format!("L{} 集計：相手 +{p2} 勝利！（P1 → 0）", r + 1),
+                        Locale::ZhCn => format!("L{} 结算：对手 +{disp} 获胜！（P1 → 0）", r + 1),
+                        Locale::ZhTw => format!("L{} 結算：對手 +{disp} 獲勝！（P1 → 0）", r + 1),
+                        Locale::En => format!("Lane {}: OPP +{disp} WINS! (P1 -> 0)", r + 1),
+                        Locale::Ja => format!("L{} 集計：相手 +{disp} 勝利！（P1 → 0）", r + 1),
                     }
                 } else {
                     match locale {
@@ -767,8 +825,8 @@ impl MatchPresenter {
                             "Running Total",
                             "累計スコア"
                         ),
-                        revealed_totals[0],
-                        revealed_totals[1]
+                        roll_p1,
+                        roll_p2
                     ),
                     accent: if p1 > p2 {
                         Color::LightGreen

@@ -189,8 +189,8 @@ fn render_tournament_header(
         title: cat.name(app.locale),
         frame_title: tr4(
             app.locale,
-            " QUEEN'S BLOOD · 第八神罗号锦标赛 (5+1) ",
-            " QUEEN'S BLOOD · 第八神羅號錦標賽 (5+1) ",
+            " QUEEN'S BLOOD · 第八神罗丸锦标赛 (5+1) ",
+            " QUEEN'S BLOOD · 第八神羅丸錦標賽 (5+1) ",
             " QUEEN'S BLOOD · Shinra-8 Tournament (5+1) ",
             " QUEEN'S BLOOD · 第八神羅丸大会 (5+1) ",
         ),
@@ -455,8 +455,8 @@ fn render_round_dossier(
     let extra_note = if other_rewards.is_empty() {
         tr4(
             app.locale,
-            "第八神罗号 5 轮淘汰赛夺冠限定奖励 · 夺冠解锁红十三特别表演赛",
-            "第八神羅號 5 輪淘汰賽奪冠限定獎勵 · 奪冠解鎖紅十三特別表演賽",
+            "第八神罗丸 5 轮淘汰赛夺冠限定奖励 · 夺冠解锁红十三特别表演赛",
+            "第八神羅丸 5 輪淘汰賽奪冠限定獎勵 · 奪冠解鎖紅十三特別表演賽",
             "Shinra-8 Championship Reward · Unlocks Red XIII Exhibition",
             "第八神羅丸トーナメント優勝報酬・レッドXIII特別戦解放",
         )

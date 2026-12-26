@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod challengers;
 pub mod daily;
 pub mod deck_code;
+pub mod deck_insights;
 pub mod draft;
 pub mod engine;
 pub mod gold_saucer;
@@ -22,6 +23,7 @@ pub mod survival;
 pub mod tournament;
 pub mod tutorial;
 pub mod workshop;
+pub mod world_map;
 
 #[cfg(test)]
 mod tests;
@@ -74,6 +76,11 @@ pub use deck_code::{
     decode_deck_code_with_catalog, derived_tokens_for_card, derived_tokens_for_card_with_catalog,
     encode_deck_code, encode_deck_code_with_catalog, parent_cards_for_token,
     parent_cards_for_token_with_catalog,
+};
+pub use deck_insights::{
+    DeckHealthReport, DeckHealthWarning, MatchShareCardInput, OwnDeckTrackerReport,
+    RemainingDeckEntry, SynergyArchetype, analyze_deck_synergy, card_matches_synergy,
+    card_synergy_tags, format_match_share_card, track_own_remaining_deck,
 };
 pub use draft::{
     DRAFT_CHOICES_PER_PICK, DRAFT_DECK_SIZE, DRAFT_MAX_LOSSES, DRAFT_SCHEMA_VERSION,
@@ -147,4 +154,10 @@ pub use workshop::{
     ValidatedWorkshopPuzzle, WORKSHOP_CUSTOM_PUZZLE_ID, WORKSHOP_SCHEMA_VERSION, WorkshopDraft,
     WorkshopError, WorkshopIssue, WorkshopIssueCode, WorkshopIssueSeverity, WorkshopReadiness,
     WorkshopSolveReport, WorkshopSolveStatus, WorkshopTile, WorkshopValidationReport,
+};
+pub use world_map::{
+    GAIA_MAP_DEFAULT_HEIGHT, GAIA_MAP_DEFAULT_SHADE, GAIA_MAP_DEFAULT_WIDTH, GAIA_MAP_MAX_SHADE,
+    GAIA_MAP_MIN_SCHEMA_VERSION, GAIA_MAP_NODE_COUNT, GAIA_MAP_SCHEMA_VERSION, GaiaBiome,
+    GaiaLandmarkMode, GaiaMapCatalog, GaiaMapNode, GaiaMapRoute, GaiaRouteKind, WorldMapError,
+    decode_rle_row, decode_shade_rle_row,
 };

@@ -23,8 +23,9 @@ use crate::screens::{
     carnival::{CarnivalChapterFilter, CarnivalPlayState, CarnivalView},
     controls_modal::{
         CONTROLS_MODAL_ANIM_ROW, CONTROLS_MODAL_BACKDROP_ROW, CONTROLS_MODAL_GRAPHICS_ROW,
-        CONTROLS_MODAL_LOCALE_ROW, CONTROLS_MODAL_PROMPT_ROW, CONTROLS_MODAL_REBIND_START,
-        CONTROLS_MODAL_ROWS, CONTROLS_MODAL_SWAP_ROW, CONTROLS_MODAL_THEME_ROW,
+        CONTROLS_MODAL_LOCALE_ROW, CONTROLS_MODAL_PASS_CONFIRM_ROW, CONTROLS_MODAL_PROMPT_ROW,
+        CONTROLS_MODAL_REBIND_START, CONTROLS_MODAL_ROWS, CONTROLS_MODAL_SWAP_ROW,
+        CONTROLS_MODAL_THEME_ROW,
     },
     daily::{shift_yyyymmdd, today_yyyymmdd},
     tour::{
@@ -38,7 +39,16 @@ use crate::storage::{
     WORKSHOP_DRAFT_SLOTS,
 };
 use crate::theme::ThemeId;
-use crate::widgets::{cost_label, format_osc52_clipboard, tr, tr4};
+use crate::widgets::{
+    cost_label, format_osc52_clipboard,
+    fx::{BanterTrigger, BattleFxState, compose_reactive_banter},
+    pack_opening::PackOpeningState,
+    tr, tr4,
+    world_map::{
+        DEFAULT_CELL_ASPECT, MAP_ZOOM_MAX, MAP_ZOOM_MIN, MapProjection, WorldMapNodeHit,
+        spatial_neighbor_on_screen, wrap_lon,
+    },
+};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use qbt_ai::{
     AnalysisOptions, BotAction, BotDifficulty, BotOptions, BotStrategy, ReplayAnalysis,
@@ -50,23 +60,24 @@ use qbt_core::{
     BanterCatalog, BloodRankInfo, BotView, COLS, CardCatalog, CardDef, CardId, CardUnlockDelta,
     CardUnlockSource, CareerCatalog, CareerCollection, CareerDeckValidation, CareerProgress,
     CareerUnlockKind, ChallengerCatalog, ChallengerDifficulty, Command, DECK_SIZE,
-    DEFAULT_PUZZLE_SOLVER_MAX_STATES, DailyMedal, DraftPhase, DraftSession, DraftStatus, Game,
-    GoldSaucerCatalog, Locale, MovePreview, OPENING_HAND_SIZE, Phase, Placement, Player,
-    PuzzleCatalog, PuzzleDefinition, PuzzleMove, PuzzleStatus, ROWS, Rarity, Replay,
-    ReplayTimeline, RulesVersion, SHADOWBLOOD_QUEEN_CARD_ID, SurvivalMedal, SurvivalSession,
-    SurvivalStatus, TUTORIAL_LESSON_COUNT, TimelineFrame, TournamentCatalog, TournamentSession,
-    TournamentStatus, TutorialExpectedAction, WorkshopDraft, WorkshopSolveStatus, blood_rank_info,
-    card_by_id, compute_career_collection, create_boss_opening_position_with_catalog,
+    DEFAULT_PUZZLE_SOLVER_MAX_STATES, DailyMedal, DraftPhase, DraftSession, DraftStatus,
+    GaiaLandmarkMode, GaiaMapCatalog, Game, GoldSaucerCatalog, Locale, MatchShareCardInput,
+    MovePreview, OPENING_HAND_SIZE, Phase, Placement, Player, PuzzleCatalog, PuzzleDefinition,
+    PuzzleMove, PuzzleStatus, ROWS, Rarity, Replay, ReplayTimeline, RulesVersion,
+    SHADOWBLOOD_QUEEN_CARD_ID, SurvivalMedal, SurvivalSession, SurvivalStatus, SynergyArchetype,
+    TUTORIAL_LESSON_COUNT, TimelineFrame, TournamentCatalog, TournamentSession, TournamentStatus,
+    TutorialExpectedAction, WorkshopDraft, WorkshopSolveStatus, blood_rank_info, card_by_id,
+    card_matches_synergy, compute_career_collection, create_boss_opening_position_with_catalog,
     create_daily_recorded_game_with_catalog, create_game_with_catalog,
     create_gold_saucer_recorded_game_with_catalog, create_position_with_catalog,
     decode_deck_code_with_catalog, decode_puzzle_code_with_catalog,
     derived_tokens_for_card_with_catalog, diff_newly_unlocked_cards, encode_deck_code_with_catalog,
     encode_puzzle_code_with_catalog, evaluate_daily_medal, export_position, format_daily_date,
-    generate_daily_challenge, is_boss_unlocked, is_region_unlocked, legal_moves_with_catalog,
-    localized_card_name, mulligan, observe_game, parent_cards_for_token_with_catalog,
-    pass_with_catalog, play_with_catalog, score_breakdown_with_catalog,
-    simulate_move_preview_with_catalog, validate_career_deck, validate_deck,
-    verify_puzzle_solvable,
+    format_match_share_card, generate_daily_challenge, is_boss_unlocked, is_region_unlocked,
+    legal_moves_with_catalog, localized_card_name, mulligan, observe_game,
+    parent_cards_for_token_with_catalog, pass_with_catalog, play_with_catalog,
+    score_breakdown_with_catalog, simulate_move_preview_with_catalog, track_own_remaining_deck,
+    validate_career_deck, validate_deck, verify_puzzle_solvable,
 };
 use ratatui::layout::{Position, Rect};
 use std::collections::HashMap;
@@ -198,6 +209,23 @@ pub enum GoldSaucerTab {
     Survival,
 }
 
+/// Dual view mode inside World Tour (`WorldMap` default <-> classic `RegionDossier` list).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TourViewMode {
+    #[default]
+    WorldMap,
+    RegionDossier,
+}
+
+/// Semantic button actions inside the Gaia World Map bottom `ButtonBar` (Contract 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TourMapButtonAction {
+    EnterRegion,
+    OpenLandmark(GaiaLandmarkMode),
+    CycleProjection,
+    SwitchToList,
+}
+
 /// Post-match career unlock, Blood Hunter rank-up, opponent banter, and mode-progression summary.
 #[derive(Debug, Clone, Default)]
 pub struct MatchRewardSummary {
@@ -252,14 +280,23 @@ pub enum ControlsCaptureMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseMenuOption {
     Resume,
+    DeckTracker,
     Restart,
     Controls,
     ReturnToMenu,
 }
 
 impl PauseMenuOption {
-    pub const ALL: [PauseMenuOption; 4] = [
+    pub const STANDARD: [PauseMenuOption; 4] = [
         PauseMenuOption::Resume,
+        PauseMenuOption::Restart,
+        PauseMenuOption::Controls,
+        PauseMenuOption::ReturnToMenu,
+    ];
+
+    pub const WITH_TRACKER: [PauseMenuOption; 5] = [
+        PauseMenuOption::Resume,
+        PauseMenuOption::DeckTracker,
         PauseMenuOption::Restart,
         PauseMenuOption::Controls,
         PauseMenuOption::ReturnToMenu,
@@ -759,7 +796,14 @@ pub struct UiHitMap {
     pub finished_btn_rematch: Option<Rect>,
     pub finished_btn_menu: Option<Rect>,
     pub finished_btn_replay: Option<Rect>,
+    pub finished_btn_share: Option<Rect>,
+    pub finished_btn_pack: Option<Rect>,
+    pub deck_tracker_rect: Option<Rect>,
+    pub pack_cards: Vec<(usize, Rect)>,
+    pub pack_btns: Vec<Rect>,
     pub pause_menu_rows: Vec<(usize, Rect)>,
+    pub pass_confirm_btn_ok: Option<Rect>,
+    pub pass_confirm_btn_cancel: Option<Rect>,
     pub controls_modal_rows: Vec<(usize, Rect)>,
     pub carnival_result_btns: Vec<Rect>,
     pub honor_btn_back: Option<Rect>,
@@ -767,6 +811,7 @@ pub struct UiHitMap {
     pub codex_catalog_rows: Vec<(CardId, Rect)>,
     pub codex_deck_rows: Vec<(CardId, Rect)>,
     pub codex_filter_tabs: Vec<(CodexFilter, Rect)>,
+    pub codex_synergy_tabs: Vec<(Option<SynergyArchetype>, Rect)>,
     pub codex_btn_play: Option<Rect>,
     pub codex_btn_copy: Option<Rect>,
     pub codex_btn_import: Option<Rect>,
@@ -783,6 +828,10 @@ pub struct UiHitMap {
     pub tour_btn_start: Option<Rect>,
     pub tour_btn_deck: Option<Rect>,
     pub tour_btn_edit_deck: Option<Rect>,
+    pub tour_map_nodes: Vec<WorldMapNodeHit>,
+    pub tour_map_btns: Vec<(TourMapButtonAction, Rect)>,
+    pub tour_map_rect: Rect,
+    pub tour_map_globe_radii: (f64, f64),
     pub replay_coach_moments: Vec<(usize, Rect)>,
     pub honor_btn_reset: Option<Rect>,
     pub honor_reset_btn_cancel: Option<Rect>,
@@ -828,13 +877,17 @@ pub struct App {
     pub backdrop: BackdropMode,
     pub theme: ThemeId,
 
-    // Ceremonial Title Screen & 3-Category Play Hub navigation
+    // Ceremonial Title Screen & 3-Category Play Hub navigation + mouse hover feedback
     pub title_cursor: usize,
+    pub hovered_title_locale: bool,
     pub ambient_elapsed_ms: u64,
     pub hub_category: HubCategory,
     pub hub_cursors: [usize; 3],
     pub hub_focus_bar: bool,
     pub hub_btn_cursor: usize,
+    pub hovered_hub_tab: Option<HubCategory>,
+    pub hovered_hub_mode_pill: bool,
+    pub hovered_hub_item: Option<usize>,
     pub collection_return_screen: ScreenMode,
     pub honor_return_screen: ScreenMode,
     pub menu_cursor: usize,
@@ -891,6 +944,20 @@ pub struct App {
     pub active_device: ActiveInputDevice,
     pub pause_menu_open: bool,
     pub pause_menu_cursor: usize,
+    pub pass_confirm_open: bool,
+    pub pass_confirm_cursor: usize,
+
+    // Wave 21B: Tabletop combat VFX, reactive opponent banter & Royal Booster Pack ceremony
+    pub battle_fx: BattleFxState,
+    pub pack_opening: Option<PackOpeningState>,
+    pub pack_ceremony_claimed: bool,
+
+    // Wave 22: Fair Own-Deck Tracker drawer, Match max chain & Share Card export
+    pub deck_tracker_open: bool,
+    pub deck_tracker_scroll: usize,
+    pub match_max_chain: usize,
+    pub last_share_card: Option<String>,
+    pub share_card_copied_feedback: bool,
 
     // Mulligan phase state (5 opening cards + bottom 2-button ButtonBar)
     pub mulligan_cursor: usize,
@@ -904,6 +971,9 @@ pub struct App {
 
     // Codex & 8-slot Deck Workshop state
     pub codex_filter: CodexFilter,
+    pub codex_synergy: Option<SynergyArchetype>,
+    pub hovered_codex_synergy: Option<Option<SynergyArchetype>>,
+    pub hovered_codex_btn: Option<usize>,
     pub codex_search: String,
     pub codex_input_mode: CodexInputMode,
     pub codex_import_buf: String,
@@ -953,7 +1023,22 @@ pub struct App {
     pub gold_saucer_btn_cursor: usize,
     pub survival_session: Option<SurvivalSession>,
 
-    // World Tour (33 challengers + Boss) state
+    // World Tour (Gaia World Map + 33 challengers & Boss dossier) state
+    pub cell_aspect: f64,
+    pub tour_view: TourViewMode,
+    pub tour_map_node_idx: usize,
+    pub tour_map_projection: MapProjection,
+    pub tour_map_btn_cursor: usize,
+    pub tour_map_zoom: f64,
+    pub tour_map_pan_lon: f64,
+    pub tour_map_pan_lat: f64,
+    pub tour_map_manual_cam: bool,
+    pub tour_map_drag_anchor: Option<(u16, u16, f64, f64, bool)>,
+    pub tour_globe_lon: f64,
+    pub tour_globe_lat: f64,
+    pub tour_globe_target_lon: f64,
+    pub tour_globe_target_lat: f64,
+    pub tour_map_last_click_node: Option<usize>,
     pub tour_region_idx: usize,
     pub tour_cursor: usize,
     pub tour_focus_bar: bool,
@@ -1128,6 +1213,12 @@ impl App {
         let graphics = storage.data.graphics;
         let backdrop = storage.data.backdrop;
         let theme = theme_override.unwrap_or(storage.data.theme);
+        let map_projection = storage.data.map_projection;
+        let (init_globe_lon, init_globe_lat) = GaiaMapCatalog::embedded()
+            .nodes()
+            .first()
+            .map(|n| (n.lon, n.lat))
+            .unwrap_or((66.2, 3.27));
         let game = Game::demo_showcase();
         let demo_replay = Replay::v2(&export_position(&game), RulesVersion::TurnDrawV1);
         let init_status = tr4(
@@ -1164,11 +1255,15 @@ impl App {
             backdrop,
             theme,
             title_cursor: 0,
+            hovered_title_locale: false,
             ambient_elapsed_ms: 0,
             hub_category: HubCategory::Story,
             hub_cursors: [1, 0, 0], // Default Story item = World Tour (or Tutorial if 0/5); Arcade = FreeBattle; Workshop = PuzzleWorkshop
             hub_focus_bar: false,
             hub_btn_cursor: 0,
+            hovered_hub_tab: None,
+            hovered_hub_mode_pill: false,
+            hovered_hub_item: None,
             collection_return_screen: ScreenMode::Title,
             honor_return_screen: ScreenMode::Title,
             menu_cursor: 0,
@@ -1217,6 +1312,16 @@ impl App {
             active_device: ActiveInputDevice::KeyboardMouse,
             pause_menu_open: false,
             pause_menu_cursor: 0,
+            pass_confirm_open: false,
+            pass_confirm_cursor: 0,
+            battle_fx: BattleFxState::new(),
+            pack_opening: None,
+            pack_ceremony_claimed: false,
+            deck_tracker_open: false,
+            deck_tracker_scroll: 0,
+            match_max_chain: 0,
+            last_share_card: None,
+            share_card_copied_feedback: false,
             mulligan_cursor: 0,
             mulligan_marks: [false; OPENING_HAND_SIZE],
             mulligan_focus_buttons: false,
@@ -1224,6 +1329,9 @@ impl App {
             show_finished_overlay: false,
             finished_cursor: 0,
             codex_filter: CodexFilter::All,
+            codex_synergy: None,
+            hovered_codex_synergy: None,
+            hovered_codex_btn: None,
             codex_search: String::new(),
             codex_input_mode: CodexInputMode::Normal,
             codex_import_buf: String::new(),
@@ -1262,6 +1370,21 @@ impl App {
             gold_saucer_focus_bar: false,
             gold_saucer_btn_cursor: 0,
             survival_session,
+            cell_aspect: DEFAULT_CELL_ASPECT,
+            tour_view: TourViewMode::WorldMap,
+            tour_map_node_idx: 0,
+            tour_map_projection: map_projection,
+            tour_map_btn_cursor: 0,
+            tour_map_zoom: 1.0,
+            tour_map_pan_lon: 0.0,
+            tour_map_pan_lat: 0.0,
+            tour_map_manual_cam: false,
+            tour_map_drag_anchor: None,
+            tour_globe_lon: init_globe_lon,
+            tour_globe_lat: init_globe_lat,
+            tour_globe_target_lon: init_globe_lon,
+            tour_globe_target_lat: init_globe_lat,
+            tour_map_last_click_node: None,
             tour_region_idx: 0,
             tour_cursor: 0,
             tour_focus_bar: false,
@@ -1608,14 +1731,14 @@ impl App {
                 }
             }
             CareerUnlockKind::Boss => match self.locale {
-                Locale::ZhCn => format!("{primary}击败终极Boss·血之女王"),
-                Locale::ZhTw => format!("{primary}擊敗終極Boss·血之女王"),
+                Locale::ZhCn => format!("{primary}击败终极Boss·黑红女王"),
+                Locale::ZhTw => format!("{primary}擊敗終極Boss·黑紅女王"),
                 Locale::En => format!("{primary}Defeat Shadowblood Queen"),
                 Locale::Ja => format!("{primary}ボス・シャドウブラッド・クイーン撃破"),
             },
             CareerUnlockKind::Tournament => match self.locale {
-                Locale::ZhCn => format!("{primary}第八神罗号锦标赛夺冠"),
-                Locale::ZhTw => format!("{primary}第八神羅號錦標賽奪冠"),
+                Locale::ZhCn => format!("{primary}第八神罗丸锦标赛夺冠"),
+                Locale::ZhTw => format!("{primary}第八神羅丸錦標賽奪冠"),
                 Locale::En => format!("{primary}Win Shinra-8 Tournament"),
                 Locale::Ja => format!("{primary}第八神羅丸トーナメント優勝"),
             },
@@ -2291,6 +2414,18 @@ impl App {
             self.on_pause_menu_action(action);
             return;
         }
+        if self.pass_confirm_open {
+            self.on_pass_confirm_action(action);
+            return;
+        }
+        if self.pack_opening.is_some() {
+            self.on_pack_opening_action(action);
+            return;
+        }
+        if self.screen == ScreenMode::Tabletop && self.deck_tracker_open {
+            self.on_deck_tracker_action(action);
+            return;
+        }
         if self.deck_picker_open {
             self.on_deck_picker_action(action);
             return;
@@ -2382,9 +2517,21 @@ impl App {
             return;
         }
 
-        // 3. Match pause confirmation menu
+        // 3. Match pause confirmation menu & PASS anti-misclick modal
         if self.pause_menu_open {
             self.on_pause_menu_key(key);
+            return;
+        }
+        if self.pass_confirm_open {
+            self.on_pass_confirm_key(key);
+            return;
+        }
+        if self.pack_opening.is_some() {
+            self.on_pack_opening_key(key);
+            return;
+        }
+        if self.screen == ScreenMode::Tabletop && self.deck_tracker_open {
+            self.on_deck_tracker_key(key);
             return;
         }
 
@@ -2408,6 +2555,18 @@ impl App {
         // 4. Open `[K]` Controls & Presentation modal globally
         if self.controls.is_open_controls_key(key) {
             self.open_controls_modal();
+            return;
+        }
+
+        // 4b. Tabletop Playing `[D]` toggles Fair Own-Deck Tracker before default WASD `d` = MoveRight
+        //     (still respects explicit user custom rebinds via `resolve_custom_rebound_key`).
+        if self.screen == ScreenMode::Tabletop
+            && self.game.phase == Phase::Playing
+            && self.hotseat_curtain.is_none()
+            && matches!(key.code, KeyCode::Char('d') | KeyCode::Char('D'))
+            && self.controls.resolve_custom_rebound_key(key).is_none()
+        {
+            self.toggle_deck_tracker();
             return;
         }
 
@@ -2472,7 +2631,11 @@ impl App {
                 return;
             }
             KeyCode::Char('m') | KeyCode::Char('M') => {
-                self.toggle_graphics();
+                if self.screen == ScreenMode::Tour {
+                    self.toggle_tour_view_mode();
+                } else {
+                    self.toggle_graphics();
+                }
                 return;
             }
             KeyCode::Char('b') | KeyCode::Char('B') => {
@@ -2496,6 +2659,33 @@ impl App {
                 return;
             }
             _ => {}
+        }
+
+        // 6b. World Map Shift+Arrow smooth camera rotation/pan without mouse
+        if self.screen == ScreenMode::Tour
+            && self.tour_view == TourViewMode::WorldMap
+            && key.modifiers.contains(KeyModifiers::SHIFT)
+        {
+            let step = (18.0 / self.tour_map_zoom).clamp(4.0, 20.0);
+            match key.code {
+                KeyCode::Left => {
+                    self.tour_map_nudge_camera(-step, 0.0);
+                    return;
+                }
+                KeyCode::Right => {
+                    self.tour_map_nudge_camera(step, 0.0);
+                    return;
+                }
+                KeyCode::Up => {
+                    self.tour_map_nudge_camera(0.0, step * 0.7);
+                    return;
+                }
+                KeyCode::Down => {
+                    self.tour_map_nudge_camera(0.0, -step * 0.7);
+                    return;
+                }
+                _ => {}
+            }
         }
 
         // 7. Standard non-letter navigation keys (`Up/Down/Left/Right/Enter/Space/Esc/Backspace/Tab`)

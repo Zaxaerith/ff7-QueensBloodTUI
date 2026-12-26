@@ -410,8 +410,14 @@ fn render_lane_score(
 
     if (is_scoring_row || is_revealed_row) && area.height >= 3 {
         if winning {
+            let shown = if is_scoring_row {
+                let p = scoring_view.map(|v| v.roll_progress).unwrap_or(1.0);
+                crate::widgets::fx::ease_out_i64(0, lane_powers[idx], p)
+            } else {
+                lane_powers[idx]
+            };
             lines.push(Line::from(Span::styled(
-                format!("+{}", lane_powers[idx]),
+                format!("+{shown}"),
                 Style::default()
                     .fg(th.border_focus)
                     .add_modifier(Modifier::BOLD),

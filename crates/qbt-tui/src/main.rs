@@ -237,6 +237,7 @@ fn main() -> io::Result<()> {
         opts.theme,
         opts.engine_p2,
     );
+    app.cell_aspect = widgets::world_map::detect_terminal_cell_aspect();
     if opts.start_gallery {
         app.open_gallery();
     } else if opts.start_demo {
@@ -302,7 +303,9 @@ fn run_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) ->
                         terminal_focused = true;
                         app.on_mouse(mouse);
                     }
-                    Event::Resize(_, _) => {}
+                    Event::Resize(_, _) => {
+                        app.cell_aspect = widgets::world_map::detect_terminal_cell_aspect();
+                    }
                     _ => {}
                 }
                 app.should_quit

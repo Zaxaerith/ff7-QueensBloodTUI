@@ -19,7 +19,6 @@ use ratatui::{
     style::{Color, Modifier, Style},
     widgets::{Block, BorderType, Borders},
 };
-use unicode_width::UnicodeWidthStr;
 
 /// Layout direction for a group of focusable buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,7 +111,7 @@ pub fn format_button_display(
     raw_label: &str,
     is_selected: bool,
     enabled: bool,
-    max_width: usize,
+    _max_width: usize,
     glyphs: &PromptGlyphs,
 ) -> String {
     let (kb_prefix, clean_label) = split_kb_prefix(raw_label);
@@ -150,14 +149,7 @@ pub fn format_button_display(
         }
         Some(tok) => {
             if is_selected && enabled {
-                let with_both = format!("▸ {} [{tok}] {clean_label}", glyphs.confirm());
-                if with_both.width() <= max_width {
-                    with_both
-                } else if glyphs.confirm() != "[Enter]" {
-                    format!("▸ {} {clean_label}", glyphs.confirm())
-                } else {
-                    format!("▸ [{tok}] {clean_label}")
-                }
+                format!("▸ {} {clean_label}", glyphs.confirm())
             } else {
                 format!("[{tok}] {clean_label}")
             }

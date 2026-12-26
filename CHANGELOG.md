@@ -2,6 +2,26 @@
 
 All notable changes to **Queen's Blood TUI (QBT)** are documented in this file.
 
+## [2.2.0] — 2026-12-26
+
+### Added & Upgraded — Gaia Multi-Projection World Map, Tabletop Game Juice & Strategy Insights (Wave 20–22)
+- **High-Resolution 4-Projection Interactive Gaia World Map (`qbt-core::world_map` + `widgets/world_map.rs`):**
+  - Embedded a compact `480×240` RLE biome + GaiaGIS elevation-relief catalog (`assets/data/gaia_map.v1.json`, zero binary images) with 10 pinned *FF7 Rebirth* World Tour regions and land/sea/boss routes.
+  - Built a native `2×2` Unicode Block Quadrant (`U+2580..U+259F`) renderer with 7 theme-specific biome palettes, automatic physical terminal `cell_aspect` calibration (`1:1` true-sphere globe), and **4 live GIS projections** (`[J]`): Classic Mercator, Equirectangular, Robinson Royal Atlas, and an interactive **3D Orthographic Gaia Globe**.
+  - Added full **mouse left-drag rotation/panning**, **scroll-wheel & `[+]`/`[-]` zoom (`1.0×`–`4.0×`)**, `[0]` camera reset, 2D spatial keyboard/gamepad navigation, Map ↔ List view toggle (`[M]`), and direct landmark launches (Kalm Tutorial, Shinra-8 Tournament, Costa del Sol Carnival, Corel Gold Saucer).
+- **Sister-Project UX & Play Hub Ergonomics Backport (Wave 21A):**
+  - Redesigned Play Hub (`screens/menu.rs`) with right-aligned status badges, a rich 3-section briefing + focus-responsive `32×32` showcase sprite, compact deck strip, a unified bottom `ButtonBar`, and live mouse hover highlights across tabs, mode pills, rows, and buttons.
+  - Added configurable **PASS safety confirmation modal** (`[K]` Settings: Confirm / Instant) displaying current lane totals and remaining hand cards before committing a pass.
+  - Hardened `renderer/halfblock.rs` strict boundary clipping to guarantee zero sprite border bleed across narrow slots, and completed another official *FF7 Rebirth* Chinese localization sweep (`科雷陆`, `尼福尔海姆`, `黑红女王`, `第八神罗丸`, `战血`, and calibrated challenger names).
+- **Tabletop Game-Juice FX, Royal Booster Pack Rip & Reactive Opponent Banter (`widgets/fx.rs`, Wave 21B):**
+  - Added zero-dependency frame-buffer tabletop effects strictly gated by `AnimSpeed`: floating `+N↑` / `-N↓` power deltas, card destruction dissolve particles, restrained 1-cell Legendary/Boss screen-shake & rim pulse, `CHAIN ×N!` combo badges, and smooth rolling end-of-match lane/total score counters.
+  - Added a **Royal Booster Pack Opening Ceremony** modal (rip animation + 3-card flip stage with `.px v2` pixel reveals and `★ NEW!` badges) when unlocking Career reward cards and regional packs.
+  - Added non-blocking **In-Match Reactive Opponent Banter** bubbles triggered by big chains, ace destructions, legendary summons, and clutch finishes.
+- **Fair Deck Tracker, Codex Synergy Lens & One-Click Match Share Card (`qbt-core::deck_insights`, Wave 22):**
+  - Added an in-match **`[D]` Fair Own-Deck Tracker** drawer showing unordered remaining deck counts and next-draw probabilities by card and rank (strictly never reveals draw order or opponent hidden cards; Hotseat-safe and Pause-Menu accessible for gamepad play).
+  - Added **`[Y]` 5-Archetype Synergy Lens** (`Destroy`, `Enhance`, `Enfeeble`, `Replace`, `Swarm`) derived purely from card AST abilities plus live deck-health curve diagnostics inside Deck Workshop (`screens/codex.rs`).
+  - Added a focusable **`Copy Match Card` (`[C]`)** action on the match settlement overlay exporting a 4-language, Contract-4-safe Unicode battle summary card (with 3×5 final board, lane scores, max chain, and MVP card) directly via OSC 52 clipboard.
+
 ## [2.0.1] — 2026-12-16
 
 ### Added & Improved — Dynamic Input Prompts, Terminal Focus Isolation & Kalm Polish (Wave 19)

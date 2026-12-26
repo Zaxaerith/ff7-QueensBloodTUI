@@ -14,9 +14,10 @@ use crate::widgets::{
     tr, tr4, truncate_ellipsis, truncate_width,
 };
 use qbt_core::{
-    CardId, DECK_SIZE, Locale, Placement, Player, Rarity, analyze_deck_curve_with_catalog,
-    card_unlock_sources, derived_tokens_for_card_with_catalog, encode_deck_code_with_catalog,
-    localized_placement_help, localized_rarity, parent_cards_for_token_with_catalog, validate_deck,
+    CardId, DECK_SIZE, Locale, Placement, Player, Rarity, SynergyArchetype,
+    analyze_deck_curve_with_catalog, analyze_deck_synergy, card_unlock_sources,
+    derived_tokens_for_card_with_catalog, encode_deck_code_with_catalog, localized_placement_help,
+    localized_rarity, parent_cards_for_token_with_catalog, validate_deck,
 };
 use ratatui::{
     Frame,
@@ -45,6 +46,7 @@ pub fn render_codex(frame: &mut Frame, app: &mut App, area: Rect) {
     app.hit_map.codex_catalog_rows.clear();
     app.hit_map.codex_deck_rows.clear();
     app.hit_map.codex_filter_tabs.clear();
+    app.hit_map.codex_synergy_tabs.clear();
     app.hit_map.codex_btn_play = None;
     app.hit_map.codex_btn_copy = None;
     app.hit_map.codex_btn_import = None;
@@ -124,13 +126,24 @@ fn render_codex_header(frame: &mut Frame, app: &mut App, area: Rect, compact: bo
         " ▸ Codex ",
         " ▸ 図鑑 ",
     );
-    let tab_gallery = tr4(
-        app.locale,
-        " 像素鉴赏台[G] ",
-        " 像素鑑賞台[G] ",
-        " Gallery[G] ",
-        " ギャラリー[G] ",
-    );
+    let gp_hdr = app.glyphs().is_gamepad();
+    let tab_gallery = if gp_hdr {
+        tr4(
+            app.locale,
+            " 像素鉴赏台 ",
+            " 像素鑑賞台 ",
+            " Gallery ",
+            " ギャラリー ",
+        )
+    } else {
+        tr4(
+            app.locale,
+            " [G]像素鉴赏台 ",
+            " [G]像素鑑賞台 ",
+            " [G]Gallery ",
+            " [G]ギャラリー ",
+        )
+    };
     let cw0 = (tab_codex.width() as u16).min(right_limit.saturating_sub(x));
     if cw0 > 0 {
         let r0 = Rect::new(x, y, cw0, 1);
@@ -337,21 +350,32 @@ fn render_catalog_pane(frame: &mut Frame, app: &mut App, area: Rect) {
         return;
     }
 
+    // Top 1-row clickable Synergy Lens strip (`[Y]` All / Destroy / Enhance / Enfeeble / Replace / Swarm)
+    let list_area = if inner.height >= 4 {
+        let syn_rect = Rect::new(inner.x, inner.y, inner.width, 1);
+        render_synergy_lens_bar(frame, app, syn_rect);
+        Rect::new(inner.x, inner.y + 1, inner.width, inner.height - 1)
+    } else {
+        inner
+    };
+
     if ids.is_empty() {
         frame.render_widget(
-            Paragraph::new(tr(
+            Paragraph::new(tr4(
                 app.locale,
-                "无匹配卡牌（按 [/] 或 [F] 重置筛选）",
-                "No matching cards ([/] or [F] to reset)",
+                "无匹配卡牌（按 [/]、[F] 或 [Y] 重置筛选）",
+                "無匹配卡牌（按 [/]、[F] 或 [Y] 重置篩選）",
+                "No matching cards ([/], [F], or [Y] to reset)",
+                "該当なし（[/]・[F]・[Y] で絞込解除）",
             ))
             .style(Style::default().fg(th.text_dim))
             .wrap(Wrap { trim: true }),
-            inner,
+            list_area,
         );
         return;
     }
 
-    let visible = inner.height as usize;
+    let visible = list_area.height as usize;
     let cursor = app.codex_catalog_cursor.min(ids.len() - 1);
     let scroll_start = if cursor >= visible {
         cursor + 1 - visible
@@ -371,8 +395,8 @@ fn render_catalog_pane(frame: &mut Frame, app: &mut App, area: Rect) {
         .take(visible)
         .enumerate()
     {
-        let y = inner.y + row_idx as u16;
-        let row_rect = Rect::new(inner.x, y, inner.width, 1);
+        let y = list_area.y + row_idx as u16;
+        let row_rect = Rect::new(list_area.x, y, list_area.width, 1);
         app.hit_map.codex_catalog_rows.push((card_id, row_rect));
 
         let Some(def) = app.card_def(card_id) else {
@@ -546,7 +570,7 @@ fn render_deck_builder_pane(frame: &mut Frame, app: &mut App, area: Rect, compac
     }
 
     let slot_bar_h: u16 = if inner.height >= 16 { 2 } else { 1 };
-    let curve_h: u16 = if compact { 5 } else { 6 };
+    let curve_h: u16 = if compact { 6 } else { 8 };
     let footer_h: u16 = if compact { 3 } else { 5 };
     let v = Layout::default()
         .direction(Direction::Vertical)
@@ -631,22 +655,29 @@ fn render_deck_builder_pane(frame: &mut Frame, app: &mut App, area: Rect, compac
         }
     }
 
-    // 2. Live Rank Curve Histogram (`analyze_deck_curve_with_catalog`)
+    // 2. Live Rank Curve Histogram + Real-Time 5-Archetype Synergy & Health Check
     let curve_block = Block::default()
         .borders(Borders::TOP)
         .border_style(Style::default().fg(th.border_subtle))
-        .title(tr(app.locale, " 等级曲线与均值 ", " Deck Curve "));
+        .title(tr4(
+            app.locale,
+            " 曲线与流派体检 ",
+            " 曲線與流派體檢 ",
+            " Curve & Synergy ",
+            " カーブ＆診断 ",
+        ));
     let c_inner = curve_block.inner(v[2]);
     frame.render_widget(curve_block, v[2]);
     if c_inner.height > 0 && c_inner.width > 0 {
         let curve = analyze_deck_curve_with_catalog(&deck_cards, app.catalog);
+        let health = analyze_deck_synergy(&deck_cards, app.catalog);
         let max_bar = (c_inner.width as usize).saturating_sub(22).clamp(4, 12);
         let bar = |cnt: usize| -> String {
             let filled = ((cnt * max_bar) / DECK_SIZE.max(1)).min(max_bar);
             let fill_ch = if cnt > 0 && filled == 0 { 1 } else { filled };
             format!("{}{}", "█".repeat(fill_ch), " ".repeat(max_bar - fill_ch))
         };
-        let curve_lines = vec![
+        let mut curve_lines = vec![
             Line::from(vec![
                 Span::styled("R1 ", Style::default().fg(th.positive)),
                 Span::styled(bar(curve.ranks.rank1), Style::default().fg(th.positive)),
@@ -709,6 +740,68 @@ fn render_deck_builder_pane(frame: &mut Frame, app: &mut App, area: Rect, compac
                 ),
             ]),
         ];
+
+        // Synergy badge + Health diagnostic line(s)
+        let arch_badge = match health.primary_archetype {
+            Some(arch) => {
+                let cnt = health.archetype_counts[arch.index()];
+                match app.locale {
+                    Locale::ZhCn => format!("流派: {} ({cnt})", arch.label(app.locale)),
+                    Locale::ZhTw => format!("流派: {} ({cnt})", arch.label(app.locale)),
+                    Locale::En => format!("Synergy: {} ({cnt})", arch.label(app.locale)),
+                    Locale::Ja => format!("軸: {} ({cnt})", arch.label(app.locale)),
+                }
+            }
+            None => tr4(
+                app.locale,
+                "流派: 待定",
+                "流派: 待定",
+                "Synergy: None",
+                "軸: 未定",
+            )
+            .to_string(),
+        };
+        let (health_txt, health_col) = if let Some(first_warn) = health.warnings.first() {
+            let more = if health.warnings.len() > 1 {
+                format!(" (+{})", health.warnings.len() - 1)
+            } else {
+                String::new()
+            };
+            (
+                format!("▲ {}{more}", first_warn.message(app.locale)),
+                th.border_focus,
+            )
+        } else {
+            (
+                tr4(
+                    app.locale,
+                    "✓ 曲线均衡 · 构筑健康",
+                    "✓ 曲線均衡 · 構築健康",
+                    "✓ Balanced Curve · Healthy",
+                    "✓ バランス良好・安定構築",
+                )
+                .to_string(),
+                th.positive,
+            )
+        };
+        if c_inner.height >= 6 {
+            curve_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(&arch_badge, c_inner.width as usize),
+                Style::default()
+                    .fg(th.accent_alt)
+                    .add_modifier(Modifier::BOLD),
+            )));
+            curve_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(&health_txt, c_inner.width as usize),
+                Style::default().fg(health_col).add_modifier(Modifier::BOLD),
+            )));
+        } else if c_inner.height >= 5 {
+            let combined = format!("{arch_badge} │ {health_txt}");
+            curve_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(&combined, c_inner.width as usize),
+                Style::default().fg(health_col).add_modifier(Modifier::BOLD),
+            )));
+        }
         frame.render_widget(Paragraph::new(curve_lines), c_inner);
     }
 
@@ -759,27 +852,142 @@ fn render_deck_builder_pane(frame: &mut Frame, app: &mut App, area: Rect, compac
         app.hit_map.codex_btn_play = Some(r_play);
 
         let play_color = if is_valid { th.positive } else { th.text_dim };
+        let gp = app.glyphs().is_gamepad();
+        let lbl_copy = if gp {
+            tr4(app.locale, "复制码", "複製碼", "Copy", "コピー")
+        } else {
+            tr4(app.locale, "[C]复制", "[C]複製", "[C]Copy", "[C]出力")
+        };
+        let lbl_imp = if gp {
+            tr4(app.locale, "导入码", "匯入碼", "Import", "読込")
+        } else {
+            tr4(app.locale, "[I]导入", "[I]匯入", "[I]Imp", "[I]読込")
+        };
+        let lbl_play = if gp {
+            tr4(app.locale, "开战", "開戰", "Play", "対戦")
+        } else {
+            tr4(app.locale, "[S]开战", "[S]開戰", "[S]Play", "[S]対戦")
+        };
         draw_codex_chip(
             frame,
             r_copy,
-            tr(app.locale, "[C]复制", "[C]Copy"),
-            th.accent_alt,
+            lbl_copy,
+            if app.hovered_codex_btn == Some(0) {
+                th.border_focus
+            } else {
+                th.accent_alt
+            },
             btn_h >= 3,
         );
         draw_codex_chip(
             frame,
             r_imp,
-            tr(app.locale, "[I]导入", "[I]Imp"),
-            th.accent,
+            lbl_imp,
+            if app.hovered_codex_btn == Some(1) {
+                th.border_focus
+            } else {
+                th.accent
+            },
             btn_h >= 3,
         );
         draw_codex_chip(
             frame,
             r_play,
-            tr(app.locale, "[S]开战", "[S]Play"),
-            play_color,
+            lbl_play,
+            if app.hovered_codex_btn == Some(2) {
+                th.border_focus
+            } else {
+                play_color
+            },
             btn_h >= 3,
         );
+    }
+}
+
+fn synergy_short_label(arch: Option<SynergyArchetype>, locale: Locale) -> &'static str {
+    match (arch, locale) {
+        (None, Locale::ZhCn) => "全部",
+        (None, Locale::ZhTw) => "全部",
+        (None, Locale::En) => "All",
+        (None, Locale::Ja) => "全",
+        (Some(SynergyArchetype::Destroy), Locale::ZhCn) => "摧毁",
+        (Some(SynergyArchetype::Destroy), Locale::ZhTw) => "摧毀",
+        (Some(SynergyArchetype::Destroy), Locale::En) => "Dst",
+        (Some(SynergyArchetype::Destroy), Locale::Ja) => "破壊",
+        (Some(SynergyArchetype::Enhance), Locale::ZhCn) => "强化",
+        (Some(SynergyArchetype::Enhance), Locale::ZhTw) => "強化",
+        (Some(SynergyArchetype::Enhance), Locale::En) => "Enh",
+        (Some(SynergyArchetype::Enhance), Locale::Ja) => "強化",
+        (Some(SynergyArchetype::Enfeeble), Locale::ZhCn) => "弱化",
+        (Some(SynergyArchetype::Enfeeble), Locale::ZhTw) => "弱化",
+        (Some(SynergyArchetype::Enfeeble), Locale::En) => "Enf",
+        (Some(SynergyArchetype::Enfeeble), Locale::Ja) => "弱体",
+        (Some(SynergyArchetype::Replace), Locale::ZhCn) => "替换",
+        (Some(SynergyArchetype::Replace), Locale::ZhTw) => "替換",
+        (Some(SynergyArchetype::Replace), Locale::En) => "Rep",
+        (Some(SynergyArchetype::Replace), Locale::Ja) => "入替",
+        (Some(SynergyArchetype::Swarm), Locale::ZhCn) => "铺场",
+        (Some(SynergyArchetype::Swarm), Locale::ZhTw) => "鋪場",
+        (Some(SynergyArchetype::Swarm), Locale::En) => "Swm",
+        (Some(SynergyArchetype::Swarm), Locale::Ja) => "展開",
+    }
+}
+
+fn render_synergy_lens_bar(frame: &mut Frame, app: &mut App, area: Rect) {
+    let th = app.theme.palette();
+    let gp = app.glyphs().is_gamepad();
+    let mut x = area.x;
+    let right = area.x + area.width;
+    if !gp && area.width >= 26 {
+        let prefix = "[Y]";
+        frame.buffer_mut().set_string(
+            x,
+            area.y,
+            prefix,
+            Style::default()
+                .fg(th.border_focus)
+                .add_modifier(Modifier::BOLD),
+        );
+        x = x.saturating_add(prefix.width() as u16 + 1);
+    }
+    let options: [Option<SynergyArchetype>; 6] = [
+        None,
+        Some(SynergyArchetype::Destroy),
+        Some(SynergyArchetype::Enhance),
+        Some(SynergyArchetype::Enfeeble),
+        Some(SynergyArchetype::Replace),
+        Some(SynergyArchetype::Swarm),
+    ];
+    for opt in options {
+        let active = app.codex_synergy == opt;
+        let hovered = app.hovered_codex_synergy == Some(opt) && !active;
+        let lbl = synergy_short_label(opt, app.locale);
+        let text = if active {
+            format!("▸{lbl}")
+        } else {
+            lbl.to_string()
+        };
+        let w = text.width() as u16;
+        if x + w > right {
+            break;
+        }
+        let rect = Rect::new(x, area.y, w, 1);
+        app.hit_map.codex_synergy_tabs.push((opt, rect));
+        let style = if active {
+            Style::default()
+                .fg(th.select_fg)
+                .bg(th.select_bg)
+                .add_modifier(Modifier::BOLD)
+        } else if hovered {
+            Style::default()
+                .fg(th.border_focus)
+                .bg(th.card_matte)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(th.text_muted)
+        };
+        frame.buffer_mut().set_string(x, area.y, &text, style);
+        x = x.saturating_add(w + 1);
     }
 }
 
@@ -837,8 +1045,51 @@ fn render_slot_bar(frame: &mut Frame, app: &mut App, area: Rect, active_slot: us
         let r_preset = Rect::new(area.x + half, y2, area.width.saturating_sub(half), 1);
         app.hit_map.codex_btn_rename = Some(r_rename);
         app.hit_map.codex_btn_preset = Some(r_preset);
-        let rename_lbl = tr(app.locale, "[N]改名 [U]出战", "[N]Name [U]Equip");
-        let preset_lbl = tr(app.locale, "[P]复制预设 [X]清空", "[P]Preset [X]Clr");
+        let gp = app.glyphs().is_gamepad();
+        let rename_lbl = if gp {
+            tr4(
+                app.locale,
+                "改名 / 出战",
+                "改名 / 出戰",
+                "Name / Use",
+                "名前/装備",
+            )
+        } else if area.width >= 30 {
+            tr4(
+                app.locale,
+                "[N]改名 [U]出战",
+                "[N]改名 [U]出戰",
+                "[N]Name [U]Equip",
+                "[N]名 [U]装備",
+            )
+        } else {
+            tr4(app.locale, "[N]改名", "[N]改名", "[N]Name", "[N]名前")
+        };
+        let preset_lbl = if gp {
+            tr4(
+                app.locale,
+                "预设 / 清空",
+                "預設 / 清空",
+                "Preset/Clr",
+                "雛形/消去",
+            )
+        } else if area.width >= 32 {
+            tr4(
+                app.locale,
+                "[P]复制预设 [X]清空",
+                "[P]複製預設 [X]清空",
+                "[P]Preset [X]Clr",
+                "[P]雛形 [X]消去",
+            )
+        } else {
+            tr4(
+                app.locale,
+                "[P]复制预设",
+                "[P]複製預設",
+                "[P]Preset",
+                "[P]雛形",
+            )
+        };
         frame.buffer_mut().set_string(
             r_rename.x,
             y2,

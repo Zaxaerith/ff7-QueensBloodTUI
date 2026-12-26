@@ -81,8 +81,8 @@
     {
       "id": "corel",
       "name_en": "Corel",
-      "name_zh": "科雷尔",
-      "name_zh_tw": "科雷爾",
+      "name_zh": "科雷陆",
+      "name_zh_tw": "科雷陸",
       "name_ja": "コレル"
     },
     {
@@ -101,10 +101,10 @@
     },
     {
       "id": "nibel",
-      "name_en": "Nibel",
-      "name_zh": "尼福尔",
-      "name_zh_tw": "尼福爾",
-      "name_ja": "ニブル"
+      "name_en": "Nibelheim",
+      "name_zh": "尼福尔海姆",
+      "name_zh_tw": "尼福爾海姆",
+      "name_ja": "ニブルヘイム"
     }
   ],
   "challengers": [
@@ -207,7 +207,7 @@
       ],
       "tactic_en": "Titan raises tile ranks so Shiva can generate Diamond Dust 2 on empty spaces.",
       "tactic_zh": "用泰坦提高阵地等级，再让希瓦在空阵地生成钻石星尘 2。",
-      "tactic_zh_tw": "用泰坦提高陣地等級，再讓濕婆在空陣地生成鉆石星塵 2。",
+      "tactic_zh_tw": "用泰坦提高陣地等級，再讓濕婆在空陣地生成鑽石星塵 2。",
       "tactic_ja": "タイタンで陣地ランクを上げ、シヴァで空き陣地にダイヤモンドダスト 2を生成する。",
       "deck": [
         1,
@@ -625,8 +625,8 @@
     {
       "npc_id": "biff",
       "name_en": "Biff",
-      "name_zh": "比夫",
-      "name_zh_tw": "比夫",
+      "name_zh": "毕葛",
+      "name_zh_tw": "畢葛",
       "name_ja": "ビフ",
       "region": "corel",
       "tier": "intermediate",
@@ -785,8 +785,8 @@
     {
       "npc_id": "bernard",
       "name_en": "Bernard",
-      "name_zh": "伯纳德",
-      "name_zh_tw": "伯納德",
+      "name_zh": "班兹",
+      "name_zh_tw": "班茲",
       "name_ja": "バーナード",
       "region": "cosmo-canyon",
       "tier": "advanced",
@@ -825,8 +825,8 @@
     {
       "npc_id": "turner",
       "name_en": "Turner",
-      "name_zh": "特纳",
-      "name_zh_tw": "特納",
+      "name_zh": "塔纳",
+      "name_zh_tw": "塔納",
       "name_ja": "ターナー",
       "region": "nibel",
       "tier": "advanced",
@@ -1025,8 +1025,8 @@
     {
       "npc_id": "pietro",
       "name_en": "Pietro",
-      "name_zh": "皮耶特罗",
-      "name_zh_tw": "皮耶特羅",
+      "name_zh": "皮特罗",
+      "name_zh_tw": "皮特羅",
       "name_ja": "ピエトロ",
       "region": "corel",
       "tier": "intermediate",
@@ -1225,8 +1225,8 @@
     {
       "npc_id": "kadina",
       "name_en": "Ka'dina",
-      "name_zh": "卡迪娜",
-      "name_zh_tw": "卡迪娜",
+      "name_zh": "卡蒂娜",
+      "name_zh_tw": "卡蒂娜",
       "name_ja": "カディナ",
       "region": "cosmo-canyon",
       "tier": "advanced",
@@ -1265,8 +1265,8 @@
     {
       "npc_id": "riana",
       "name_en": "Riana",
-      "name_zh": "莉安娜",
-      "name_zh_tw": "莉安娜",
+      "name_zh": "蕾安娜",
+      "name_zh_tw": "蕾安娜",
       "name_ja": "リアナ",
       "region": "costa-del-sol",
       "tier": "intermediate",
@@ -1305,8 +1305,8 @@
     {
       "npc_id": "dokaccha",
       "name_en": "Dokaccha",
-      "name_zh": "多卡查",
-      "name_zh_tw": "多卡查",
+      "name_zh": "杜卡夏",
+      "name_zh_tw": "杜卡夏",
       "name_ja": "ドカッチャ",
       "region": "costa-del-sol",
       "tier": "advanced",

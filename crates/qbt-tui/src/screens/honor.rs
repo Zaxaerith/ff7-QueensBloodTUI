@@ -175,8 +175,8 @@ fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) 
             .style(Style::default().bg(th.panel_bg))
             .title(tr4(
                 app.locale,
-                " 猎血者荣誉殿堂 · 勋章、图鉴收集与战绩总览 ",
-                " 獵血者榮譽殿堂 · 勳章、圖鑑收集與戰績總覽 ",
+                " 战血荣誉殿堂 · 勋章、图鉴收集与战绩总览 ",
+                " 戰血榮譽殿堂 · 勳章、圖鑑收集與戰績總覽 ",
                 " Blood Hunter Honor Hall · Medals, Collection & Stats ",
                 " ブラッドハンター栄誉室 · 勲章・図鑑・戦績一覧 ",
             ));
@@ -197,7 +197,7 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
         .style(Style::default().bg(th.panel_bg))
         .title(tr(
             app.locale,
-            " 猎血者 12 段位阶梯墙 ",
+            " 战血 12 段位阶梯墙 ",
             " Blood Hunter 12-Rank Ladder ",
         ));
     let inner = block.inner(area);
@@ -364,7 +364,7 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
     if y < max_y {
         let foot = tr(
             app.locale,
-            "积分来源：首次击败巡回对手/女王 + 神罗号夺冠",
+            "积分来源：首次击败巡回对手/女王 + 神罗丸夺冠",
             "Points: First-time Tour/Boss wins + Shinra-8 Title",
         );
         buf.set_string(
@@ -448,9 +448,21 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
     // Row 0: World Tour + Shadowblood Queen Boss medal
     if y < max_y {
         let boss_badge = if boss_defeated {
-            tr(app.locale, "[★ 血之女王已破]", "[★ QUEEN DEFEATED]")
+            tr4(
+                app.locale,
+                "[★ 黑红女王已破]",
+                "[★ 黑紅女王已破]",
+                "[★ QUEEN DEFEATED]",
+                "[★ 女王撃破済]",
+            )
         } else {
-            tr(app.locale, "[血之女王 未击败]", "[Queen Undefeated]")
+            tr4(
+                app.locale,
+                "[黑红女王 未击败]",
+                "[黑紅女王 未擊敗]",
+                "[Queen Undefeated]",
+                "[女王 未撃破]",
+            )
         };
         let line = Line::from(vec![
             Span::styled(
@@ -560,19 +572,19 @@ fn render_medals_and_completion(frame: &mut Frame, app: &App, area: Rect, compac
         };
         let trny_prefix = match (app.locale, wide_line) {
             (Locale::ZhCn, true) => format!(
-                "神罗号锦标赛: 夺冠 {} 次 (最佳{}/5) ",
+                "神罗丸锦标赛: 夺冠 {} 次 (最佳{}/5) ",
                 trny.championships, trny.best_run_wins
             ),
             (Locale::ZhCn, false) => format!(
-                "神罗号: 夺冠{}次 ({}/5) ",
+                "神罗丸: 夺冠{}次 ({}/5) ",
                 trny.championships, trny.best_run_wins
             ),
             (Locale::ZhTw, true) => format!(
-                "神羅號錦標賽: 奪冠 {} 次 (最佳{}/5) ",
+                "神羅丸錦標賽: 奪冠 {} 次 (最佳{}/5) ",
                 trny.championships, trny.best_run_wins
             ),
             (Locale::ZhTw, false) => format!(
-                "神羅號: 奪冠{}次 ({}/5) ",
+                "神羅丸: 奪冠{}次 ({}/5) ",
                 trny.championships, trny.best_run_wins
             ),
             (Locale::En, true) => format!(
@@ -1158,7 +1170,7 @@ fn render_honor_reset_confirm_modal(frame: &mut Frame, app: &mut App, area: Rect
         Line::from(Span::styled(
             tr(
                 app.locale,
-                "• 猎血者段位、巡回/Boss/锦标赛/金碟/生存/嘉年华进度与断点",
+                "• 战血段位、巡回/Boss/锦标赛/金碟/生存/嘉年华进度与断点",
                 "• Blood Rank, Tour/Boss/Trny/GS/Survival/Carnival progress & checkpoints",
             ),
             Style::default().fg(th.text),

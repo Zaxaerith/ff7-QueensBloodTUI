@@ -13,8 +13,14 @@ impl App {
         self.menu_history_open = false;
         self.deck_picker_open = false;
         self.pause_menu_open = false;
+        self.pass_confirm_open = false;
+        self.deck_tracker_open = false;
         self.honor_reset_confirm_open = false;
         self.hub_focus_bar = false;
+        self.hovered_title_locale = false;
+        self.hovered_hub_tab = None;
+        self.hovered_hub_mode_pill = false;
+        self.hovered_hub_item = None;
         self.presenter.reset();
         self.status_line = tr4(
             self.locale,
@@ -77,6 +83,7 @@ impl App {
             KeyCode::Enter | KeyCode::Char(' ') => self.on_title_action(InputAction::Confirm),
             KeyCode::Esc | KeyCode::Backspace => self.on_title_action(InputAction::Cancel),
             KeyCode::Tab => self.toggle_career_mode(),
+            KeyCode::Char('t') | KeyCode::Char('T') => self.cycle_theme_next(),
             KeyCode::Char(c) if ('1'..='5').contains(&c) => {
                 let idx = (c as usize) - ('1' as usize);
                 self.title_cursor = idx;
@@ -93,8 +100,13 @@ impl App {
         self.menu_history_open = false;
         self.deck_picker_open = false;
         self.pause_menu_open = false;
+        self.pass_confirm_open = false;
+        self.deck_tracker_open = false;
         self.honor_reset_confirm_open = false;
         self.hub_focus_bar = false;
+        self.hovered_hub_tab = None;
+        self.hovered_hub_mode_pill = false;
+        self.hovered_hub_item = None;
         self.presenter.reset();
         self.sync_menu_cursor_from_hub();
         self.status_line = tr4(
@@ -146,8 +158,8 @@ impl App {
         self.honor_reset_confirm_cursor = 0;
         self.status_line = tr4(
             self.locale,
-            "荣誉战绩室 · 猎血者段位与全模式勋章",
-            "榮譽戰績室 · 獵血者段位與全模式勳章",
+            "荣誉战绩室 · 战血段位与全模式勋章",
+            "榮譽戰績室 · 戰血段位與全模式勳章",
             "Honor & Stats Hall · Blood Rank & Medals",
             "戦績・栄誉室 · 段位と全モード勲章",
         )
@@ -581,8 +593,8 @@ impl App {
         }
         self.status_line = tr4(
             self.locale,
-            "第八神罗号 · 游轮锦标赛 (5+1)",
-            "第八神羅號 · 遊輪錦標賽 (5+1)",
+            "第八神罗丸 · 游轮锦标赛 (5+1)",
+            "第八神羅丸 · 遊輪錦標賽 (5+1)",
             "Shinra-8 Cruise Tournament (5+1)",
             "第八神羅丸・クルーズ大会 (5+1)",
         )
@@ -1493,8 +1505,8 @@ impl App {
         let opp_name = spec.opponent_name(self.locale);
         let stage = spec.stage_name(self.locale);
         self.status_line = match self.locale {
-            Locale::ZhCn => format!("神罗号锦标赛 {stage}：vs {opp_name}"),
-            Locale::ZhTw => format!("神羅號錦標賽 {stage}：vs {opp_name}"),
+            Locale::ZhCn => format!("神罗丸锦标赛 {stage}：vs {opp_name}"),
+            Locale::ZhTw => format!("神羅丸錦標賽 {stage}：vs {opp_name}"),
             Locale::En => format!("Shinra-8 {stage}: vs {opp_name}"),
             Locale::Ja => format!("第八神羅丸 {stage}：vs {opp_name}"),
         };
@@ -1763,6 +1775,25 @@ impl App {
         self.menu_history_open = false;
         self.deck_picker_open = false;
         self.screen = ScreenMode::Tour;
+        self.tour_view = TourViewMode::WorldMap;
+        self.tour_focus_bar = false;
+        self.tour_map_btn_cursor = 0;
+        self.tour_map_last_click_node = None;
+        self.tour_map_zoom = 1.0;
+        self.tour_map_pan_lon = 0.0;
+        self.tour_map_pan_lat = 0.0;
+        self.tour_map_manual_cam = false;
+        self.tour_map_drag_anchor = None;
+        let map = GaiaMapCatalog::embedded();
+        self.tour_map_node_idx = self
+            .tour_map_node_idx
+            .min(map.nodes().len().saturating_sub(1));
+        if let Some(node) = map.nodes().get(self.tour_map_node_idx) {
+            self.tour_globe_lon = node.lon;
+            self.tour_globe_lat = node.lat;
+            self.tour_globe_target_lon = node.lon;
+            self.tour_globe_target_lat = node.lat;
+        }
         self.sync_tour_difficulty_default();
         let total = tour_total_entries();
         let defeated = (0..total)
@@ -1770,11 +1801,317 @@ impl App {
             .filter(|c| self.storage.is_challenger_defeated(c.npc_id()))
             .count();
         self.status_line = match self.locale {
-            Locale::ZhCn => format!("世界巡回 · 已击败 {defeated}/{total}"),
-            Locale::ZhTw => format!("世界巡迴 · 已擊敗 {defeated}/{total}"),
-            Locale::En => format!("World Tour · {defeated}/{total} Defeated"),
-            Locale::Ja => format!("ワールドツアー · 撃破 {defeated}/{total}"),
+            Locale::ZhCn => format!("盖亚世界地图 · 已征服 {defeated}/{total}"),
+            Locale::ZhTw => format!("蓋亞世界地圖 · 已征服 {defeated}/{total}"),
+            Locale::En => format!("Gaia World Map · {defeated}/{total} Defeated"),
+            Locale::Ja => format!("ガイア世界地図 · 撃破 {defeated}/{total}"),
         };
+    }
+
+    pub fn tour_map_node_is_unlocked(&self, node_idx: usize) -> bool {
+        if !self.career_mode {
+            return true;
+        }
+        let Some(node) = GaiaMapCatalog::embedded().nodes().get(node_idx) else {
+            return false;
+        };
+        if node.region_id == qbt_core::BOSS_PROGRESSION_REGION_ID {
+            is_boss_unlocked(&self.career_progress)
+        } else {
+            is_region_unlocked(&self.career_progress, &node.region_id)
+        }
+    }
+
+    pub fn tour_map_buttons(&self) -> Vec<TourMapButtonAction> {
+        let mut out = Vec::with_capacity(4);
+        out.push(TourMapButtonAction::EnterRegion);
+        if let Some(lm) = GaiaMapCatalog::embedded()
+            .nodes()
+            .get(self.tour_map_node_idx)
+            .and_then(|n| n.linked_mode)
+        {
+            out.push(TourMapButtonAction::OpenLandmark(lm));
+        }
+        out.push(TourMapButtonAction::CycleProjection);
+        out.push(TourMapButtonAction::SwitchToList);
+        out
+    }
+
+    pub fn select_tour_map_node(&mut self, node_idx: usize) {
+        let map = GaiaMapCatalog::embedded();
+        if map.nodes().is_empty() {
+            return;
+        }
+        let clamped = node_idx.min(map.nodes().len() - 1);
+        self.tour_map_node_idx = clamped;
+        self.tour_map_manual_cam = false;
+        if let Some(node) = map.nodes().get(clamped) {
+            self.tour_globe_target_lon = node.lon;
+            self.tour_globe_target_lat = node.lat;
+            if self.controls.anim_speed == AnimSpeed::Instant {
+                self.tour_globe_lon = node.lon;
+                self.tour_globe_lat = node.lat;
+            }
+            let r_label =
+                crate::screens::tour::tour_region_label(&node.region_id, self.locale).to_string();
+            self.status_line = match self.locale {
+                Locale::ZhCn => format!(
+                    "当前区域：{r_label} ({}/{})",
+                    clamped + 1,
+                    map.nodes().len()
+                ),
+                Locale::ZhTw => format!(
+                    "目前區域：{r_label} ({}/{})",
+                    clamped + 1,
+                    map.nodes().len()
+                ),
+                Locale::En => format!("Region: {r_label} ({}/{})", clamped + 1, map.nodes().len()),
+                Locale::Ja => format!(
+                    "選択エリア：{r_label} ({}/{})",
+                    clamped + 1,
+                    map.nodes().len()
+                ),
+            };
+        }
+        let btn_count = self.tour_map_buttons().len();
+        if self.tour_map_btn_cursor >= btn_count {
+            self.tour_map_btn_cursor = btn_count.saturating_sub(1);
+        }
+    }
+
+    pub fn tick_tour_globe(&mut self, dt: Duration) {
+        if self.tour_map_manual_cam {
+            return;
+        }
+        if self.controls.anim_speed == AnimSpeed::Instant {
+            self.tour_globe_lon = self.tour_globe_target_lon;
+            self.tour_globe_lat = self.tour_globe_target_lat;
+            return;
+        }
+        let dlon =
+            ((self.tour_globe_target_lon - self.tour_globe_lon + 540.0).rem_euclid(360.0)) - 180.0;
+        let dlat = self.tour_globe_target_lat - self.tour_globe_lat;
+        if dlon.abs() < 0.08 && dlat.abs() < 0.08 {
+            self.tour_globe_lon = self.tour_globe_target_lon;
+            self.tour_globe_lat = self.tour_globe_target_lat;
+            return;
+        }
+        let dt_sec = dt.as_secs_f64().clamp(0.0, 0.25);
+        let speed = match self.controls.anim_speed {
+            AnimSpeed::Fast => 14.0,
+            AnimSpeed::Normal => 8.5,
+            AnimSpeed::Instant => 100.0,
+        };
+        let alpha = (1.0 - (-speed * dt_sec).exp()).clamp(0.0, 1.0);
+        let mut next_lon = self.tour_globe_lon + dlon * alpha;
+        next_lon = (next_lon + 180.0).rem_euclid(360.0) - 180.0;
+        self.tour_globe_lon = next_lon;
+        self.tour_globe_lat = (self.tour_globe_lat + dlat * alpha).clamp(-85.0, 85.0);
+    }
+
+    pub fn cycle_tour_map_projection(&mut self) {
+        self.tour_map_projection = self.tour_map_projection.next();
+        self.storage.set_map_projection(self.tour_map_projection);
+        if self.tour_map_projection == MapProjection::OrthographicGlobe
+            && self.controls.anim_speed == AnimSpeed::Instant
+        {
+            self.tour_globe_lon = self.tour_globe_target_lon;
+            self.tour_globe_lat = self.tour_globe_target_lat;
+        }
+        let lbl = self.tour_map_projection.label(self.locale);
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("世界地图投影已切换：{lbl}"),
+            Locale::ZhTw => format!("世界地圖投影已切換：{lbl}"),
+            Locale::En => format!("Map projection: {lbl}"),
+            Locale::Ja => format!("世界地図の投影法：{lbl}"),
+        };
+    }
+
+    pub fn toggle_tour_view_mode(&mut self) {
+        match self.tour_view {
+            TourViewMode::WorldMap => {
+                self.tour_view = TourViewMode::RegionDossier;
+                self.tour_region_idx = 0;
+                self.tour_cursor = 0;
+                self.tour_focus_bar = false;
+                self.tour_btn_cursor = 0;
+                self.sync_tour_difficulty_default();
+                self.status_line = tr4(
+                    self.locale,
+                    "已切换至经典区域列表视图",
+                    "已切換至經典區域列表檢視",
+                    "Switched to classic Region List view",
+                    "クラシック一覧表示に切り替えました",
+                )
+                .into();
+            }
+            TourViewMode::RegionDossier => {
+                self.return_tour_to_world_map();
+            }
+        }
+    }
+
+    pub fn return_tour_to_world_map(&mut self) {
+        self.tour_view = TourViewMode::WorldMap;
+        self.tour_focus_bar = false;
+        self.tour_map_last_click_node = None;
+        if self.tour_region_idx >= 1 {
+            let target = (self.tour_region_idx - 1)
+                .min(GaiaMapCatalog::embedded().nodes().len().saturating_sub(1));
+            self.select_tour_map_node(target);
+        } else {
+            self.status_line = tr4(
+                self.locale,
+                "已返回盖亚世界地图总览",
+                "已返回蓋亞世界地圖總覽",
+                "Returned to Gaia World Map",
+                "ガイア世界地図へ戻りました",
+            )
+            .into();
+        }
+    }
+
+    pub fn enter_tour_map_region(&mut self) {
+        let map = GaiaMapCatalog::embedded();
+        let Some(node) = map.nodes().get(self.tour_map_node_idx) else {
+            return;
+        };
+        if !self.tour_map_node_is_unlocked(self.tour_map_node_idx) {
+            if let Some(st) = CareerCatalog::embedded().region_stage(&node.region_id) {
+                let cur_r = self.blood_rank().rank;
+                let cur_w = self.career_progress.defeated_challenger_count();
+                self.status_line = match self.locale {
+                    Locale::ZhCn => format!(
+                        "该区域尚未解锁：需战血 Lv.{} 且击败 {} 位牌手（当前 Lv.{cur_r} · {cur_w} 胜）",
+                        st.min_rank, st.min_defeated
+                    ),
+                    Locale::ZhTw => format!(
+                        "該區域尚未解鎖：需戰血 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{cur_r} · {cur_w} 勝）",
+                        st.min_rank, st.min_defeated
+                    ),
+                    Locale::En => format!(
+                        "Region locked: requires Blood Rank Lv.{} & {} wins (now Lv.{cur_r} · {cur_w} wins)",
+                        st.min_rank, st.min_defeated
+                    ),
+                    Locale::Ja => format!(
+                        "未解放エリア：ランク Lv.{}＆{}勝が必要（現在 Lv.{cur_r}・{cur_w}勝）",
+                        st.min_rank, st.min_defeated
+                    ),
+                };
+            }
+            return;
+        }
+        self.tour_region_idx = (self.tour_map_node_idx + 1).min(tour_tab_count().saturating_sub(1));
+        self.tour_cursor = 0;
+        self.tour_focus_bar = false;
+        self.tour_btn_cursor = 0;
+        self.tour_view = TourViewMode::RegionDossier;
+        self.sync_tour_difficulty_default();
+        let r_label =
+            crate::screens::tour::tour_region_label(&node.region_id, self.locale).to_string();
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("进入区域：{r_label} · 选择挑战者开始对局"),
+            Locale::ZhTw => format!("進入區域：{r_label} · 選擇挑戰者開始對局"),
+            Locale::En => format!("Entered {r_label} · Select a challenger"),
+            Locale::Ja => format!("{r_label} エリア · 対戦相手を選択"),
+        };
+    }
+
+    pub fn open_tour_landmark(&mut self, mode: GaiaLandmarkMode) {
+        match mode {
+            GaiaLandmarkMode::Tutorial => self.open_tutorial(),
+            GaiaLandmarkMode::Tournament => self.open_tournament(),
+            GaiaLandmarkMode::Carnival => self.open_carnival(),
+            GaiaLandmarkMode::GoldSaucer => self.open_gold_saucer(),
+        }
+    }
+
+    pub fn execute_tour_map_button(&mut self, action: TourMapButtonAction) {
+        match action {
+            TourMapButtonAction::EnterRegion => self.enter_tour_map_region(),
+            TourMapButtonAction::OpenLandmark(mode) => self.open_tour_landmark(mode),
+            TourMapButtonAction::CycleProjection => self.cycle_tour_map_projection(),
+            TourMapButtonAction::SwitchToList => self.toggle_tour_view_mode(),
+        }
+    }
+
+    pub fn tour_map_zoom_by(&mut self, factor: f64) {
+        let next = (self.tour_map_zoom * factor).clamp(MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+        self.tour_map_zoom = (next * 100.0).round() / 100.0;
+        if (self.tour_map_zoom - 1.0).abs() < 0.03 {
+            self.tour_map_zoom = 1.0;
+        }
+        self.status_line = match self.locale {
+            Locale::ZhCn => format!("盖亚地图缩放：{:.2}×", self.tour_map_zoom),
+            Locale::ZhTw => format!("蓋亞地圖縮放：{:.2}×", self.tour_map_zoom),
+            Locale::En => format!("Gaia map zoom: {:.2}×", self.tour_map_zoom),
+            Locale::Ja => format!("ガイア地図倍率：{:.2}×", self.tour_map_zoom),
+        };
+    }
+
+    pub fn tour_map_reset_camera(&mut self) {
+        self.tour_map_zoom = 1.0;
+        self.tour_map_pan_lon = 0.0;
+        self.tour_map_pan_lat = 0.0;
+        self.tour_map_manual_cam = false;
+        self.tour_map_drag_anchor = None;
+        if let Some(node) = GaiaMapCatalog::embedded()
+            .nodes()
+            .get(self.tour_map_node_idx)
+        {
+            self.tour_globe_target_lon = node.lon;
+            self.tour_globe_target_lat = node.lat;
+            if self.controls.anim_speed == AnimSpeed::Instant {
+                self.tour_globe_lon = node.lon;
+                self.tour_globe_lat = node.lat;
+            }
+        }
+        self.status_line = tr4(
+            self.locale,
+            "已重置地图缩放与视角居中",
+            "已重置地圖縮放與視角置中",
+            "Reset map zoom and centered camera",
+            "地図の倍率と視点をリセットしました",
+        )
+        .into();
+    }
+
+    pub fn tour_map_nudge_camera(&mut self, dlon_deg: f64, dlat_deg: f64) {
+        self.tour_map_manual_cam = true;
+        if self.tour_map_projection == MapProjection::OrthographicGlobe {
+            self.tour_globe_lon = wrap_lon(self.tour_globe_lon + dlon_deg);
+            self.tour_globe_lat = (self.tour_globe_lat + dlat_deg).clamp(-82.0, 82.0);
+            self.tour_globe_target_lon = self.tour_globe_lon;
+            self.tour_globe_target_lat = self.tour_globe_lat;
+        } else {
+            self.tour_map_pan_lon = wrap_lon(self.tour_map_pan_lon + dlon_deg);
+            self.tour_map_pan_lat = (self.tour_map_pan_lat + dlat_deg).clamp(-65.0, 65.0);
+        }
+    }
+
+    fn tour_map_spatial_step(&mut self, screen_dx: f64, screen_dy: f64) -> bool {
+        let geo_dx = screen_dx;
+        let geo_dy = -screen_dy;
+        let next = spatial_neighbor_on_screen(
+            &self.hit_map.tour_map_nodes,
+            self.tour_map_node_idx,
+            screen_dx,
+            screen_dy,
+            self.cell_aspect,
+        )
+        .or_else(|| {
+            GaiaMapCatalog::embedded().nearest_neighbor_index(
+                self.tour_map_node_idx,
+                geo_dx,
+                geo_dy,
+            )
+        });
+        if let Some(idx) = next {
+            self.select_tour_map_node(idx);
+            true
+        } else {
+            false
+        }
     }
 
     pub fn open_menu_history(&mut self) {
@@ -2435,6 +2772,10 @@ impl App {
         self.catalog
             .all_cards()
             .filter(|card| self.codex_filter.matches(card))
+            .filter(|card| {
+                self.codex_synergy
+                    .is_none_or(|arch| card_matches_synergy(card, arch))
+            })
             .filter(|card| {
                 if q.is_empty() {
                     return true;
@@ -3174,7 +3515,7 @@ impl App {
                     self.sync_menu_cursor_from_hub();
                 }
                 InputAction::InspectBoard => {
-                    self.toggle_career_mode();
+                    self.hub_focus_bar = false;
                 }
                 InputAction::Confirm => {
                     let idx = self.hub_btn_cursor;
@@ -3217,7 +3558,8 @@ impl App {
                 self.sync_menu_cursor_from_hub();
             }
             InputAction::InspectBoard => {
-                self.toggle_career_mode();
+                self.hub_focus_bar = true;
+                self.hub_btn_cursor = self.hub_btn_cursor.min(3);
             }
             InputAction::Confirm => {
                 let item = self.current_menu_item();
@@ -3275,6 +3617,9 @@ impl App {
                 }
             }
             KeyCode::Tab => {
+                self.on_menu_action(InputAction::InspectBoard);
+            }
+            KeyCode::BackTab => {
                 self.toggle_career_mode();
             }
             KeyCode::Char(c) if ('1'..='5').contains(&c) => {
@@ -3293,7 +3638,7 @@ impl App {
                 self.equip_career_starter_deck();
             }
             KeyCode::Char('t') | KeyCode::Char('T') => {
-                self.open_tournament();
+                self.cycle_theme_next();
             }
             KeyCode::Char('s') | KeyCode::Char('S') => {
                 self.open_gold_saucer();
@@ -3771,6 +4116,10 @@ impl App {
     }
 
     pub(super) fn on_tour_action(&mut self, action: InputAction) {
+        if self.tour_view == TourViewMode::WorldMap {
+            self.on_tour_map_action(action);
+            return;
+        }
         let tab_count = tour_tab_count().max(1);
         let count = self.tour_filtered_indices().len();
         if matches!(action, InputAction::PrevTab | InputAction::NextTab) {
@@ -3807,7 +4156,7 @@ impl App {
             return;
         }
         match action {
-            InputAction::Cancel => self.open_menu(),
+            InputAction::Cancel => self.return_tour_to_world_map(),
             InputAction::InspectBoard => {
                 self.tour_focus_bar = true;
             }
@@ -3841,11 +4190,109 @@ impl App {
         }
     }
 
-    pub(super) fn on_tour_key(&mut self, code: KeyCode) {
-        match code {
-            KeyCode::Esc | KeyCode::Backspace | KeyCode::Char('h') | KeyCode::Char('H') => {
-                self.open_menu()
+    fn on_tour_map_action(&mut self, action: InputAction) {
+        let node_count = GaiaMapCatalog::embedded().nodes().len().max(1);
+        let btns = self.tour_map_buttons();
+        let btn_count = btns.len().max(1);
+
+        if matches!(action, InputAction::PrevTab | InputAction::NextTab) {
+            let next = if action == InputAction::PrevTab {
+                (self.tour_map_node_idx + node_count - 1) % node_count
+            } else {
+                (self.tour_map_node_idx + 1) % node_count
+            };
+            self.tour_focus_bar = false;
+            self.select_tour_map_node(next);
+            return;
+        }
+
+        if self.tour_focus_bar {
+            match action {
+                InputAction::MoveUp | InputAction::Cancel | InputAction::InspectBoard => {
+                    self.tour_focus_bar = false;
+                }
+                InputAction::MoveLeft => {
+                    self.tour_map_btn_cursor =
+                        crate::widgets::button_bar::step_prev(self.tour_map_btn_cursor, btn_count);
+                }
+                InputAction::MoveRight => {
+                    self.tour_map_btn_cursor =
+                        crate::widgets::button_bar::step_next(self.tour_map_btn_cursor, btn_count);
+                }
+                InputAction::Confirm => {
+                    if let Some(&btn_action) = btns.get(self.tour_map_btn_cursor.min(btn_count - 1))
+                    {
+                        self.execute_tour_map_button(btn_action);
+                    }
+                }
+                _ => {}
             }
+            return;
+        }
+
+        match action {
+            InputAction::Cancel => self.open_menu(),
+            InputAction::InspectBoard => {
+                self.tour_focus_bar = true;
+                self.tour_map_btn_cursor = self.tour_map_btn_cursor.min(btn_count - 1);
+            }
+            InputAction::MoveLeft => {
+                self.tour_map_spatial_step(-1.0, 0.0);
+            }
+            InputAction::MoveRight => {
+                self.tour_map_spatial_step(1.0, 0.0);
+            }
+            InputAction::MoveUp => {
+                self.tour_map_spatial_step(0.0, -1.0);
+            }
+            InputAction::MoveDown => {
+                if !self.tour_map_spatial_step(0.0, 1.0) {
+                    self.tour_focus_bar = true;
+                    self.tour_map_btn_cursor = 0;
+                }
+            }
+            InputAction::Confirm => {
+                self.enter_tour_map_region();
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn on_tour_key(&mut self, code: KeyCode) {
+        if self.tour_view == TourViewMode::WorldMap {
+            match code {
+                KeyCode::Esc | KeyCode::Backspace => self.on_tour_action(InputAction::Cancel),
+                KeyCode::Char('h') | KeyCode::Char('H') => self.open_menu(),
+                KeyCode::Char('[') => self.on_tour_action(InputAction::PrevTab),
+                KeyCode::Char(']') => self.on_tour_action(InputAction::NextTab),
+                KeyCode::Left => self.on_tour_action(InputAction::MoveLeft),
+                KeyCode::Right => self.on_tour_action(InputAction::MoveRight),
+                KeyCode::Up => self.on_tour_action(InputAction::MoveUp),
+                KeyCode::Down => self.on_tour_action(InputAction::MoveDown),
+                KeyCode::Tab => self.on_tour_action(InputAction::InspectBoard),
+                KeyCode::Char('j') | KeyCode::Char('J') => self.cycle_tour_map_projection(),
+                KeyCode::Char('+') | KeyCode::Char('=') => self.tour_map_zoom_by(1.25),
+                KeyCode::Char('-') | KeyCode::Char('_') => self.tour_map_zoom_by(1.0 / 1.25),
+                KeyCode::Char('0') => self.tour_map_reset_camera(),
+                KeyCode::Char('t') | KeyCode::Char('T') => {
+                    if let Some(lm) = GaiaMapCatalog::embedded()
+                        .nodes()
+                        .get(self.tour_map_node_idx)
+                        .and_then(|n| n.linked_mode)
+                    {
+                        self.open_tour_landmark(lm);
+                    }
+                }
+                KeyCode::Char('d') | KeyCode::Char('D') => self.open_deck_picker(),
+                KeyCode::Char('e') | KeyCode::Char('E') => self.edit_active_deck_in_codex(),
+                KeyCode::Enter | KeyCode::Char(' ') => self.on_tour_action(InputAction::Confirm),
+                _ => {}
+            }
+            return;
+        }
+        match code {
+            KeyCode::Esc | KeyCode::Backspace => self.on_tour_action(InputAction::Cancel),
+            KeyCode::Char('h') | KeyCode::Char('H') => self.open_menu(),
             KeyCode::Left | KeyCode::Char('[') => self.on_tour_action(InputAction::MoveLeft),
             KeyCode::Right | KeyCode::Char(']') => self.on_tour_action(InputAction::MoveRight),
             KeyCode::Tab => self.on_tour_action(InputAction::InspectBoard),
@@ -4853,6 +5300,40 @@ impl App {
         }
     }
 
+    pub fn set_codex_synergy(&mut self, arch: Option<SynergyArchetype>) {
+        self.codex_synergy = arch;
+        self.codex_catalog_cursor = 0;
+        self.clamp_codex_cursors();
+        self.status_line = match arch {
+            Some(a) => match self.locale {
+                Locale::ZhCn => format!("流派协同透镜：仅显示「{}」协同卡牌", a.label(self.locale)),
+                Locale::ZhTw => format!("流派協同透鏡：僅顯示「{}」協同卡牌", a.label(self.locale)),
+                Locale::En => format!("Synergy Lens: showing {} cards", a.label(self.locale)),
+                Locale::Ja => format!("シナジー絞込：「{}」対応カード表示中", a.label(self.locale)),
+            },
+            None => tr4(
+                self.locale,
+                "流派协同透镜：已恢复显示全部流派",
+                "流派協同透鏡：已恢復顯示全部流派",
+                "Synergy Lens: All archetypes",
+                "シナジー絞込：全アーキタイプ表示",
+            )
+            .into(),
+        };
+    }
+
+    pub fn cycle_codex_synergy(&mut self) {
+        let next = match self.codex_synergy {
+            None => Some(SynergyArchetype::Destroy),
+            Some(SynergyArchetype::Destroy) => Some(SynergyArchetype::Enhance),
+            Some(SynergyArchetype::Enhance) => Some(SynergyArchetype::Enfeeble),
+            Some(SynergyArchetype::Enfeeble) => Some(SynergyArchetype::Replace),
+            Some(SynergyArchetype::Replace) => Some(SynergyArchetype::Swarm),
+            Some(SynergyArchetype::Swarm) => None,
+        };
+        self.set_codex_synergy(next);
+    }
+
     pub(super) fn on_codex_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Esc | KeyCode::Char('H') => {
@@ -4860,6 +5341,9 @@ impl App {
             }
             KeyCode::Tab => {
                 self.toggle_career_mode();
+            }
+            KeyCode::Char('y') | KeyCode::Char('Y') => {
+                self.cycle_codex_synergy();
             }
             KeyCode::Left | KeyCode::Right => {
                 self.codex_focus = match self.codex_focus {

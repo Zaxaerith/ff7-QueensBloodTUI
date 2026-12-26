@@ -3,11 +3,14 @@
 
 pub mod board;
 pub mod button_bar;
+pub mod fx;
 pub mod hand;
 pub mod inspector;
 pub mod multipv;
+pub mod pack_opening;
 pub mod pattern5x5;
 pub mod rb_dossier;
+pub mod world_map;
 
 use qbt_core::{
     CardCatalog, CardDef, Locale, Placement, describe_abilities, localized_placement_help,

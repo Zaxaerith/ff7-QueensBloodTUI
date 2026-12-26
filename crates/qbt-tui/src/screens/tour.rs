@@ -7,30 +7,33 @@
 //!   15-card roster, first-clear reward card mini pixel preview + booster pack + Blood points
 //! - Bottom active deck summary + focusable 3-button `ButtonBar`.
 
-use crate::app::{App, difficulty_label};
+use crate::app::{App, TourMapButtonAction, TourViewMode, difficulty_label};
+use crate::renderer::halfblock::{BackdropMode, SpriteSize, render_sprite_on_bg};
 use crate::ui::render_status_bar;
 use crate::widgets::{
-    button_bar::ButtonSpec,
+    button_bar::{ButtonOrientation, ButtonSpec, render_button_bar},
     rb_dossier::{
         DossierDeckBarSpec, DossierHeaderSpec, DossierIdentitySpec, DossierListRow,
         DossierRewardSpec, DossierRowStatus, DossierTabItem, difficulty_stars,
         render_compact_card_roster, render_dossier_header, render_dossier_list,
         render_dossier_panel,
     },
-    tr4,
+    tr4, truncate_ellipsis,
+    world_map::{WorldMapNodeInfo, WorldMapNodeState, WorldMapRenderConfig, render_world_map},
 };
 use qbt_ai::{BotDifficulty, BotStrategy};
 use qbt_core::{
     BOSS_PROGRESSION_REGION_ID, BanterCatalog, BossChallengerDef, CardId, CareerCatalog,
-    CareerUnlockKind, ChallengerCatalog, ChallengerDef, ChallengerDifficulty, Locale,
-    SHADOWBLOOD_QUEEN_CARD_ID, is_boss_unlocked, is_region_unlocked,
+    CareerUnlockKind, ChallengerCatalog, ChallengerDef, ChallengerDifficulty, GaiaLandmarkMode,
+    GaiaMapCatalog, GoldSaucerCatalog, Locale, PuzzleCatalog, SHADOWBLOOD_QUEEN_CARD_ID,
+    TUTORIAL_LESSON_COUNT, is_boss_unlocked, is_region_unlocked,
 };
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::Style,
+    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::{Block, BorderType, Borders, Paragraph, Wrap},
 };
 
 /// Lightweight borrowed view over either a standard World Tour challenger or a Boss encounter
@@ -178,7 +181,7 @@ pub fn tour_tab_label(idx: usize, locale: Locale) -> &'static str {
     } else if let Some(region) = cat.regions().get(idx - 1) {
         region.name(locale)
     } else {
-        tr4(locale, "血之女王", "血之女王", "Boss", "ボス")
+        tr4(locale, "黑红女王", "黑紅女王", "Boss", "ボス")
     }
 }
 
@@ -215,7 +218,991 @@ pub fn tour_region_label(region_id: &str, locale: Locale) -> &str {
         .unwrap_or(region_id)
 }
 
+pub fn tour_map_short_region_label(region_id: &str, locale: Locale) -> &'static str {
+    match region_id {
+        "kalm" => tr4(locale, "卡姆", "卡姆", "Kalm", "カーム"),
+        "under-junon" => tr4(locale, "下珠诺", "下珠諾", "Junon", "ジュノン"),
+        "crows-nest" => tr4(locale, "侧珠诺", "側珠諾", "Crow's", "サイド"),
+        "shinra-8" => tr4(locale, "神罗丸", "神羅丸", "Shinra-8", "神羅丸"),
+        "costa-del-sol" => tr4(locale, "太阳海岸", "太陽海岸", "Costa", "コスタ"),
+        "corel" => tr4(locale, "科雷陆", "科雷陸", "Corel", "コレル"),
+        "gongaga" => tr4(locale, "贡加加", "貢加加", "Gongaga", "ゴンガガ"),
+        "cosmo-canyon" => tr4(locale, "星陨峡谷", "星隕峽谷", "Cosmo", "コスモ"),
+        "nibel" => tr4(locale, "尼福尔海姆", "尼福爾海姆", "Nibel", "ニブル"),
+        "boss" => tr4(locale, "黑红女王", "黑紅女王", "Queen", "女王"),
+        _ => "Gaia",
+    }
+}
+
 pub fn render_tour(frame: &mut Frame, app: &mut App, area: Rect) {
+    match app.tour_view {
+        TourViewMode::WorldMap => render_tour_world_map(frame, app, area),
+        TourViewMode::RegionDossier => render_tour_region_dossier(frame, app, area),
+    }
+}
+
+fn region_entries(region_id: &str) -> Vec<TourEntry<'static>> {
+    (0..tour_total_entries())
+        .filter_map(tour_entry)
+        .filter(|e| {
+            if region_id == BOSS_PROGRESSION_REGION_ID {
+                e.is_boss()
+            } else {
+                !e.is_boss() && e.region() == region_id
+            }
+        })
+        .collect()
+}
+
+fn render_tour_world_map(frame: &mut Frame, app: &mut App, area: Rect) {
+    let compact = area.height < 28 || area.width < 100;
+    let top_h: u16 = if compact { 1 } else { 3 };
+    let bar_h: u16 = if compact { 1 } else { 3 };
+
+    let root = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(top_h),
+            Constraint::Min(14),
+            Constraint::Length(bar_h),
+            Constraint::Length(1),
+        ])
+        .split(area);
+
+    app.hit_map.tour_region_tabs.clear();
+    app.hit_map.tour_rows.clear();
+    app.hit_map.tour_btn_start = None;
+    app.hit_map.tour_btn_deck = None;
+    app.hit_map.tour_btn_edit_deck = None;
+    app.hit_map.tour_map_nodes.clear();
+    app.hit_map.tour_map_btns.clear();
+
+    let th = app.theme.palette();
+    let map_catalog = GaiaMapCatalog::embedded();
+    let total = tour_total_entries();
+    let defeated = (0..total)
+        .filter_map(tour_entry)
+        .filter(|e| app.storage.is_challenger_defeated(e.npc_id()))
+        .count();
+
+    // 1. Royal Header + Career/Free badge + Total Conquest + Active Projection Pill
+    let proj_badge = if compact {
+        format!(" [{}] ", app.tour_map_projection.short_label(app.locale))
+    } else {
+        format!(" [{}] ", app.tour_map_projection.label(app.locale))
+    };
+    let header_spec = DossierHeaderSpec {
+        title: if compact {
+            tr4(app.locale, "盖亚巡礼", "蓋亞巡禮", "GAIA MAP", "ガイア地図")
+        } else {
+            tr4(
+                app.locale,
+                "世界巡回 · 盖亚巡礼",
+                "世界巡迴 · 蓋亞巡禮",
+                "WORLD TOUR · GAIA WORLD MAP",
+                "ワールドツアー · ガイア世界地図",
+            )
+        },
+        frame_title: tr4(
+            app.locale,
+            " QUEEN'S BLOOD · 盖亚世界地图 ",
+            " QUEEN'S BLOOD · 蓋亞世界地圖 ",
+            " QUEEN'S BLOOD · Gaia World Map ",
+            " QUEEN'S BLOOD · ガイア世界地図 ",
+        ),
+        progress_badge: format!("★ {defeated}/{total}"),
+        progress_complete: defeated == total,
+        extra_spans: vec![
+            Span::styled(" │ ", Style::default().fg(th.border_subtle).bg(th.panel_bg)),
+            Span::styled(
+                proj_badge,
+                Style::default()
+                    .fg(th.border_focus)
+                    .bg(th.card_matte)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ],
+        show_career_pill: true,
+    };
+    render_dossier_header(frame, app, root[0], &header_spec, &[], compact);
+
+    // 2. Main Split: Left 64-68% Halfblock Gaia World Map + Right Region Intelligence Preview
+    let (map_w, info_w) = if area.width < 92 {
+        let rw = 28u16.min(area.width / 3 + 2);
+        (area.width.saturating_sub(rw), rw)
+    } else if area.width < 116 {
+        let rw = 36u16;
+        (area.width.saturating_sub(rw), rw)
+    } else {
+        let lw = ((area.width as u32) * 66 / 100) as u16;
+        (lw, area.width.saturating_sub(lw))
+    };
+    let body = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(map_w), Constraint::Length(info_w)])
+        .split(root[1]);
+
+    // Build per-node states from live Career/storage progress
+    let node_infos: Vec<WorldMapNodeInfo> = map_catalog
+        .nodes()
+        .iter()
+        .enumerate()
+        .map(|(idx, node)| {
+            let entries = region_entries(&node.region_id);
+            let reg_defeated = entries
+                .iter()
+                .filter(|e| app.storage.is_challenger_defeated(e.npc_id()))
+                .count();
+            let reg_total = entries.len();
+            let unlocked = app.tour_map_node_is_unlocked(idx);
+            let is_boss = node.region_id == BOSS_PROGRESSION_REGION_ID;
+            let state = if !unlocked {
+                WorldMapNodeState::Locked
+            } else if reg_total > 0 && reg_defeated >= reg_total {
+                WorldMapNodeState::Cleared
+            } else if is_boss {
+                WorldMapNodeState::Boss
+            } else {
+                WorldMapNodeState::Available
+            };
+            WorldMapNodeInfo {
+                node_idx: idx,
+                region_id: node.region_id.as_str(),
+                short_label: tour_map_short_region_label(&node.region_id, app.locale).to_string(),
+                state,
+                unlocked,
+                has_landmark: node.linked_mode.is_some(),
+            }
+        })
+        .collect();
+
+    let map_cfg = WorldMapRenderConfig {
+        catalog: map_catalog,
+        projection: app.tour_map_projection,
+        theme_id: app.theme,
+        theme: th,
+        graphics: app.graphics,
+        locale: app.locale,
+        anim_speed: app.controls.anim_speed,
+        ambient_elapsed_ms: app.ambient_elapsed_ms,
+        focused_node_idx: app.tour_map_node_idx,
+        map_focused: !app.tour_focus_bar,
+        cell_aspect: app.cell_aspect,
+        zoom: app.tour_map_zoom,
+        pan_lon: app.tour_map_pan_lon,
+        pan_lat: app.tour_map_pan_lat,
+        globe_center_lon: app.tour_globe_lon,
+        globe_center_lat: app.tour_globe_lat,
+        nodes: &node_infos,
+    };
+    let map_out = render_world_map(frame, body[0], &map_cfg);
+    app.hit_map.tour_map_nodes = map_out.node_hits;
+    app.hit_map.tour_map_rect = map_out.map_inner;
+    app.hit_map.tour_map_globe_radii = map_out.globe_radii;
+
+    render_region_preview_panel(frame, app, body[1], compact);
+
+    // 3. Bottom Focusable ButtonBar (Contract 5 + Wave 19 dynamic device glyphs)
+    let actions = app.tour_map_buttons();
+    let unlocked = app.tour_map_node_is_unlocked(app.tour_map_node_idx);
+    let is_boss_node = map_catalog
+        .nodes()
+        .get(app.tour_map_node_idx)
+        .is_some_and(|n| n.region_id == BOSS_PROGRESSION_REGION_ID);
+    let wide_btns = area.width >= 112;
+    let labels: Vec<String> = actions
+        .iter()
+        .map(|&act| match act {
+            TourMapButtonAction::EnterRegion => {
+                if is_boss_node {
+                    tr4(
+                        app.locale,
+                        "[Enter] 挑战黑红女王",
+                        "[Enter] 挑戰黑紅女王",
+                        "[Enter] Boss Sanctum",
+                        "[Enter] 女王の間へ",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "[Enter] 进入该区域",
+                        "[Enter] 進入該區域",
+                        "[Enter] Enter Region",
+                        "[Enter] エリアへ",
+                    )
+                    .to_string()
+                }
+            }
+            TourMapButtonAction::OpenLandmark(lm) => match (lm, wide_btns) {
+                (GaiaLandmarkMode::Tutorial, true) => tr4(
+                    app.locale,
+                    "[T] 前往卡姆教学",
+                    "[T] 前往卡姆教學",
+                    "[T] Kalm Tutorial",
+                    "[T] カーム教学へ",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::Tutorial, false) => tr4(
+                    app.locale,
+                    "[T] 卡姆教学",
+                    "[T] 卡姆教學",
+                    "[T] Tutorial",
+                    "[T] 教学",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::Tournament, true) => tr4(
+                    app.locale,
+                    "[T] 前往游轮锦标赛",
+                    "[T] 前往遊輪錦標賽",
+                    "[T] Cruise Tourney",
+                    "[T] クルーズ大会へ",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::Tournament, false) => tr4(
+                    app.locale,
+                    "[T] 游轮锦标赛",
+                    "[T] 遊輪錦標賽",
+                    "[T] Tourney",
+                    "[T] 大会",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::Carnival, true) => tr4(
+                    app.locale,
+                    "[T] 前往卡牌嘉年华",
+                    "[T] 前往卡牌嘉年華",
+                    "[T] Card Carnival",
+                    "[T] カーニバルへ",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::Carnival, false) => tr4(
+                    app.locale,
+                    "[T] 卡牌嘉年华",
+                    "[T] 卡牌嘉年華",
+                    "[T] Carnival",
+                    "[T] 嘉年華",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::GoldSaucer, true) => tr4(
+                    app.locale,
+                    "[T] 前往金碟游乐场",
+                    "[T] 前往金碟遊樂場",
+                    "[T] Gold Saucer",
+                    "[T] ゴールドソーサー",
+                )
+                .to_string(),
+                (GaiaLandmarkMode::GoldSaucer, false) => tr4(
+                    app.locale,
+                    "[T] 金碟游乐场",
+                    "[T] 金碟遊樂場",
+                    "[T] Saucer",
+                    "[T] 金碟",
+                )
+                .to_string(),
+            },
+            TourMapButtonAction::CycleProjection => {
+                if wide_btns {
+                    format!(
+                        "[J] {} ({})",
+                        tr4(app.locale, "切换投影", "切換投影", "Projection", "投影切替"),
+                        app.tour_map_projection.short_label(app.locale)
+                    )
+                } else {
+                    tr4(
+                        app.locale,
+                        "[J] 切换投影",
+                        "[J] 切換投影",
+                        "[J] Projection",
+                        "[J] 投影切替",
+                    )
+                    .to_string()
+                }
+            }
+            TourMapButtonAction::SwitchToList => tr4(
+                app.locale,
+                "[M] 列表视图",
+                "[M] 列表檢視",
+                "[M] List View",
+                "[M] リスト表示",
+            )
+            .to_string(),
+        })
+        .collect();
+
+    let specs: Vec<ButtonSpec<'_>> = actions
+        .iter()
+        .enumerate()
+        .map(|(i, &act)| match act {
+            TourMapButtonAction::EnterRegion => {
+                ButtonSpec::new(&labels[i], if is_boss_node { th.p2 } else { th.accent })
+                    .enabled(unlocked)
+            }
+            TourMapButtonAction::OpenLandmark(_) => ButtonSpec::new(&labels[i], th.p1),
+            TourMapButtonAction::CycleProjection => ButtonSpec::new(&labels[i], th.warning),
+            TourMapButtonAction::SwitchToList => ButtonSpec::new(&labels[i], th.accent_alt),
+        })
+        .collect();
+
+    let g = app.glyphs();
+    let rects = render_button_bar(
+        frame,
+        root[2],
+        &specs,
+        app.tour_map_btn_cursor.min(specs.len().saturating_sub(1)),
+        app.tour_focus_bar,
+        ButtonOrientation::Horizontal,
+        1,
+        &th,
+        &g,
+    );
+    for (act, rect) in actions.into_iter().zip(rects) {
+        app.hit_map.tour_map_btns.push((act, rect));
+    }
+
+    render_status_bar(frame, app, root[3]);
+}
+
+fn render_region_preview_panel(frame: &mut Frame, app: &App, area: Rect, compact: bool) {
+    let th = app.theme.palette();
+    let map = GaiaMapCatalog::embedded();
+    let Some(node) = map.nodes().get(app.tour_map_node_idx) else {
+        return;
+    };
+    let is_boss = node.region_id == BOSS_PROGRESSION_REGION_ID;
+    let unlocked = app.tour_map_node_is_unlocked(app.tour_map_node_idx);
+    let region_name = tour_region_label(&node.region_id, app.locale);
+    let entries = region_entries(&node.region_id);
+    let reg_total = entries.len();
+    let reg_defeated = entries
+        .iter()
+        .filter(|e| app.storage.is_challenger_defeated(e.npc_id()))
+        .count();
+
+    let panel_title = format!(" {} ({}/{}) ", region_name, node.order, map.nodes().len());
+    let outer = Block::default()
+        .borders(Borders::ALL)
+        .border_type(if is_boss {
+            BorderType::Double
+        } else {
+            BorderType::Rounded
+        })
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(if is_boss {
+            th.crimson
+        } else if unlocked {
+            th.border
+        } else {
+            th.border_subtle
+        }))
+        .title(truncate_ellipsis(
+            &panel_title,
+            area.width.saturating_sub(2) as usize,
+        ));
+    let inner = outer.inner(area);
+    frame.render_widget(outer, area);
+
+    if inner.width < 12 || inner.height < 6 {
+        return;
+    }
+
+    let has_landmark = node.linked_mode.is_some();
+    let landmark_h: u16 = if !has_landmark {
+        0
+    } else if compact || inner.height < 18 {
+        2
+    } else {
+        4
+    };
+    let spoils_h: u16 = if compact || inner.height < 18 {
+        2
+    } else if inner.height >= 28 && inner.width >= 32 {
+        11
+    } else if inner.height >= 21 && inner.width >= 28 {
+        9
+    } else {
+        4
+    };
+    let header_h: u16 = if !unlocked { 4 } else { 3 };
+
+    let bands = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(header_h),
+            Constraint::Min(3),
+            Constraint::Length(spoils_h),
+            Constraint::Length(landmark_h),
+        ])
+        .split(inner);
+
+    // Band 0: Region Conquest Bar + Unlock Condition
+    let bar_slots: usize = (inner.width.saturating_sub(14) as usize).clamp(6, 16);
+    let filled = (reg_defeated * bar_slots)
+        .checked_div(reg_total)
+        .unwrap_or(0);
+    let bar_fill = "█".repeat(filled);
+    let bar_empty = "░".repeat(bar_slots.saturating_sub(filled));
+
+    let mut top_lines = Vec::new();
+    top_lines.push(Line::from(vec![
+        Span::styled(
+            format!("{} ", region_name),
+            Style::default()
+                .fg(if is_boss { th.p2 } else { th.border_focus })
+                .bg(th.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!("{reg_defeated}/{reg_total}"),
+            Style::default()
+                .fg(if reg_defeated == reg_total && reg_total > 0 {
+                    th.positive
+                } else {
+                    th.accent
+                })
+                .bg(th.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        ),
+    ]));
+    top_lines.push(Line::from(vec![
+        Span::styled(
+            bar_fill,
+            Style::default()
+                .fg(if reg_defeated == reg_total && reg_total > 0 {
+                    th.positive
+                } else {
+                    th.accent
+                })
+                .bg(th.panel_bg),
+        ),
+        Span::styled(bar_empty, Style::default().fg(th.text_dim).bg(th.panel_bg)),
+    ]));
+
+    if !unlocked {
+        let req_text = CareerCatalog::embedded()
+            .region_stage(&node.region_id)
+            .map(|st| {
+                let cur_r = app.blood_rank().rank;
+                let cur_w = app.career_progress.defeated_challenger_count();
+                match app.locale {
+                    Locale::ZhCn => format!(
+                        "× 需战血 Lv.{} · {}胜 (当前 Lv.{cur_r}·{cur_w}胜)",
+                        st.min_rank, st.min_defeated
+                    ),
+                    Locale::ZhTw => format!(
+                        "× 需戰血 Lv.{} · {}勝 (目前 Lv.{cur_r}·{cur_w}勝)",
+                        st.min_rank, st.min_defeated
+                    ),
+                    Locale::En => format!(
+                        "× Req Lv.{} & {}W (now Lv.{cur_r}·{cur_w}W)",
+                        st.min_rank, st.min_defeated
+                    ),
+                    Locale::Ja => format!(
+                        "× 要Lv.{}＆{}勝 (現在 Lv.{cur_r}・{cur_w}勝)",
+                        st.min_rank, st.min_defeated
+                    ),
+                }
+            })
+            .unwrap_or_else(|| {
+                tr4(
+                    app.locale,
+                    "× 生涯模式未解锁",
+                    "× 生涯模式未解鎖",
+                    "× Career Locked",
+                    "× キャリア未解放",
+                )
+                .to_string()
+            });
+        top_lines.push(Line::from(Span::styled(
+            req_text,
+            Style::default()
+                .fg(th.negative)
+                .bg(th.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        )));
+    } else if reg_total > 0 && reg_defeated >= reg_total {
+        top_lines.push(Line::from(Span::styled(
+            tr4(
+                app.locale,
+                "★ 区域全员制霸！可随时重战",
+                "★ 區域全員制霸！可隨時重戰",
+                "★ Region Conquered!",
+                "★ エリア完全制覇！",
+            ),
+            Style::default()
+                .fg(th.positive)
+                .bg(th.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        )));
+    } else {
+        let rem = reg_total.saturating_sub(reg_defeated);
+        let msg = match app.locale {
+            Locale::ZhCn => format!("● 可挑战 · 尚余 {rem} 位牌手"),
+            Locale::ZhTw => format!("● 可挑戰 · 尚餘 {rem} 位牌手"),
+            Locale::En => format!("● Open · {rem} challenger(s) left"),
+            Locale::Ja => format!("● 挑戦可 · 残り {rem} 名"),
+        };
+        top_lines.push(Line::from(Span::styled(
+            msg,
+            Style::default().fg(th.accent_alt).bg(th.panel_bg),
+        )));
+    }
+    frame.render_widget(
+        Paragraph::new(top_lines)
+            .style(Style::default().bg(th.panel_bg))
+            .wrap(Wrap { trim: true }),
+        bands[0],
+    );
+
+    // Band 1: Challenger Compact Roster
+    let roster_block = Block::default()
+        .borders(Borders::TOP)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(th.border_subtle))
+        .title(Span::styled(
+            format!(
+                " {} ",
+                tr4(
+                    app.locale,
+                    "区域挑战者",
+                    "區域挑戰者",
+                    "Challengers",
+                    "対戦相手"
+                )
+            ),
+            Style::default()
+                .fg(th.accent_alt)
+                .bg(th.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        ));
+    let roster_inner = roster_block.inner(bands[1]);
+    frame.render_widget(roster_block, bands[1]);
+
+    if roster_inner.height > 0 && roster_inner.width > 4 {
+        let max_rows = roster_inner.height as usize;
+        let mut lines = Vec::new();
+        for (idx, ch) in entries.iter().enumerate() {
+            if idx + 1 == max_rows && entries.len() > max_rows {
+                let more = entries.len() - idx;
+                lines.push(Line::from(Span::styled(
+                    format!(
+                        "  … +{} {}",
+                        more,
+                        tr4(app.locale, "位牌手", "位牌手", "more", "名")
+                    ),
+                    Style::default().fg(th.text_dim).bg(th.panel_bg),
+                )));
+                break;
+            }
+            let ch_defeated = app.storage.is_challenger_defeated(ch.npc_id());
+            let (glyph, g_col) = if !unlocked {
+                ("×", th.text_muted)
+            } else if ch_defeated {
+                ("★", th.positive)
+            } else if ch.is_boss() {
+                ("★", th.crimson)
+            } else {
+                ("●", th.accent_alt)
+            };
+            let stars = if ch.is_boss() {
+                "BOSS"
+            } else {
+                difficulty_stars(ch.difficulty_default(), false)
+            };
+            let show_stars = roster_inner.width >= 24;
+            let name_budget = (roster_inner.width as usize).saturating_sub(if show_stars {
+                stars.len() + 5
+            } else {
+                3
+            });
+            let mut spans = vec![
+                Span::styled(
+                    format!("{glyph} "),
+                    Style::default()
+                        .fg(g_col)
+                        .bg(th.panel_bg)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    truncate_ellipsis(ch.display_name(app.locale), name_budget),
+                    Style::default()
+                        .fg(if !unlocked || ch_defeated {
+                            th.text_muted
+                        } else {
+                            th.text
+                        })
+                        .bg(th.panel_bg),
+                ),
+            ];
+            if show_stars {
+                spans.push(Span::styled(
+                    format!(" {stars}"),
+                    Style::default()
+                        .fg(if ch.is_boss() { th.p2 } else { th.warning })
+                        .bg(th.panel_bg),
+                ));
+            }
+            lines.push(Line::from(spans));
+        }
+        frame.render_widget(
+            Paragraph::new(lines).style(Style::default().bg(th.panel_bg)),
+            roster_inner,
+        );
+    }
+
+    // Band 2: Unclaimed First-Win Spoils Preview (with optional 16x16 mini pixel sprite!)
+    let mut unclaimed_cards: Vec<CardId> = Vec::new();
+    let mut unclaimed_boosters: usize = 0;
+    let mut fallback_card: Option<CardId> = None;
+    for ch in &entries {
+        let kind = if ch.is_boss() {
+            CareerUnlockKind::Boss
+        } else {
+            CareerUnlockKind::Challenger
+        };
+        let grant = CareerCatalog::embedded().grant_for(kind, ch.npc_id());
+        let rid = grant
+            .and_then(|g| g.reward_card_id)
+            .or_else(|| ch.reward_card_id());
+        if fallback_card.is_none() {
+            fallback_card = rid;
+        }
+        if !app.storage.is_challenger_defeated(ch.npc_id()) {
+            if let Some(cid) = rid {
+                unclaimed_cards.push(cid);
+            }
+            if let Some(g) = grant {
+                unclaimed_boosters += g.booster_cards.len();
+            }
+        }
+    }
+
+    let spoils_block = Block::default()
+        .borders(Borders::TOP)
+        .style(Style::default().bg(th.panel_bg).fg(th.text))
+        .border_style(Style::default().fg(th.border_subtle))
+        .title(Span::styled(
+            format!(
+                " {} ",
+                tr4(
+                    app.locale,
+                    "未获首胜战利品",
+                    "未獲首勝戰利品",
+                    "Unclaimed Spoils",
+                    "未獲得の初回報酬"
+                )
+            ),
+            Style::default()
+                .fg(th.accent)
+                .bg(th.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        ));
+    let spoils_inner = spoils_block.inner(bands[2]);
+    frame.render_widget(spoils_block, bands[2]);
+
+    if spoils_inner.height > 0 && spoils_inner.width > 6 {
+        let preview_id = unclaimed_cards
+            .first()
+            .copied()
+            .or(fallback_card)
+            .unwrap_or(SHADOWBLOOD_QUEEN_CARD_ID);
+        let show_mini_sprite = !compact && spoils_inner.height >= 7 && spoils_inner.width >= 28;
+        let text_area = if show_mini_sprite {
+            let sprite_col_w: u16 = if spoils_inner.width >= 34 { 18 } else { 14 };
+            let split = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Length(sprite_col_w), Constraint::Min(12)])
+                .split(spoils_inner);
+            if let Some(def) = app.card_def(preview_id) {
+                let spr = app.sprites.resolve(def);
+                let frame_box = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .style(Style::default().bg(th.card_matte))
+                    .border_style(Style::default().fg(if unclaimed_cards.is_empty() {
+                        th.positive
+                    } else {
+                        th.border
+                    }));
+                let s_inner = frame_box.inner(split[0]);
+                frame.render_widget(frame_box, split[0]);
+                render_sprite_on_bg(
+                    frame.buffer_mut(),
+                    s_inner,
+                    &spr,
+                    SpriteSize::Mini12,
+                    app.graphics,
+                    BackdropMode::SubtleFrame,
+                    Some(th.card_matte),
+                    &def.short_name,
+                );
+            }
+            split[1]
+        } else {
+            spoils_inner
+        };
+
+        let cname = app.card_name(preview_id);
+        let mut s_lines = Vec::new();
+        if unclaimed_cards.is_empty() {
+            s_lines.push(Line::from(Span::styled(
+                tr4(
+                    app.locale,
+                    "★ 本区首胜战利品全收集",
+                    "★ 本區首勝戰利品全收集",
+                    "★ All region rewards claimed",
+                    "★ エリア初回報酬コンプ済",
+                ),
+                Style::default()
+                    .fg(th.positive)
+                    .bg(th.panel_bg)
+                    .add_modifier(Modifier::BOLD),
+            )));
+            s_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(
+                    &format!("#{preview_id:03} {cname}"),
+                    text_area.width as usize,
+                ),
+                Style::default().fg(th.text_muted).bg(th.panel_bg),
+            )));
+        } else {
+            s_lines.push(Line::from(Span::styled(
+                truncate_ellipsis(
+                    &format!("#{preview_id:03} {cname}"),
+                    text_area.width as usize,
+                ),
+                Style::default()
+                    .fg(th.border_focus)
+                    .bg(th.panel_bg)
+                    .add_modifier(Modifier::BOLD),
+            )));
+            let summary = match app.locale {
+                Locale::ZhCn => {
+                    if unclaimed_boosters > 0 {
+                        format!(
+                            "待获首胜卡 {} 张 · 卡包 +{} 张",
+                            unclaimed_cards.len(),
+                            unclaimed_boosters
+                        )
+                    } else {
+                        format!("待获首胜战利品卡 {} 张", unclaimed_cards.len())
+                    }
+                }
+                Locale::ZhTw => {
+                    if unclaimed_boosters > 0 {
+                        format!(
+                            "待獲首勝卡 {} 張 · 卡包 +{} 張",
+                            unclaimed_cards.len(),
+                            unclaimed_boosters
+                        )
+                    } else {
+                        format!("待獲首勝戰利品卡 {} 張", unclaimed_cards.len())
+                    }
+                }
+                Locale::En => {
+                    if unclaimed_boosters > 0 {
+                        format!(
+                            "{} card(s) + {} booster left",
+                            unclaimed_cards.len(),
+                            unclaimed_boosters
+                        )
+                    } else {
+                        format!("{} reward card(s) left", unclaimed_cards.len())
+                    }
+                }
+                Locale::Ja => {
+                    if unclaimed_boosters > 0 {
+                        format!(
+                            "未獲得 {}枚・パック+{}枚",
+                            unclaimed_cards.len(),
+                            unclaimed_boosters
+                        )
+                    } else {
+                        format!("未獲得報酬カード {}枚", unclaimed_cards.len())
+                    }
+                }
+            };
+            s_lines.push(Line::from(Span::styled(
+                summary,
+                Style::default().fg(th.text_muted).bg(th.panel_bg),
+            )));
+        }
+        frame.render_widget(
+            Paragraph::new(s_lines)
+                .style(Style::default().bg(th.panel_bg))
+                .wrap(Wrap { trim: true }),
+            text_area,
+        );
+    }
+
+    // Band 3: Landmark Activity Callout (Kalm / Shinra-8 / Costa del Sol / Corel)
+    if let Some(lm) = node.linked_mode
+        && bands[3].height > 0
+    {
+        let (lm_title, lm_detail) = match lm {
+            GaiaLandmarkMode::Tutorial => {
+                let done = app.storage.tutorial_completed_count();
+                (
+                    tr4(
+                        app.locale,
+                        "★ 地标 · 卡姆新手教学",
+                        "★ 地標 · 卡姆新手教學",
+                        "★ Landmark · Kalm Tutorial",
+                        "★ 名所 · カーム公式教学",
+                    ),
+                    match app.locale {
+                        Locale::ZhCn => {
+                            format!("5 步官方微课 · 已掌握 {done}/{TUTORIAL_LESSON_COUNT}")
+                        }
+                        Locale::ZhTw => {
+                            format!("5 步官方微課 · 已掌握 {done}/{TUTORIAL_LESSON_COUNT}")
+                        }
+                        Locale::En => {
+                            format!("5 interactive lessons · {done}/{TUTORIAL_LESSON_COUNT} done")
+                        }
+                        Locale::Ja => {
+                            format!("全5課チュートリアル · {done}/{TUTORIAL_LESSON_COUNT}修了")
+                        }
+                    },
+                )
+            }
+            GaiaLandmarkMode::Tournament => {
+                let champs = app.career_progress.tournament.championships;
+                (
+                    tr4(
+                        app.locale,
+                        "★ 地标 · 游轮锦标赛 (5+1)",
+                        "★ 地標 · 遊輪錦標賽 (5+1)",
+                        "★ Landmark · Cruise Tournament",
+                        "★ 名所 · クルーズ大会 (5+1)",
+                    ),
+                    match app.locale {
+                        Locale::ZhCn => format!("第八神罗丸淘汰赛 · 夺冠 {champs} 次"),
+                        Locale::ZhTw => format!("第八神羅丸淘汰賽 · 奪冠 {champs} 次"),
+                        Locale::En => format!("Shinra-8 5+1 bracket · {champs} title(s)"),
+                        Locale::Ja => format!("第八神羅丸トーナメント · 優勝{champs}回"),
+                    },
+                )
+            }
+            GaiaLandmarkMode::Carnival => {
+                let total_p = PuzzleCatalog::embedded().all().len();
+                let cleared_p = PuzzleCatalog::embedded()
+                    .all()
+                    .iter()
+                    .filter(|p| app.storage.is_puzzle_cleared(&p.id))
+                    .count();
+                (
+                    tr4(
+                        app.locale,
+                        "★ 地标 · 卡牌嘉年华",
+                        "★ 地標 · 卡牌嘉年華",
+                        "★ Landmark · Card Carnival",
+                        "★ 名所 · カードカーニバル",
+                    ),
+                    match app.locale {
+                        Locale::ZhCn => format!("残局解谜挑战 · 已通关 {cleared_p}/{total_p}"),
+                        Locale::ZhTw => format!("殘局解謎挑戰 · 已通關 {cleared_p}/{total_p}"),
+                        Locale::En => format!("Tactical puzzles · {cleared_p}/{total_p} cleared"),
+                        Locale::Ja => format!("詰将棋パズル · {cleared_p}/{total_p}クリア"),
+                    },
+                )
+            }
+            GaiaLandmarkMode::GoldSaucer => {
+                let gs = GoldSaucerCatalog::embedded();
+                let ch_tot = gs.challenges().len();
+                let ch_clr = gs
+                    .challenges()
+                    .iter()
+                    .filter(|c| {
+                        app.career_progress
+                            .gold_saucer
+                            .get(&c.id)
+                            .is_some_and(|r| r.wins > 0)
+                    })
+                    .count();
+                let sv_tot = gs.survival_challenges().len();
+                let sv_clr = gs
+                    .survival_challenges()
+                    .iter()
+                    .filter(|s| {
+                        app.career_progress
+                            .survival
+                            .get(&s.id)
+                            .is_some_and(|r| r.clears > 0)
+                    })
+                    .count();
+                (
+                    tr4(
+                        app.locale,
+                        "★ 地标 · 金碟游乐场",
+                        "★ 地標 · 金碟遊樂場",
+                        "★ Landmark · Gold Saucer",
+                        "★ 名所 · ゴールドソーサー",
+                    ),
+                    match app.locale {
+                        Locale::ZhCn => {
+                            format!("特殊挑战 {ch_clr}/{ch_tot} · 生存战 {sv_clr}/{sv_tot}")
+                        }
+                        Locale::ZhTw => {
+                            format!("特殊挑戰 {ch_clr}/{ch_tot} · 生存戰 {sv_clr}/{sv_tot}")
+                        }
+                        Locale::En => {
+                            format!("Challenges {ch_clr}/{ch_tot} · Survival {sv_clr}/{sv_tot}")
+                        }
+                        Locale::Ja => {
+                            format!("特別挑戦 {ch_clr}/{ch_tot} · サバイバル {sv_clr}/{sv_tot}")
+                        }
+                    },
+                )
+            }
+        };
+
+        if bands[3].height >= 3 {
+            let lm_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .style(Style::default().bg(th.card_matte).fg(th.text))
+                .border_style(Style::default().fg(th.p1))
+                .title(Span::styled(
+                    format!(" {lm_title} "),
+                    Style::default()
+                        .fg(th.p1)
+                        .bg(th.card_matte)
+                        .add_modifier(Modifier::BOLD),
+                ));
+            let lm_inner = lm_block.inner(bands[3]);
+            frame.render_widget(lm_block, bands[3]);
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    lm_detail,
+                    Style::default().fg(th.text).bg(th.card_matte),
+                )))
+                .style(Style::default().bg(th.card_matte))
+                .wrap(Wrap { trim: true }),
+                lm_inner,
+            );
+        } else {
+            let lines = vec![
+                Line::from(Span::styled(
+                    truncate_ellipsis(lm_title, bands[3].width as usize),
+                    Style::default()
+                        .fg(th.p1)
+                        .bg(th.panel_bg)
+                        .add_modifier(Modifier::BOLD),
+                )),
+                Line::from(Span::styled(
+                    truncate_ellipsis(&lm_detail, bands[3].width as usize),
+                    Style::default().fg(th.text_muted).bg(th.panel_bg),
+                )),
+            ];
+            frame.render_widget(
+                Paragraph::new(lines).style(Style::default().bg(th.panel_bg)),
+                bands[3],
+            );
+        }
+    }
+}
+
+fn render_tour_region_dossier(frame: &mut Frame, app: &mut App, area: Rect) {
     let compact = area.height < 28 || area.width < 100;
     let top_h: u16 = if compact { 2 } else { 4 };
 
@@ -264,8 +1251,8 @@ pub fn render_tour(frame: &mut Frame, app: &mut App, area: Rect) {
     let header_spec = DossierHeaderSpec {
         title: tr4(
             app.locale,
-            "世界巡回 · 九大区域与血之女王",
-            "世界巡迴 · 九大區域與血之女王",
+            "世界巡回 · 九大区域与黑红女王",
+            "世界巡迴 · 九大區域與黑紅女王",
             "WORLD TOUR · 9 REGIONS & BOSS",
             "ワールドツアー · 全9エリア＆ボス",
         ),
@@ -455,11 +1442,11 @@ fn render_challenger_dossier(
             let cur_w = app.career_progress.defeated_challenger_count();
             let txt = match app.locale {
                 Locale::ZhCn => format!(
-                    "解锁条件：猎血者 Lv.{} 且击败 {} 位牌手（当前 Lv.{cur_r} · {cur_w} 胜）",
+                    "解锁条件：战血 Lv.{} 且击败 {} 位牌手（当前 Lv.{cur_r} · {cur_w} 胜）",
                     st.min_rank, st.min_defeated
                 ),
                 Locale::ZhTw => format!(
-                    "解鎖條件：獵血者 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{cur_r} · {cur_w} 勝）",
+                    "解鎖條件：戰血 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{cur_r} · {cur_w} 勝）",
                     st.min_rank, st.min_defeated
                 ),
                 Locale::En => format!(
@@ -477,8 +1464,8 @@ fn render_challenger_dossier(
         Some((
             tr4(
                 app.locale,
-                "★ 特殊开局：B5 (R2,C5) 预置 #145 血之女王（Shadowblood Queen）！",
-                "★ 特殊開局：B5 (R2,C5) 預置 #145 血之女王（Shadowblood Queen）！",
+                "★ 特殊开局：B5 (R2,C5) 预置 #145 黑红女王（Shadowblood Queen）！",
+                "★ 特殊開局：B5 (R2,C5) 預置 #145 黑紅女王（Shadowblood Queen）！",
                 "★ Boss Setup: #145 Shadowblood Queen pre-placed on B5 (R2,C5)!",
                 "★ 特殊開始：B5 (R2,C5) に #145 紅の女王を初期配置！",
             )
@@ -610,8 +1597,8 @@ fn render_challenger_dossier(
     let start_lbl = if ch.is_boss() {
         tr4(
             app.locale,
-            "[Enter] 挑战血之女王!",
-            "[Enter] 挑戰血之女王!",
+            "[Enter] 挑战黑红女王!",
+            "[Enter] 挑戰黑紅女王!",
             "[Enter] Challenge Boss!",
             "[Enter] 女王に挑戦!",
         )

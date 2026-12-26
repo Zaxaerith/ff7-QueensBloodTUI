@@ -13,7 +13,7 @@ use crate::screens::{
     honor::render_honor,
     menu::{render_deck_picker_modal, render_menu},
     replay::render_replay,
-    tabletop::render_tabletop,
+    tabletop::{render_pass_confirm_modal, render_tabletop},
     title::render_title,
     tour::render_tour,
     tournament::render_tournament,
@@ -104,6 +104,12 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     }
     if app.pause_menu_open {
         render_pause_menu_modal(frame, app, area);
+    }
+    if app.pass_confirm_open {
+        render_pass_confirm_modal(frame, app, area);
+    }
+    if app.pack_opening.is_some() {
+        crate::widgets::pack_opening::render_pack_opening_modal(frame, app, area);
     }
     if app.controls_open {
         render_controls_modal(frame, app, area);
@@ -248,71 +254,69 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             } else if wide {
                 match loc {
                     Locale::ZhCn => format!(
-                        " │ {}分类 {}模式 {}进入 {}生涯↔自由 [D]换牌组 {}设置 {}标题",
+                        " │ {}分类 {}模式 {}底栏 [T]主题 [D]换牌组 {}进入 {}标题",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
-                        g.inspect(),
-                        g.controls(),
                         g.cancel()
                     ),
                     Locale::ZhTw => format!(
-                        " │ {}分類 {}模式 {}進入 {}生涯↔自由 [D]換牌組 {}設定 {}標題",
+                        " │ {}分類 {}模式 {}底欄 [T]主題 [D]換牌組 {}進入 {}標題",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
-                        g.inspect(),
-                        g.controls(),
                         g.cancel()
                     ),
                     Locale::En => format!(
-                        " │ {}Category {}Mode {}Open {}Pool [D]Deck {}Settings {}Title",
+                        " │ {}Tab {}Mode {}Bar [T]Theme [D]Deck {}Open {}Title",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
-                        g.inspect(),
-                        g.controls(),
                         g.cancel()
                     ),
                     Locale::Ja => format!(
-                        " │ {}分類 {}選択 {}決定 {}切替 [D]デッキ {}設定 {}タイトル",
+                        " │ {}分類 {}選択 {}操作 [T]テーマ [D]デッキ {}決定 {}戻る",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
-                        g.inspect(),
-                        g.controls(),
                         g.cancel()
                     ),
                 }
             } else {
                 match loc {
                     Locale::ZhCn => format!(
-                        " │ {}分类 {}选 {}进 {}卡池 [D]牌组 {}标题",
+                        " │ {}类 {}选 {}底栏 [T]主题 {}进 {}标题",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
-                        g.inspect(),
                         g.cancel()
                     ),
                     Locale::ZhTw => format!(
-                        " │ {}分類 {}選 {}進 {}卡池 [D]牌組 {}標題",
+                        " │ {}類 {}選 {}底欄 [T]主題 {}進 {}標題",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
-                        g.inspect(),
                         g.cancel()
                     ),
                     Locale::En => format!(
-                        " │ {}Tab {}Pick {}Go [D]Deck {}Title",
+                        " │ {}Tab {}Pick {}Bar [T]Theme {}Go {}Title",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
                         g.cancel()
                     ),
                     Locale::Ja => format!(
-                        " │ {}分類 {}選 {}決定 [D]デッキ {}戻る",
+                        " │ {}分類 {}選 {}欄 [T]テーマ {}決 {}戻る",
                         g.prev_next_tab(),
                         g.dir_ud(),
+                        g.focus_bar_key(),
                         g.confirm(),
                         g.cancel()
                     ),
@@ -362,25 +366,25 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
             } else if wide {
                 match loc {
                     Locale::ZhCn => format!(
-                        " │ {}生涯↔自由 [G]像素鉴赏 {}切焦 [1-8]槽位 [/]搜 [+/-]编组 [U]出战 {}返回",
+                        " │ {}生涯↔自由 [G]鉴赏 [Y]流派 {}切焦 [1-8]槽 [/]搜 [+/-]编组 {}返回",
                         g.inspect(),
                         g.dir_lr(),
                         g.cancel()
                     ),
                     Locale::ZhTw => format!(
-                        " │ {}生涯↔自由 [G]像素鑑賞 {}切焦 [1-8]槽位 [/]搜 [+/-]編組 [U]出戰 {}返回",
+                        " │ {}生涯↔自由 [G]鑑賞 [Y]流派 {}切焦 [1-8]槽 [/]搜 [+/-]編組 {}返回",
                         g.inspect(),
                         g.dir_lr(),
                         g.cancel()
                     ),
                     Locale::En => format!(
-                        " │ {}Pool [G]Gallery {}Focus [1-8]Slot [/]Find [+/-]Edit [U]Equip {}Back",
+                        " │ {}Pool [G]Gal [Y]Synergy {}Focus [1-8]Slot [/]Find [+/-]Edit {}Back",
                         g.inspect(),
                         g.dir_lr(),
                         g.cancel()
                     ),
                     Locale::Ja => format!(
-                        " │ {}切替 [G]鑑賞台 {}移動 [1-8]枠 [/]検索 [+/-]編集 [U]装備 {}戻る",
+                        " │ {}切替 [G]鑑賞 [Y]軸 {}移動 [1-8]枠 [/]検索 [+/-]編集 {}戻る",
                         g.inspect(),
                         g.dir_lr(),
                         g.cancel()
@@ -732,83 +736,204 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                 }
             }
         },
-        ScreenMode::Tour => {
-            if gp {
-                match loc {
-                    Locale::ZhCn => format!(
-                        " │ {}区域 {}对手 {}底栏 {}迎战 {}设置 {}返回",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.controls(),
-                        g.cancel()
-                    ),
-                    Locale::ZhTw => format!(
-                        " │ {}區域 {}對手 {}底欄 {}迎戰 {}設定 {}返回",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.controls(),
-                        g.cancel()
-                    ),
-                    Locale::En => format!(
-                        " │ {}Region {}NPC {}Bar {}Battle {}Set {}Back",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.controls(),
-                        g.cancel()
-                    ),
-                    Locale::Ja => format!(
-                        " │ {}エリア {}相手 {}操作 {}対戦 {}設定 {}戻る",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.controls(),
-                        g.cancel()
-                    ),
-                }
-            } else {
-                match loc {
-                    Locale::ZhCn => format!(
-                        " │ {}区域 {}对手 {}底栏 [D]牌组 [A]难度 {}迎战 {}返回",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.cancel()
-                    ),
-                    Locale::ZhTw => format!(
-                        " │ {}區域 {}對手 {}底欄 [D]牌組 [A]難度 {}迎戰 {}返回",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.cancel()
-                    ),
-                    Locale::En => format!(
-                        " │ {}Region {}NPC {}Bar [D]Deck [A]Diff {}Battle {}Back",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.cancel()
-                    ),
-                    Locale::Ja => format!(
-                        " │ {}エリア {}相手 {}操作 [D]デッキ [A]難度 {}対戦 {}戻る",
-                        g.prev_next_tab(),
-                        g.dir_ud(),
-                        g.focus_bar_key(),
-                        g.confirm(),
-                        g.cancel()
-                    ),
+        ScreenMode::Tour => match app.tour_view {
+            crate::app::TourViewMode::WorldMap => {
+                if gp {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}寻点 {}顺序 {}底栏 {}进入 {}设置 {}返回",
+                            g.dir_all(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}尋點 {}順序 {}底欄 {}進入 {}設定 {}返回",
+                            g.dir_all(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Aim {}Seq {}Bar {}Open {}Set {}Back",
+                            g.dir_all(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}移動 {}順 {}操作 {}進入 {}設定 {}戻る",
+                            g.dir_all(),
+                            g.prev_next_tab(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                    }
+                } else if wide {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}寻点 {}底栏 [J]投影 [M]列表 {}进入 {}返回",
+                            g.dir_all(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}尋點 {}底欄 [J]投影 [M]列表 {}進入 {}返回",
+                            g.dir_all(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Move {}Bar [J]Proj [M]List {}Open {}Back",
+                            g.dir_all(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}移動 {}操作 [J]投影 [M]一覧 {}進入 {}戻る",
+                            g.dir_all(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                    }
+                } else {
+                    match loc {
+                        Locale::ZhCn => {
+                            format!(" │ [J]投影 [M]列表 {}进 {}返回", g.confirm(), g.cancel())
+                        }
+                        Locale::ZhTw => {
+                            format!(" │ [J]投影 [M]列表 {}進 {}返回", g.confirm(), g.cancel())
+                        }
+                        Locale::En => {
+                            format!(" │ [J]Proj [M]List {}Go {}Back", g.confirm(), g.cancel())
+                        }
+                        Locale::Ja => {
+                            format!(" │ [J]投影 [M]一覧 {}決 {}戻る", g.confirm(), g.cancel())
+                        }
+                    }
                 }
             }
-        }
+            crate::app::TourViewMode::RegionDossier => {
+                if gp {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}区域 {}对手 {}底栏 {}迎战 {}设置 {}地图",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}區域 {}對手 {}底欄 {}迎戰 {}設定 {}地圖",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Region {}NPC {}Bar {}Battle {}Set {}Map",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}エリア {}相手 {}操作 {}対戦 {}設定 {}地図",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.controls(),
+                            g.cancel()
+                        ),
+                    }
+                } else if wide {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}区域 {}对手 {}底栏 [M]地图 [D]牌组 [A]难度 {}迎战 {}地图",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}區域 {}對手 {}底欄 [M]地圖 [D]牌組 [A]難度 {}迎戰 {}地圖",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Region {}NPC {}Bar [M]Map [D]Deck [A]Diff {}Battle {}Map",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}エリア {}相手 {}操作 [M]地図 [D]デッキ [A]難度 {}対戦 {}地図",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.focus_bar_key(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                    }
+                } else {
+                    match loc {
+                        Locale::ZhCn => format!(
+                            " │ {}区 {}选 [M]地图 {}战 {}地图",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::ZhTw => format!(
+                            " │ {}區 {}選 [M]地圖 {}戰 {}地圖",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::En => format!(
+                            " │ {}Reg {}Pick [M]Map {}Go {}Map",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                        Locale::Ja => format!(
+                            " │ {}区 {}選 [M]地図 {}戦 {}地図",
+                            g.prev_next_tab(),
+                            g.dir_ud(),
+                            g.confirm(),
+                            g.cancel()
+                        ),
+                    }
+                }
+            }
+        },
         ScreenMode::Tournament => {
             if gp {
                 match loc {
@@ -1753,7 +1878,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                                     if !gp && app.tabletop_multipv_allowed() {
                                         match loc {
                                             Locale::ZhCn => format!(
-                                                " │ {}选牌 {}锁牌 {}检视 {}过牌 [X]Top5 {}设置 {}菜单",
+                                                " │ {}选牌 {}锁牌 {}检视 {}过牌 [D]余牌 [X]Top5 {}设置 {}菜单",
                                                 g.dir_lr(),
                                                 g.confirm_or_slots(9),
                                                 g.inspect(),
@@ -1762,7 +1887,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                                                 g.cancel()
                                             ),
                                             Locale::ZhTw => format!(
-                                                " │ {}選牌 {}鎖牌 {}檢視 {}過牌 [X]Top5 {}設定 {}選單",
+                                                " │ {}選牌 {}鎖牌 {}檢視 {}過牌 [D]餘牌 [X]Top5 {}設定 {}選單",
                                                 g.dir_lr(),
                                                 g.confirm_or_slots(9),
                                                 g.inspect(),
@@ -1771,7 +1896,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                                                 g.cancel()
                                             ),
                                             Locale::En => format!(
-                                                " │ {}Hand {}Lock {}Insp {}Pass [X]Top5 {}Ctrl {}Menu",
+                                                " │ {}Hand {}Lock {}Insp {}Pass [D]Deck [X]Top5 {}Ctrl {}Menu",
                                                 g.dir_lr(),
                                                 g.confirm_or_slots(9),
                                                 g.inspect(),
@@ -1780,7 +1905,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                                                 g.cancel()
                                             ),
                                             Locale::Ja => format!(
-                                                " │ {}手札 {}選択 {}確認 {}パス [X]Top5 {}設定 {}メニュー",
+                                                " │ {}手札 {}選択 {}確認 {}パス [D]山札 [X]Top5 {}設定 {}メニュー",
                                                 g.dir_lr(),
                                                 g.confirm_or_slots(9),
                                                 g.inspect(),
@@ -2836,6 +2961,8 @@ mod tests {
         app.career_mode = false;
         app.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Tour);
+        // Switch from default Gaia World Map into classic Region Dossier list via [M]
+        app.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
 
         // Navigate left once from "All" -> wraps to "Boss" tab
         app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
@@ -2902,6 +3029,7 @@ mod tests {
         }
 
         // Pass until match finishes (triggers auto-archive into storage.recent_replays)
+        app.controls.pass_confirm_enabled = false;
         let mut guard = 0;
         while app.game.phase != Phase::Finished && guard < 30 {
             if app.game.turn == Player::P1 {
@@ -3504,6 +3632,8 @@ mod tests {
         app.open_menu();
         app.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE));
         assert_eq!(app.screen, ScreenMode::Tour);
+        // Switch to Region Dossier list view via [M] to inspect active deck & launch match
+        app.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
         {
             let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
             term.draw(|f| render(f, &mut app)).unwrap();
@@ -3550,7 +3680,7 @@ mod tests {
             "Fresh Career profile must start with an immediately usable starter deck"
         );
 
-        // 1. Lobby [Tab] toggles Career <-> Free Play and renders cleanly across all 6 sizes
+        // 1. Lobby Mode Capsule / [BackTab] toggles Career <-> Free Play and renders cleanly across all 6 sizes
         for (w, h) in REQUIRED_SIZES {
             let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
             term.draw(|f| render(f, &mut app)).unwrap();
@@ -3558,13 +3688,14 @@ mod tests {
             assert_no_banned_symbols(&snap, &format!("Career Lobby ({w}x{h})"));
             assert!(snap.contains("生涯卡池") || snap.contains("★生涯(锁)"));
         }
-        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
         assert!(!app.career_mode);
-        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        app.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
         assert!(app.career_mode);
 
         // 2. World Tour blocks locked Boss #145 in Career Mode with clear requirement message
         app.open_tour();
+        app.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE)); // switch to Region Dossier list
         app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE)); // wrap to Boss tab
         {
             let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
@@ -3637,10 +3768,7 @@ mod tests {
         let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
         term.draw(|f| render(f, &mut app)).unwrap();
         let snap = buffer_to_string(term.backend());
-        assert!(
-            snap.contains("猎血者升段"),
-            "Must celebrate rank-up: {snap}"
-        );
+        assert!(snap.contains("战血升段"), "Must celebrate rank-up: {snap}");
         assert!(
             snap.contains("获得新卡"),
             "Must display unlocked cards: {snap}"
@@ -3666,8 +3794,8 @@ mod tests {
         app.open_menu();
         app.controls.anim_speed = crate::input::AnimSpeed::Instant;
 
-        // Open Shinra-8 Tournament screen via [T] and render 5+1 bracket across all 6 sizes
-        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        // Open Shinra-8 Tournament screen and render 5+1 bracket across all 6 sizes
+        app.open_tournament();
         assert_eq!(app.screen, ScreenMode::Tournament);
         for (w, h) in REQUIRED_SIZES {
             let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
@@ -3717,6 +3845,7 @@ mod tests {
         );
 
         // Pass out Round 1 at 0:0 (non-win) -> verify retry charge becomes available, then retry!
+        app.controls.pass_confirm_enabled = false;
         let mut guard = 0;
         while app.game.phase != Phase::Finished && guard < 20 {
             if app.game.turn == Player::P1 {
@@ -3807,6 +3936,7 @@ mod tests {
         }
 
         // Finish Round 1 -> advance to Round 2 -> verify disk checkpoint restores at Round 2!
+        app.controls.pass_confirm_enabled = false;
         let mut guard = 0;
         while app.game.phase != Phase::Finished && guard < 20 {
             if app.game.turn == Player::P1 {
@@ -3964,14 +4094,14 @@ mod tests {
                 );
                 match locale {
                     Locale::ZhCn => {
-                        assert!(snap.contains("血之女王已破"));
+                        assert!(snap.contains("黑红女王已破"));
                         assert!(snap.contains("赤牙通关") || snap.contains("赤牙表演赛通关"));
                         assert!(snap.contains("[★金]"));
                         assert!(snap.contains("[●银]"));
                         assert!(snap.contains("[·铜]"));
                     }
                     Locale::ZhTw => {
-                        assert!(snap.contains("血之女王已破"));
+                        assert!(snap.contains("黑紅女王已破"));
                         assert!(snap.contains("赤牙通關") || snap.contains("赤牙表演賽通關"));
                         assert!(snap.contains("[★金]"));
                         assert!(snap.contains("[●銀]"));
@@ -4636,6 +4766,7 @@ mod tests {
         assert_eq!(app.hotseat_curtain.map(|c| c.next_player), Some(Player::P1));
 
         // 5. Both players pass -> Finished Scoreboard & Replay archived!
+        app.controls.pass_confirm_enabled = false;
         app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)); // reveal P1
         app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)); // P1 pass
         assert_eq!(app.hotseat_curtain.map(|c| c.next_player), Some(Player::P2));
@@ -5740,9 +5871,10 @@ mod tests {
         app.controls
             .rebind_keyboard(RebindableAction::MoveDown, KeyToken::Char('u'));
 
-        // 1. World Tour: custom MoveRight ('o') switches region; custom Cancel ('x') returns to Menu
+        // 1. World Tour (classic dossier): custom MoveRight ('o') switches region; custom Cancel ('x') returns to Map -> Menu
         app.open_tour();
         assert_eq!(app.screen, ScreenMode::Tour);
+        app.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
         let region_before = app.tour_region_idx;
         app.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
         assert_ne!(
@@ -5751,9 +5883,15 @@ mod tests {
         );
         app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
         assert_eq!(
+            app.tour_view,
+            crate::app::TourViewMode::WorldMap,
+            "Custom Cancel in Region Dossier must return to Gaia World Map"
+        );
+        app.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+        assert_eq!(
             app.screen,
             ScreenMode::Menu,
-            "Custom Cancel must return from World Tour to Menu"
+            "Custom Cancel on World Map must return from World Tour to Menu"
         );
 
         // 2. Mulligan: custom MoveDown ('u') -> custom Confirm ('z') starts match!
@@ -6141,8 +6279,9 @@ mod tests {
             app.theme = theme;
             let pal = theme.palette();
 
-            // World Tour
+            // World Tour (Region Dossier view)
             app.open_tour();
+            app.toggle_tour_view_mode();
             for &(w, h) in &sizes {
                 let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
                 term.draw(|f| render(f, &mut app)).unwrap();
@@ -6295,8 +6434,9 @@ mod tests {
         app.controls.anim_speed = AnimSpeed::Instant;
         let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
 
-        // 1. World Tour: Tab -> ButtonBar -> Right -> Confirm (Deck Picker) -> Cancel -> Mouse click Deck
+        // 1. World Tour (Region Dossier view): Tab -> ButtonBar -> Right -> Confirm (Deck Picker) -> Cancel -> Mouse click Deck
         app.open_tour();
+        app.toggle_tour_view_mode();
         term.draw(|f| render(f, &mut app)).unwrap();
         app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
         assert!(app.tour_focus_bar);
@@ -6957,5 +7097,1437 @@ mod tests {
             ScreenMode::Tour,
             "Pressing [W] on Tutorial Select must open World Tour"
         );
+    }
+
+    #[test]
+    fn wave20_world_map_4_projections_7_themes_4_sizes_and_textonly_matrix() {
+        use crate::app::TourViewMode;
+        use crate::input::AnimSpeed;
+        use crate::theme::ThemeId;
+        use crate::widgets::world_map::{MapProjection, biome_rgb};
+        use qbt_core::{GaiaBiome, GaiaMapCatalog};
+
+        const MAP_SIZES: [(u16, u16); 4] = [(80, 24), (100, 30), (120, 40), (160, 50)];
+
+        // Verify all 7 themes have clear sea-vs-land contrast across 14 biomes
+        for theme in ThemeId::ALL {
+            let sea = biome_rgb(theme, GaiaBiome::DeepSea);
+            let grass = biome_rgb(theme, GaiaBiome::Grass);
+            let snow = biome_rgb(theme, GaiaBiome::Snow);
+            let midgar = biome_rgb(theme, GaiaBiome::Midgar);
+            assert_ne!(sea, grass, "{theme:?}: DeepSea and Grass must contrast");
+            assert_ne!(sea, snow, "{theme:?}: DeepSea and Snow must contrast");
+            assert_ne!(sea, midgar, "{theme:?}: DeepSea and Midgar must contrast");
+        }
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.open_tour();
+        assert_eq!(app.tour_view, TourViewMode::WorldMap);
+
+        // 1. Halfblock matrix: 4 projections × 7 themes × 4 sizes
+        for proj in MapProjection::ALL {
+            app.tour_map_projection = proj;
+            for theme in ThemeId::ALL {
+                app.theme = theme;
+                app.graphics = GraphicsMode::Halfblock;
+                for &(w, h) in &MAP_SIZES {
+                    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                    term.draw(|f| render(f, &mut app)).unwrap();
+                    let snap = buffer_to_string(term.backend());
+                    let ctx = format!("W20 Halfblock {proj:?} {theme:?} ({w}x{h})");
+                    assert_no_banned_symbols(&snap, &ctx);
+                    // Must draw actual 2x2 Quadrant block terrain cells (`U+2580..=U+259F`) & visible node hitboxes
+                    let quad_count = snap
+                        .chars()
+                        .filter(|&c| ('\u{2580}'..='\u{259F}').contains(&c))
+                        .count();
+                    assert!(
+                        quad_count > 60,
+                        "{ctx}: expected >60 Quadrant block terrain cells, got {quad_count}"
+                    );
+                    assert_eq!(
+                        app.hit_map.tour_map_nodes.len(),
+                        GaiaMapCatalog::embedded().nodes().len(),
+                        "{ctx}: expected all 10 nodes recorded in hit_map"
+                    );
+                    assert!(
+                        app.hit_map
+                            .tour_map_nodes
+                            .iter()
+                            .any(|n| n.node_idx == app.tour_map_node_idx && n.visible),
+                        "{ctx}: focused node must be visible"
+                    );
+                    assert!(
+                        app.hit_map.tour_map_btns.len() >= 3,
+                        "{ctx}: WorldMap ButtonBar must have at least 3 buttons"
+                    );
+                }
+            }
+        }
+
+        // 2. TextOnly fallback across all 4 projections & 4 sizes
+        app.theme = ThemeId::QueensBlood;
+        app.graphics = GraphicsMode::TextOnly;
+        for proj in MapProjection::ALL {
+            app.tour_map_projection = proj;
+            for &(w, h) in &MAP_SIZES {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                let snap = buffer_to_string(term.backend());
+                let ctx = format!("W20 TextOnly {proj:?} ({w}x{h})");
+                assert_no_banned_symbols(&snap, &ctx);
+                let terrain_chars = snap
+                    .chars()
+                    .filter(|c| matches!(c, '~' | '.' | '"' | 'T' | '^' | ':' | '*' | 'M'))
+                    .count();
+                assert!(
+                    terrain_chars > 80,
+                    "{ctx}: expected >80 TextOnly terrain glyphs, got {terrain_chars}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wave20_world_map_2d_nav_projection_cycle_list_toggle_landmarks_and_globe() {
+        use crate::app::{TourMapButtonAction, TourViewMode};
+        use crate::input::{AnimSpeed, GamepadButtonToken};
+        use crate::widgets::world_map::MapProjection;
+        use qbt_core::{GaiaLandmarkMode, GaiaMapCatalog};
+        use std::time::Duration;
+
+        let map = GaiaMapCatalog::embedded();
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.open_tour();
+        assert_eq!(app.screen, ScreenMode::Tour);
+        assert_eq!(app.tour_view, TourViewMode::WorldMap);
+        assert_eq!(app.tour_map_node_idx, 0); // Kalm
+
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+
+        // 1. 2D spatial direction navigation from Kalm (NE) -> West / South
+        let start_idx = app.tour_map_node_idx;
+        app.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        assert_ne!(
+            app.tour_map_node_idx, start_idx,
+            "Left from Kalm must navigate spatially to a western node"
+        );
+        // Sequential roam via gamepad RB/LB traverses 1..=10
+        let before_rb = app.tour_map_node_idx;
+        app.on_gamepad_button(GamepadButtonToken::RightBumper);
+        assert_eq!(
+            app.tour_map_node_idx,
+            (before_rb + 1) % map.nodes().len(),
+            "RB must advance sequentially along tour order"
+        );
+        app.on_gamepad_button(GamepadButtonToken::LeftBumper);
+        assert_eq!(app.tour_map_node_idx, before_rb);
+
+        // 2. [J] cycles all 4 GIS projections and persists preference
+        assert_eq!(app.tour_map_projection, MapProjection::Mercator);
+        for expected in [
+            MapProjection::Equirectangular,
+            MapProjection::Robinson,
+            MapProjection::OrthographicGlobe,
+            MapProjection::Mercator,
+        ] {
+            app.on_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
+            assert_eq!(app.tour_map_projection, expected);
+            assert_eq!(app.storage.data.map_projection, expected);
+        }
+
+        // 3. [M] toggles WorldMap <-> RegionDossier cleanly; Cancel in RegionDossier returns to WorldMap
+        app.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
+        assert_eq!(app.tour_view, TourViewMode::RegionDossier);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert_eq!(app.tour_view, TourViewMode::WorldMap);
+        assert_eq!(app.screen, ScreenMode::Tour);
+
+        // Enter on unlocked map node enters that region's RegionDossier; Esc returns to WorldMap
+        let corel_idx = map.node_index_by_region("corel").unwrap();
+        app.select_tour_map_node(corel_idx);
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.tour_view, TourViewMode::RegionDossier);
+        assert_eq!(app.tour_region_idx, corel_idx + 1);
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert_eq!(app.tour_view, TourViewMode::WorldMap);
+        assert_eq!(app.tour_map_node_idx, corel_idx);
+
+        // 4. Mouseless ButtonBar landmark jumps for all 4 landmarks (Kalm / Shinra-8 / Costa / Corel)
+        let landmarks = [
+            ("kalm", GaiaLandmarkMode::Tutorial, ScreenMode::Tutorial),
+            (
+                "shinra-8",
+                GaiaLandmarkMode::Tournament,
+                ScreenMode::Tournament,
+            ),
+            (
+                "costa-del-sol",
+                GaiaLandmarkMode::Carnival,
+                ScreenMode::Carnival,
+            ),
+            (
+                "corel",
+                GaiaLandmarkMode::GoldSaucer,
+                ScreenMode::GoldSaucer,
+            ),
+        ];
+        for (region_id, expected_lm, expected_screen) in landmarks {
+            app.open_tour();
+            let idx = map.node_index_by_region(region_id).unwrap();
+            app.select_tour_map_node(idx);
+            let btns = app.tour_map_buttons();
+            assert_eq!(
+                btns.get(1),
+                Some(&TourMapButtonAction::OpenLandmark(expected_lm))
+            );
+            // Pure mouseless: Tab -> ButtonBar -> Right (button 1 = Landmark) -> Confirm
+            app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+            assert!(app.tour_focus_bar);
+            app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+            assert_eq!(app.tour_map_btn_cursor, 1);
+            app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            assert_eq!(
+                app.screen, expected_screen,
+                "Mouseless ButtonBar from {region_id} must launch {expected_screen:?}"
+            );
+        }
+
+        // 5. OrthographicGlobe smooth rotation (Normal speed) vs instant snap (Instant speed)
+        app.open_tour();
+        app.tour_map_projection = MapProjection::OrthographicGlobe;
+        app.controls.anim_speed = AnimSpeed::Normal;
+        let kalm = map.node_by_region("kalm").unwrap();
+        let nibel_idx = map.node_index_by_region("nibel").unwrap();
+        let nibel = map.node_by_region("nibel").unwrap();
+        app.select_tour_map_node(0);
+        app.tour_globe_lon = kalm.lon;
+        app.tour_globe_lat = kalm.lat;
+        app.select_tour_map_node(nibel_idx);
+        assert!((app.tour_globe_target_lon - nibel.lon).abs() < 1e-6);
+        assert!((app.tour_globe_target_lat - nibel.lat).abs() < 1e-6);
+        let lon_before = app.tour_globe_lon;
+        app.tick(Duration::from_millis(66));
+        assert_ne!(
+            app.tour_globe_lon, lon_before,
+            "OrthographicGlobe must smoothly interpolate longitude toward target on tick()"
+        );
+        // Under AnimSpeed::Instant, switching node snaps immediately
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.select_tour_map_node(0);
+        assert!((app.tour_globe_lon - kalm.lon).abs() < 1e-6);
+        assert!((app.tour_globe_lat - kalm.lat).abs() < 1e-6);
+
+        // 6. Career Mode locked Boss region blocks entry & renders unlock requirement
+        app.career_mode = true;
+        let boss_idx = map.node_index_by_region("boss").unwrap();
+        app.select_tour_map_node(boss_idx);
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let locked_snap = buffer_to_string(term.backend());
+        assert!(
+            locked_snap.contains("需战血") || locked_snap.contains("未解锁"),
+            "Locked region preview must explain Career unlock condition"
+        );
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(
+            app.tour_view,
+            TourViewMode::WorldMap,
+            "Locked region must NOT enter RegionDossier in Career Mode"
+        );
+    }
+
+    #[test]
+    fn wave20_world_map_dynamic_gamepad_icons_and_clean_status_bar_across_4_locales() {
+        use crate::input::{ActiveInputDevice, AnimSpeed, GamepadPromptStyle};
+        use crate::widgets::world_map::MapProjection;
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.open_tour();
+        app.tour_focus_bar = true;
+
+        let profiles = [
+            ("Xbox", GamepadPromptStyle::Xbox, false, "[A]"),
+            ("PlayStation", GamepadPromptStyle::PlayStation, false, "[×]"),
+            ("SwitchSwapped", GamepadPromptStyle::Switch, true, "[A]"),
+        ];
+
+        for (label, style, swap, expected_confirm) in profiles {
+            app.controls.prompt_style = style;
+            app.controls.swap_confirm_cancel = swap;
+            app.sync_gamepad_status(style, Some(format!("{label} Pad")));
+            app.active_device = ActiveInputDevice::Gamepad;
+
+            for loc in Locale::ALL {
+                app.locale = loc;
+                for proj in [MapProjection::Mercator, MapProjection::OrthographicGlobe] {
+                    app.tour_map_projection = proj;
+                    for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                        let snap = render_to_string(&mut app, w, h);
+                        let ctx = format!("W20 GP {label} {loc:?} {proj:?} ({w}x{h})");
+                        assert_no_banned_symbols(&snap, &ctx);
+                        assert!(
+                            !snap.contains("[Enter]"),
+                            "{ctx}: Gamepad mode WorldMap must NEVER contain [Enter]:\n{snap}"
+                        );
+                        assert!(
+                            snap.contains(expected_confirm),
+                            "{ctx}: Gamepad mode WorldMap must show {expected_confirm}:\n{snap}"
+                        );
+                        // Verify zero orphan unclosed `[` on bottom status bar
+                        let bottom = snap.lines().last().unwrap_or("").trim_end();
+                        let mut depth: i32 = 0;
+                        for ch in bottom.chars() {
+                            if ch == '[' {
+                                depth += 1;
+                            } else if ch == ']' {
+                                depth = (depth - 1).max(0);
+                            }
+                        }
+                        assert_eq!(
+                            depth, 0,
+                            "{ctx}: orphan unclosed `[` in bottom status bar: `{bottom}`"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wave20_rework_true_circle_quadrant_drag_zoom_spoils_portrait_no_double_prefix_and_official_terms()
+     {
+        use crate::app::TourViewMode;
+        use crate::input::AnimSpeed;
+        use crate::widgets::world_map::{DEFAULT_CELL_ASPECT, MapProjection, MapViewport};
+        use qbt_core::GaiaMapCatalog;
+
+        // 1. True-circle OrthographicGlobe calibration at default cell_aspect = 2.32
+        let map = GaiaMapCatalog::embedded();
+        assert_eq!(map.width(), 480);
+        assert_eq!(map.height(), 240);
+        let vp = MapViewport::new(
+            180,
+            64,
+            MapProjection::OrthographicGlobe,
+            map,
+            DEFAULT_CELL_ASPECT,
+            1.0,
+            0.0,
+            0.0,
+            20.0,
+            -20.0,
+        );
+        let (rx, ry) = vp.globe_radii();
+        assert!(
+            (rx / ry - DEFAULT_CELL_ASPECT).abs() < 0.02,
+            "OrthographicGlobe rx/ry ({:.4}) must match DEFAULT_CELL_ASPECT ({DEFAULT_CELL_ASPECT})",
+            rx / ry
+        );
+
+        let mut app = App::new();
+        app.career_mode = false;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.open_tour();
+        assert!((app.cell_aspect - DEFAULT_CELL_ASPECT).abs() < 1e-6);
+
+        // 2. Render 140x42 OrthographicGlobe & verify 2x2 Quadrant glyphs beyond plain Halfblock
+        app.tour_map_projection = MapProjection::OrthographicGlobe;
+        let mut term = Terminal::new(TestBackend::new(140, 42)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let globe_snap = buffer_to_string(term.backend());
+        assert_no_banned_symbols(&globe_snap, "W20-Rework 140x42 Globe");
+        let (r_rx, r_ry) = app.hit_map.tour_map_globe_radii;
+        assert!(
+            (r_rx / r_ry - DEFAULT_CELL_ASPECT).abs() < 0.02,
+            "Rendered globe radii ({r_rx:.2}, {r_ry:.2}) must maintain true-circle aspect"
+        );
+        let sub_quad_chars = globe_snap
+            .chars()
+            .filter(|c| {
+                matches!(
+                    c,
+                    '▘' | '▝'
+                        | '▖'
+                        | '▌'
+                        | '▞'
+                        | '▛'
+                        | '▗'
+                        | '▚'
+                        | '▐'
+                        | '▜'
+                        | '▙'
+                        | '▟'
+                )
+            })
+            .count();
+        assert!(
+            sub_quad_chars > 20,
+            "2x2 Quadrant renderer must emit sub-character quadrant masks, got {sub_quad_chars}"
+        );
+
+        // 3. Mouse drag on OrthographicGlobe rotates globe & does NOT accidentally enter/select node
+        let map_rect = app.hit_map.tour_map_rect;
+        let start_x = map_rect.x + map_rect.width / 2;
+        let start_y = map_rect.y + map_rect.height / 2;
+        let globe_lon0 = app.tour_globe_lon;
+        let globe_lat0 = app.tour_globe_lat;
+        let node_before = app.tour_map_node_idx;
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: start_x,
+            row: start_y,
+            modifiers: KeyModifiers::NONE,
+        });
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Drag(MouseButton::Left),
+            column: start_x + 10,
+            row: start_y + 4,
+            modifiers: KeyModifiers::NONE,
+        });
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Up(MouseButton::Left),
+            column: start_x + 10,
+            row: start_y + 4,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(app.tour_map_manual_cam);
+        assert!(
+            (app.tour_globe_lon - globe_lon0).abs() > 1.0,
+            "Mouse drag must rotate globe longitude"
+        );
+        assert!(
+            (app.tour_globe_lat - globe_lat0).abs() > 1.0,
+            "Mouse drag must rotate globe latitude"
+        );
+        assert_eq!(app.tour_map_node_idx, node_before);
+        assert_eq!(app.tour_view, TourViewMode::WorldMap);
+
+        // 4. Mouse drag on Mercator pans flat map seamlessly
+        app.tour_map_projection = MapProjection::Mercator;
+        app.tour_map_reset_camera();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let pan_lon0 = app.tour_map_pan_lon;
+        let pan_lat0 = app.tour_map_pan_lat;
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: start_x,
+            row: start_y,
+            modifiers: KeyModifiers::NONE,
+        });
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Drag(MouseButton::Left),
+            column: start_x.saturating_sub(12),
+            row: start_y + 3,
+            modifiers: KeyModifiers::NONE,
+        });
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Up(MouseButton::Left),
+            column: start_x.saturating_sub(12),
+            row: start_y + 3,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(
+            (app.tour_map_pan_lon - pan_lon0).abs() > 1.0,
+            "Mouse drag on Mercator must update pan_lon"
+        );
+        assert!(
+            (app.tour_map_pan_lat - pan_lat0).abs() > 1.0,
+            "Mouse drag on Mercator must update pan_lat"
+        );
+
+        // 5. Scroll wheel zoom & [0] reset + Shift+Arrow camera nudge
+        assert!((app.tour_map_zoom - 1.0).abs() < 1e-6);
+        for _ in 0..8 {
+            app.on_mouse(MouseEvent {
+                kind: MouseEventKind::ScrollUp,
+                column: start_x,
+                row: start_y,
+                modifiers: KeyModifiers::NONE,
+            });
+        }
+        assert!(
+            (app.tour_map_zoom - 4.0).abs() < 1e-6,
+            "Zoom must clamp cleanly at 4.0x, got {}",
+            app.tour_map_zoom
+        );
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::ScrollDown,
+            column: start_x,
+            row: start_y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(app.tour_map_zoom < 4.0 && app.tour_map_zoom > 1.0);
+        app.on_key(KeyEvent::new(KeyCode::Char('0'), KeyModifiers::NONE));
+        assert!((app.tour_map_zoom - 1.0).abs() < 1e-6);
+        assert!(!app.tour_map_manual_cam);
+        app.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::SHIFT));
+        assert!(app.tour_map_manual_cam);
+        app.on_key(KeyEvent::new(KeyCode::Char('0'), KeyModifiers::NONE));
+        assert!(!app.tour_map_manual_cam);
+
+        // 6. Screenshot Bug Regression #1: Spoils portrait on 140x42 renders real Halfblock art (never text fallback!)
+        for region_id in ["kalm", "corel", "boss"] {
+            let idx = map.node_index_by_region(region_id).unwrap();
+            app.select_tour_map_node(idx);
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let buf = term.backend().buffer();
+            // Right preview panel starts after body[0] (~92 cols)
+            let right_text = rect_to_text(buf, Rect::new(92, 3, 48, 35));
+            let sprite_blocks = right_text.chars().filter(|&c| c == '▀' || c == '▄').count();
+            assert!(
+                sprite_blocks >= 24,
+                "140x42 spoils preview for {region_id} must render real Halfblock pixel art, got {sprite_blocks}:\n{right_text}"
+            );
+            assert!(
+                !right_text.contains("Sandhog.") && !right_text.contains("Shadowb."),
+                "Spoils preview for {region_id} must NOT degrade to truncated English fallback text:\n{right_text}"
+            );
+        }
+
+        // 7. Screenshot Bug Regression #2: Zero double hotkey prefix `] [` on focused ButtonBar buttons
+        app.select_tour_map_node(0); // Kalm (4 buttons: Enter, Landmark, Projection, List)
+        app.tour_focus_bar = true;
+        let btn_n = app.tour_map_buttons().len();
+        for cursor in 0..btn_n {
+            app.tour_map_btn_cursor = cursor;
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let bar_text = rect_to_text(term.backend().buffer(), Rect::new(0, 38, 140, 3));
+            assert!(
+                !bar_text.contains("] ["),
+                "Focused ButtonBar button #{cursor} must never show double prefix `] [`:\n{bar_text}"
+            );
+        }
+
+        // 8. Official FF7RB terminology sweep: zero legacy terms across WorldMap, Dossier, Honor, Menu, Title
+        let forbidden = [
+            "科雷尔",
+            "科雷爾",
+            "血之女王",
+            "猎血者",
+            "獵血者",
+            "尼布尔海姆",
+        ];
+        app.locale = Locale::ZhCn;
+        app.career_mode = true;
+        app.open_tour();
+        for idx in 0..map.nodes().len() {
+            app.select_tour_map_node(idx);
+            let snap = render_to_string(&mut app, 140, 42);
+            for bad in forbidden {
+                assert!(
+                    !snap.contains(bad),
+                    "WorldMap node #{idx} leaked legacy term `{bad}`"
+                );
+            }
+        }
+        // Verify official terms appear on Corel & Nibel & Boss
+        let corel_idx = map.node_index_by_region("corel").unwrap();
+        app.select_tour_map_node(corel_idx);
+        assert!(render_to_string(&mut app, 140, 42).contains("科雷陆"));
+        let nibel_idx = map.node_index_by_region("nibel").unwrap();
+        app.select_tour_map_node(nibel_idx);
+        assert!(render_to_string(&mut app, 140, 42).contains("尼福尔海姆"));
+        let boss_idx = map.node_index_by_region("boss").unwrap();
+        app.select_tour_map_node(boss_idx);
+        assert!(render_to_string(&mut app, 140, 42).contains("黑红女王"));
+
+        for check_fn in [
+            |a: &mut App| {
+                a.open_tour();
+                a.toggle_tour_view_mode();
+            },
+            |a: &mut App| a.open_honor(),
+            |a: &mut App| a.open_menu(),
+            |a: &mut App| a.open_title(),
+        ] {
+            check_fn(&mut app);
+            let snap = render_to_string(&mut app, 140, 42);
+            for bad in forbidden {
+                assert!(
+                    !snap.contains(bad),
+                    "Screen {:?} leaked legacy term `{bad}`",
+                    app.screen
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wave21a_halfblock_strict_clipping_never_overflows_narrow_frames() {
+        use crate::renderer::halfblock::{BackdropMode, SpriteSize, render_sprite_on_bg};
+        use ratatui::buffer::Buffer;
+        use ratatui::style::Color;
+
+        let app = App::new_with_dirs(None, None);
+        for card_id in [18u16, 86u16, 145u16] {
+            let def = app.card_def(card_id).expect("card def must exist");
+            let sprite = app.sprites.resolve(def);
+            for size in [SpriteSize::Mini12, SpriteSize::Detail24] {
+                for (w, h) in [(14u16, 7u16), (12u16, 6u16), (8u16, 4u16)] {
+                    let mut buf = Buffer::empty(Rect::new(0, 0, 24, 14));
+                    for y in 0..14 {
+                        for x in 0..24 {
+                            buf[(x, y)].set_symbol("#");
+                        }
+                    }
+                    let inner = Rect::new(2, 2, w, h);
+                    render_sprite_on_bg(
+                        &mut buf,
+                        inner,
+                        &sprite,
+                        size,
+                        GraphicsMode::Halfblock,
+                        BackdropMode::SubtleFrame,
+                        Some(Color::Black),
+                        "test",
+                    );
+
+                    // 1. Every cell strictly outside `inner` must remain untouched '#'
+                    for y in 0..14 {
+                        for x in 0..24 {
+                            let inside = x >= inner.x
+                                && x < inner.x + inner.width
+                                && y >= inner.y
+                                && y < inner.y + inner.height;
+                            if !inside {
+                                assert_eq!(
+                                    buf[(x, y)].symbol(),
+                                    "#",
+                                    "Sprite #{card_id} ({size:?}) overflowed outer frame at ({x},{y}) for inner {inner:?}"
+                                );
+                            }
+                        }
+                    }
+                    // 2. Inside `inner` must contain genuine halfblock pixel glyphs for non-tiny frames
+                    if w >= 12 && h >= 6 {
+                        let mut halfblocks = 0usize;
+                        for y in inner.y..(inner.y + inner.height) {
+                            for x in inner.x..(inner.x + inner.width) {
+                                let s = buf[(x, y)].symbol();
+                                if s == "▀" || s == "▄" {
+                                    halfblocks += 1;
+                                }
+                            }
+                        }
+                        assert!(
+                            halfblocks >= 8,
+                            "Expected real Halfblock art inside {inner:?} for #{card_id}, got {halfblocks}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wave21a_play_hub_redesign_focus_flow_mode_capsule_zero_legacy_names_and_no_double_prefix() {
+        let mut app = App::new_with_dirs(None, None);
+        app.locale = Locale::ZhCn;
+        app.controls.anim_speed = crate::input::AnimSpeed::Instant;
+
+        // 1. Title Screen: [T] cycles theme + hover over locale pill sets hovered_title_locale
+        app.open_title();
+        let initial_theme = app.theme;
+        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        assert_eq!(app.theme, initial_theme.next());
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            if let Some(loc_rect) = app.hit_map.title_btn_locale {
+                app.on_mouse(MouseEvent {
+                    kind: MouseEventKind::Moved,
+                    column: loc_rect.x + 1,
+                    row: loc_rect.y,
+                    modifiers: KeyModifiers::NONE,
+                });
+                assert!(app.hovered_title_locale);
+            }
+        }
+
+        // 2. Play Hub: 3 categories x 7 themes x 3 sizes: zero panic, zero banned, zero legacy "神罗号", zero `] [`
+        app.open_menu();
+        let menu_theme_before = app.theme;
+        app.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+        assert_eq!(app.theme, menu_theme_before.next());
+
+        for cat in crate::app::HubCategory::ALL {
+            app.hub_category = cat;
+            app.hub_cursors[cat.index()] = 0;
+            app.hub_focus_bar = false;
+            for theme in crate::theme::ThemeId::ALL {
+                app.theme = theme;
+                for (w, h) in [(80, 24), (120, 40), (160, 50)] {
+                    let snap = render_to_string(&mut app, w, h);
+                    assert_no_banned_symbols(&snap, &format!("Hub {cat:?} {theme:?} ({w}x{h})"));
+                    assert!(
+                        !snap.contains("第八神罗号")
+                            && !snap.contains("神罗号")
+                            && !snap.contains("第八神羅號"),
+                        "Play Hub leaked legacy term in {cat:?} ({w}x{h})"
+                    );
+                    assert!(
+                        !snap.contains("] ["),
+                        "Play Hub rendered double hotkey prefix `] [` in {cat:?} ({w}x{h})"
+                    );
+                }
+            }
+        }
+
+        // 3. Right showcase renders genuine Halfblock pixel art on 120x40
+        app.theme = crate::theme::ThemeId::QueensBlood;
+        app.hub_category = crate::app::HubCategory::Story;
+        app.hub_cursors[0] = 0;
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let right_text = rect_to_text(term.backend().buffer(), Rect::new(48, 3, 72, 30));
+        let blocks = right_text.chars().filter(|&c| c == '▀' || c == '▄').count();
+        assert!(
+            blocks >= 24,
+            "Play Hub right showcase must render real Halfblock art on 120x40, got {blocks}"
+        );
+
+        // 4. Smooth focus flow: MoveDown past last list item -> hub_focus_bar == true -> MoveUp returns; Tab toggles
+        let cat_len = app.hub_category.items().len();
+        app.hub_cursors[0] = cat_len - 1;
+        app.hub_focus_bar = false;
+        app.on_action(crate::input::InputAction::MoveDown);
+        assert!(
+            app.hub_focus_bar,
+            "MoveDown from last item must enter bottom ButtonBar"
+        );
+        for btn_idx in 0..4 {
+            app.hub_btn_cursor = btn_idx;
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let bar_text = rect_to_text(term.backend().buffer(), Rect::new(0, 36, 120, 3));
+            assert!(
+                !bar_text.contains("] ["),
+                "Focused Play Hub ButtonBar #{btn_idx} must not show double prefix:\n{bar_text}"
+            );
+        }
+        app.on_action(crate::input::InputAction::MoveUp);
+        assert!(
+            !app.hub_focus_bar,
+            "MoveUp from bottom ButtonBar must return to list"
+        );
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(
+            app.hub_focus_bar,
+            "Tab must toggle focus into bottom ButtonBar"
+        );
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert!(
+            !app.hub_focus_bar,
+            "Tab again must toggle focus back to list"
+        );
+
+        // 5. Hover & click mode capsule toggles career_mode
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let pill = app
+            .hit_map
+            .menu_btn_career_toggle
+            .expect("Play Hub mode capsule hitbox must exist");
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Moved,
+            column: pill.x + 1,
+            row: pill.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(app.hovered_hub_mode_pill);
+        let career_before = app.career_mode;
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: pill.x + 1,
+            row: pill.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_ne!(app.career_mode, career_before);
+    }
+
+    #[test]
+    fn wave21a_pass_confirm_modal_guard_toggle_and_legacy_save_compat() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "qbt_w21a_pass_guard_{}_{stamp}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 1. Legacy save.v1.json missing `pass_confirm_enabled` loads cleanly with default `true`
+        let legacy_json = serde_json::json!({
+            "schema_version": 1,
+            "custom_deck": [],
+            "cleared_puzzles": [],
+            "defeated_challengers": [],
+            "recent_replays": [],
+            "controls": {
+                "anim_speed": "instant"
+            }
+        });
+        std::fs::write(
+            dir.join("save.v1.json"),
+            serde_json::to_string_pretty(&legacy_json).unwrap(),
+        )
+        .unwrap();
+        let mut app = App::new_with_dirs(None, Some(dir.clone()));
+        assert_eq!(app.controls.anim_speed, crate::input::AnimSpeed::Instant);
+        assert!(
+            app.controls.pass_confirm_enabled,
+            "Legacy save without pass_confirm_enabled must default to true"
+        );
+        app.locale = Locale::ZhCn;
+
+        // 2. Default ON: pressing Pass opens modal without committing PASS; Cancel safely aborts
+        app.menu_first_player = crate::app::FirstPlayerChoice::P1;
+        app.start_active_deck_match(false);
+        app.commit_mulligan();
+        assert_eq!(app.game.phase, Phase::Playing);
+        if app.game.turn != Player::P1 {
+            app.game.turn = Player::P1;
+        }
+        app.game.passes = 0;
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
+        assert!(app.pass_confirm_open);
+        assert_eq!(app.game.passes, 0);
+
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Pass Confirm Modal ({w}x{h})"));
+            assert!(snap.contains("L1") && snap.contains("L2") && snap.contains("L3"));
+            assert!(app.hit_map.pass_confirm_btn_ok.is_some());
+            assert!(app.hit_map.pass_confirm_btn_cancel.is_some());
+        }
+
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(!app.pass_confirm_open);
+        assert_eq!(app.game.phase, Phase::Playing);
+        assert_eq!(app.game.passes, 0);
+
+        // 3. Opponent already passed -> modal displays final-round warning, Confirm finishes match
+        app.game.passes = 1;
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
+        assert!(app.pass_confirm_open);
+        let warn_snap = render_to_string(&mut app, 120, 40);
+        assert!(
+            warn_snap.contains("立即结束本局"),
+            "Final-round PASS confirm modal must warn about ending the match:\n{warn_snap}"
+        );
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(!app.pass_confirm_open);
+        assert_eq!(app.game.phase, Phase::Finished);
+
+        // 4. Toggle OFF via [K] System Settings row -> instant PASS & persisted across reload
+        app.open_controls_modal();
+        app.controls_focus_bar = false;
+        app.controls_cursor = crate::screens::controls_modal::CONTROLS_MODAL_PASS_CONFIRM_ROW;
+        app.on_action(crate::input::InputAction::Confirm);
+        assert!(!app.controls.pass_confirm_enabled);
+        app.on_action(crate::input::InputAction::Cancel);
+
+        app.start_active_deck_match(false);
+        app.commit_mulligan();
+        assert_eq!(app.game.phase, Phase::Playing);
+        if app.game.turn != Player::P1 {
+            app.game.turn = Player::P1;
+        }
+        app.game.passes = 1;
+        app.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
+        assert!(!app.pass_confirm_open);
+        assert_eq!(app.game.phase, Phase::Finished);
+
+        let reloaded = App::new_with_dirs(None, Some(dir.clone()));
+        assert!(
+            !reloaded.controls.pass_confirm_enabled,
+            "pass_confirm_enabled=false must persist across restart"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wave21b_fx_floats_sparks_shake_chain_rolling_scores_and_instant_speed() {
+        use crate::input::AnimSpeed;
+        use crate::widgets::fx::{BattleFxState, CHAIN_MIN_EVENTS, ease_out_i64};
+        use qbt_core::{EventStage, EventType, RuleEvent, SHADOWBLOOD_QUEEN_CARD_ID};
+        use std::time::Duration;
+
+        let make_ev = |kind: EventType, r: usize, c: usize, amount: Option<i64>| RuleEvent {
+            seq: 1,
+            stage: EventStage::Ability,
+            kind,
+            player: Some(Player::P1),
+            card_id: None,
+            instance_id: None,
+            row: Some(r),
+            col: Some(c),
+            amount,
+            power: None,
+            reason: None,
+        };
+
+        let mut app = App::new_with_dirs(None, None);
+        app.locale = Locale::ZhCn;
+        app.controls.anim_speed = AnimSpeed::Normal;
+        app.start_demo_showcase();
+        let queen_def = qbt_core::CardCatalog::embedded()
+            .get(SHADOWBLOOD_QUEEN_CARD_ID)
+            .expect("Shadowblood Queen must exist");
+
+        // 1. Chain below threshold (< 3) does NOT spawn chain badge
+        let small_events = vec![
+            make_ev(EventType::CardEnhanced, 0, 1, Some(2)),
+            make_ev(EventType::CardEnfeebled, 1, 2, Some(-1)),
+        ];
+        let small_n = app
+            .battle_fx
+            .on_play_events(&small_events, None, AnimSpeed::Normal);
+        assert_eq!(small_n, 2);
+        assert!(app.battle_fx.chain_badge.is_none());
+        assert_eq!(app.battle_fx.floats.len(), 2);
+        assert_eq!(app.battle_fx.shake_offset_x(), 0);
+
+        // 2. Chain >= 3 + Boss Legendary play spawns floats, destroy sparks, micro-shake & CHAIN badge
+        app.battle_fx.reset();
+        let big_events = vec![
+            make_ev(EventType::CardEnhanced, 0, 1, Some(3)),
+            make_ev(EventType::CardEnfeebled, 1, 2, Some(-2)),
+            make_ev(EventType::CardDestroyed, 2, 3, None),
+        ];
+        let big_n = app
+            .battle_fx
+            .on_play_events(&big_events, Some(queen_def), AnimSpeed::Normal);
+        assert!(big_n >= CHAIN_MIN_EVENTS);
+        assert_eq!(app.battle_fx.floats.len(), 3);
+        assert_eq!(app.battle_fx.bursts.len(), 1);
+        assert!(app.battle_fx.chain_badge.is_some());
+        assert_ne!(
+            app.battle_fx.shake_offset_x(),
+            0,
+            "Active Legendary/Boss shake must produce non-zero micro-offset"
+        );
+
+        // Render active FX across sizes: zero banned symbols, strictly uniform 3x5 board geometry!
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+            assert_uniform_board(&app, w, h);
+            let snap = buffer_to_string(term.backend());
+            assert_no_banned_symbols(&snap, &format!("Tabletop Active BattleFx ({w}x{h})"));
+            if w >= 120 {
+                assert!(
+                    snap.contains("连锁 ×3!"),
+                    "120x40 Tabletop must render CHAIN badge:\n{snap}"
+                );
+            }
+        }
+
+        // 3. Deterministic expiration: shake -> 0 after 150ms, bursts after 250ms, floats after 600ms, chain after 950ms
+        app.battle_fx.tick(Duration::from_millis(150));
+        assert_eq!(app.battle_fx.shake_offset_x(), 0);
+        assert!(app.battle_fx.shake.is_none());
+        app.battle_fx.tick(Duration::from_millis(120));
+        assert!(app.battle_fx.bursts.is_empty());
+        app.battle_fx.tick(Duration::from_millis(350));
+        assert!(app.battle_fx.floats.is_empty());
+        app.battle_fx.tick(Duration::from_millis(400));
+        assert!(app.battle_fx.chain_badge.is_none());
+        assert!(!app.battle_fx.has_active_combat_fx());
+
+        // 4. Ease-out rolling counter exact endpoints & monotonic ramp + Presenter LaneScoring roll
+        assert_eq!(ease_out_i64(0, 15, 0.0), 0);
+        let mid = ease_out_i64(0, 15, 0.5);
+        assert!(
+            mid > 7 && mid < 15,
+            "Cubic ease-out mid should be > linear half, got {mid}"
+        );
+        assert_eq!(ease_out_i64(0, 15, 1.0), 15);
+
+        let bd = qbt_core::score_breakdown_with_catalog(&app.game, app.catalog);
+        app.presenter.start_match_end(bd.clone(), AnimSpeed::Normal);
+        app.presenter
+            .tick(Duration::from_millis(500), AnimSpeed::Normal); // -> LaneScoring L1
+        let sv = app
+            .presenter
+            .lane_scoring_view()
+            .expect("Must enter LaneScoring");
+        assert_eq!(sv.active_lane, Some(0));
+        app.presenter
+            .tick(Duration::from_millis(180), AnimSpeed::Normal);
+        let sv_mid = app.presenter.lane_scoring_view().unwrap();
+        assert!(sv_mid.roll_progress > 0.0 && sv_mid.roll_progress < 1.0);
+        // Advance through remaining lanes to TotalTally -> final display_totals exact match!
+        for _ in 0..8 {
+            app.presenter
+                .tick(Duration::from_millis(300), AnimSpeed::Normal);
+            if let Some(v) = app.presenter.lane_scoring_view()
+                && v.active_lane.is_none()
+            {
+                assert_eq!(v.display_totals, bd.scores);
+                break;
+            }
+        }
+
+        // 5. AnimSpeed::Instant skips all visual FX timers cleanly (zero blocking/delay)
+        let mut instant_fx = BattleFxState::new();
+        let n_inst = instant_fx.on_play_events(&big_events, Some(queen_def), AnimSpeed::Instant);
+        assert_eq!(n_inst, 3);
+        assert!(!instant_fx.has_active_combat_fx());
+        assert_eq!(instant_fx.shake_offset_x(), 0);
+    }
+
+    #[test]
+    fn wave21b_royal_booster_pack_opening_ceremony_mouseless_pagination_and_sizes() {
+        use crate::input::{AnimSpeed, InputAction};
+        use qbt_core::CardUnlockDelta;
+        use std::time::Duration;
+
+        let make_unlock = |id: u16, is_new: bool| CardUnlockDelta {
+            card_id: id,
+            before_copies: if is_new { 0 } else { 1 },
+            after_copies: if is_new { 1 } else { 2 },
+            is_new_card: is_new,
+        };
+
+        let mut app = App::new_with_dirs(None, None);
+        app.locale = Locale::ZhCn;
+        app.controls.anim_speed = AnimSpeed::Normal;
+
+        // 1. Test 1-card, 3-card, and 5-card (2 pages) packs across 80x24 and 120x40
+        for pack_cards in [
+            vec![make_unlock(86, true)],
+            vec![
+                make_unlock(1, true),
+                make_unlock(18, false),
+                make_unlock(86, true),
+            ],
+            vec![
+                make_unlock(1, true),
+                make_unlock(12, true),
+                make_unlock(18, false),
+                make_unlock(86, true),
+                make_unlock(145, true),
+            ],
+        ] {
+            let n = pack_cards.len();
+            assert!(app.open_pack_opening_with_unlocks(format!("测试卡包 ({n})"), &pack_cards));
+            assert!(app.pack_opening.as_ref().unwrap().is_tearing());
+
+            // Render tear intro across 80x24 & 120x40 (zero panic, zero banned symbols)
+            for (w, h) in [(80, 24), (120, 40)] {
+                let snap = render_to_string(&mut app, w, h);
+                assert_no_banned_symbols(&snap, &format!("Pack Tear ({n} cards, {w}x{h})"));
+                assert!(
+                    !snap.contains("] ["),
+                    "No double hotkey prefix in pack tear"
+                );
+            }
+
+            // Advance past 280ms tear -> card pedestal
+            app.tick(Duration::from_millis(320));
+            assert!(!app.pack_opening.as_ref().unwrap().is_tearing());
+
+            // Mouseless: flip first card via Confirm
+            app.on_action(InputAction::Confirm);
+            assert_eq!(app.pack_opening.as_ref().unwrap().revealed_count(), 1);
+            app.tick(Duration::from_millis(260)); // complete 220ms flip animation
+
+            // If 5-card pack, verify pagination (page 1/2 -> NextTab -> page 2/2)
+            if n == 5 {
+                assert_eq!(app.pack_opening.as_ref().unwrap().page_count(), 2);
+                app.on_action(InputAction::NextTab);
+                assert_eq!(app.pack_opening.as_ref().unwrap().page, 1);
+                app.on_action(InputAction::Confirm); // flip card #4 on page 2
+                app.tick(Duration::from_millis(260));
+                assert_eq!(app.pack_opening.as_ref().unwrap().revealed_count(), 2);
+                let snap_p2 = render_to_string(&mut app, 120, 40);
+                assert!(
+                    snap_p2.contains("2/2"),
+                    "Page indicator 2/2 must appear:\n{snap_p2}"
+                );
+            }
+
+            // Mouseless: MoveDown -> focus ButtonBar -> MoveRight to Reveal All -> Confirm -> Collect Spoils
+            app.on_action(InputAction::MoveDown);
+            assert!(app.pack_opening.as_ref().unwrap().focus_bar);
+            if !app.pack_opening.as_ref().unwrap().all_revealed() {
+                app.pack_opening.as_mut().unwrap().btn_cursor = 1; // Reveal All
+                app.on_action(InputAction::Confirm);
+                assert!(app.pack_opening.as_ref().unwrap().all_revealed());
+            }
+            app.tick(Duration::from_millis(260));
+
+            // Render revealed cards on 80x24 & 120x40: verify Halfblock art, ★ NEW!, zero double prefix
+            for (w, h) in [(80, 24), (120, 40)] {
+                let snap = render_to_string(&mut app, w, h);
+                assert_no_banned_symbols(&snap, &format!("Pack Revealed ({n} cards, {w}x{h})"));
+                assert!(!snap.contains("] ["), "No double hotkey prefix in pack bar");
+                if w >= 120 {
+                    assert!(snap.contains("NEW!"), "New card badge must appear:\n{snap}");
+                    let blocks = snap.chars().filter(|&c| c == '▀' || c == '▄').count();
+                    assert!(
+                        blocks >= 16,
+                        "Revealed booster cards on 120x40 must render Halfblock pixel art, got {blocks}"
+                    );
+                }
+            }
+
+            // Confirm on Collect Spoils (btn_cursor == 2) closes modal cleanly
+            assert_eq!(app.pack_opening.as_ref().unwrap().btn_cursor, 2);
+            app.on_action(InputAction::Confirm);
+            assert!(app.pack_opening.is_none());
+            assert!(app.pack_ceremony_claimed);
+        }
+
+        // 2. Under AnimSpeed::Instant, opening a pack skips tear, reveals all immediately, 1-Confirm collects!
+        app.controls.anim_speed = AnimSpeed::Instant;
+        let instant_cards = vec![make_unlock(86, true), make_unlock(143, true)];
+        assert!(app.open_pack_opening_with_unlocks("极速卡包".into(), &instant_cards));
+        {
+            let p = app.pack_opening.as_ref().unwrap();
+            assert!(!p.is_tearing());
+            assert!(p.all_revealed());
+            assert!(p.focus_bar);
+            assert_eq!(p.btn_cursor, 2);
+        }
+        app.on_action(InputAction::Confirm);
+        assert!(app.pack_opening.is_none());
+    }
+
+    #[test]
+    fn wave21b_in_match_reactive_banter_all_4_triggers_4_locales_timeout_and_zero_board_occlusion()
+    {
+        use crate::widgets::fx::{BanterAura, BanterTrigger};
+        use std::time::Duration;
+
+        let mut app = App::new_with_dirs(None, None);
+        app.controls.anim_speed = crate::input::AnimSpeed::Instant;
+        app.start_demo_showcase();
+
+        let triggers = [
+            (BanterTrigger::PlayerBigChain(4), BanterAura::CrimsonShock),
+            (
+                BanterTrigger::OpponentAceDestroyed,
+                BanterAura::CrimsonShock,
+            ),
+            (BanterTrigger::OpponentAcePlayed, BanterAura::GoldConfidence),
+            (BanterTrigger::ClutchFinalTurns, BanterAura::CrimsonShock),
+        ];
+
+        // Baseline board geometry WITHOUT reactive banter
+        {
+            let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+            term.draw(|f| render(f, &mut app)).unwrap();
+        }
+        let baseline_cells = app.hit_map.board_cells;
+
+        // Test all 4 triggers x all 4 locales x iconic & generic opponents
+        for npc in [
+            Some("shadowblood_queen"),
+            Some("cloud"),
+            Some("zogan"),
+            None,
+        ] {
+            app.active_opponent_npc_id = npc.map(str::to_string);
+            for locale in Locale::ALL {
+                app.locale = locale;
+                for (trigger, expected_aura) in triggers {
+                    app.trigger_reactive_banter(trigger);
+                    let b = app
+                        .battle_fx
+                        .active_banter()
+                        .expect("Reactive banter must be active immediately");
+                    assert!(!b.text.trim().is_empty());
+                    assert_eq!(b.aura, expected_aura);
+                    assert_eq!(b.trigger, trigger);
+
+                    for (w, h) in [(80, 24), (120, 40)] {
+                        let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                        term.draw(|f| render(f, &mut app)).unwrap();
+                        assert_uniform_board(&app, w, h);
+                        let snap = buffer_to_string(term.backend());
+                        assert_no_banned_symbols(
+                            &snap,
+                            &format!("ReactiveBanter {npc:?} {locale:?} {trigger:?} ({w}x{h})"),
+                        );
+                        // Zero board occlusion: 120x40 board cells remain 100% identical to baseline!
+                        if w == 120 && h == 40 {
+                            assert_eq!(
+                                app.hit_map.board_cells, baseline_cells,
+                                "Reactive banter bubble must NEVER shift or occlude 3x5 board cells!"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // Timeout auto-fade: ticking past 2400ms clears reactive banter cleanly
+        app.locale = Locale::ZhCn;
+        app.trigger_reactive_banter(BanterTrigger::PlayerBigChain(3));
+        assert!(app.battle_fx.active_banter().is_some());
+        app.tick(Duration::from_millis(1200));
+        assert!(app.battle_fx.active_banter().is_some());
+        app.tick(Duration::from_millis(1300));
+        assert!(
+            app.battle_fx.active_banter().is_none(),
+            "Reactive banter must auto-fade after 2400ms"
+        );
+    }
+
+    #[test]
+    fn wave22_tabletop_deck_tracker_drawer_scroll_pause_access_and_7_theme_matrix() {
+        use crate::input::{AnimSpeed, InputAction};
+        use crate::theme::ThemeId;
+
+        let mut app = App::new_with_dirs(None, None);
+        app.locale = Locale::ZhCn;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.menu_first_player = crate::app::FirstPlayerChoice::P1;
+        app.start_preset_match(true);
+        app.commit_mulligan();
+        assert_eq!(app.game.phase, Phase::Playing);
+
+        // 1. [D] toggles fair Own Deck Tracker open (mutually exclusive with Multi-PV)
+        app.tabletop_multipv_open = true;
+        app.on_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE));
+        assert!(app.deck_tracker_open);
+        assert!(
+            !app.tabletop_multipv_open,
+            "Opening Deck Tracker must close Multi-PV to prevent overlap"
+        );
+
+        // 2. Render across all 7 themes x (80,24) and (120,40): zero panic, zero banned symbols
+        for theme in ThemeId::ALL {
+            app.theme = theme;
+            for (w, h) in [(80, 24), (120, 40)] {
+                let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+                term.draw(|f| render(f, &mut app)).unwrap();
+                assert_uniform_board(&app, w, h);
+                let snap = buffer_to_string(term.backend());
+                assert_no_banned_symbols(&snap, &format!("DeckTracker {theme:?} ({w}x{h})"));
+                assert!(app.hit_map.deck_tracker_rect.is_some());
+                assert!(snap.contains("%"), "Must show draw odds %:\n{snap}");
+                assert!(
+                    snap.contains("剩余") && snap.contains("无序余牌"),
+                    "Must show remaining count and fair-play disclaimer:\n{snap}"
+                );
+            }
+        }
+
+        // 3. Scroll down & up cleanly, verify no_turn_draw notice, and Esc closes drawer
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(app.deck_tracker_scroll, 1);
+        app.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(app.deck_tracker_scroll, 0);
+
+        app.game.no_turn_draw = true;
+        let no_draw_snap = render_to_string(&mut app, 120, 40);
+        assert!(
+            no_draw_snap.contains("禁抽牌"),
+            "Must clearly badge no_turn_draw mode:\n{no_draw_snap}"
+        );
+        app.game.no_turn_draw = false;
+
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(!app.deck_tracker_open);
+
+        // 4. Mouseless / Gamepad access via Pause Menu -> DeckTracker item!
+        app.on_action(InputAction::Cancel);
+        assert!(app.pause_menu_open);
+        assert_eq!(app.pause_menu_cursor, 0);
+        app.on_action(InputAction::MoveDown); // PauseMenuOption::DeckTracker (index 1)
+        assert_eq!(app.pause_menu_cursor, 1);
+        app.on_action(InputAction::Confirm);
+        assert!(!app.pause_menu_open);
+        assert!(
+            app.deck_tracker_open,
+            "Pause Menu must allow pure gamepad/mouseless access to Own Deck Tracker"
+        );
+    }
+
+    #[test]
+    fn wave22_codex_synergy_lens_filter_click_and_deck_health_diagnostics() {
+        use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+        use qbt_core::{SynergyArchetype, card_matches_synergy};
+
+        let mut app = App::new_with_dirs(None, None);
+        app.locale = Locale::ZhCn;
+        app.career_mode = false;
+        app.open_codex();
+        let full_count = app.codex_filtered_ids().len();
+        assert_eq!(full_count, qbt_core::FULL_CATALOG_COUNT);
+
+        // 1. Pressing [Y] cycles through all 5 SynergyArchetypes accurately & returns to None
+        for expected in SynergyArchetype::ALL {
+            app.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+            assert_eq!(app.codex_synergy, Some(expected));
+            let filtered = app.codex_filtered_ids();
+            assert!(
+                !filtered.is_empty() && filtered.len() < full_count,
+                "Synergy {expected:?} must filter to a non-empty strict subset of 166"
+            );
+            for cid in &filtered {
+                let def = app.card_def(*cid).unwrap();
+                assert!(
+                    card_matches_synergy(def, expected),
+                    "Card #{cid} did not match {expected:?}"
+                );
+            }
+        }
+        app.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        assert_eq!(app.codex_synergy, None);
+
+        // 2. Clicking a Synergy Lens pill in hit_map.codex_synergy_tabs activates that archetype
+        let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        term.draw(|f| render(f, &mut app)).unwrap();
+        let destroy_rect = app
+            .hit_map
+            .codex_synergy_tabs
+            .iter()
+            .find(|(a, _)| *a == Some(SynergyArchetype::Destroy))
+            .map(|(_, r)| *r)
+            .expect("Destroy synergy tab pill must have a hitbox");
+        app.on_mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: destroy_rect.x,
+            row: destroy_rect.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.codex_synergy, Some(SynergyArchetype::Destroy));
+
+        // 3. Health diagnostics: Rank-1-deficient deck displays warning; balanced starter shows healthy check!
+        let heavy_cards: Vec<u16> = app
+            .catalog
+            .all_cards()
+            .filter(|c| c.rarity == qbt_core::Rarity::Standard && c.cost >= 2)
+            .take(15)
+            .map(|c| c.id)
+            .collect();
+        app.custom_decks[0].cards = heavy_cards;
+        app.codex_slot = 0;
+        app.set_codex_synergy(None);
+        let warn_snap = render_to_string(&mut app, 120, 40);
+        assert_no_banned_symbols(&warn_snap, "Codex Warning Diagnostics");
+        assert!(
+            warn_snap.contains("R1 铺场卡偏少"),
+            "Deck with 0 Rank-1 cards must show TooFewRank1 warning:\n{warn_snap}"
+        );
+
+        let balanced = app
+            .catalog
+            .presets()
+            .iter()
+            .find(|p| p.id == "starter")
+            .unwrap()
+            .cards
+            .clone();
+        app.custom_decks[0].cards = balanced;
+        for (w, h) in [(80, 24), (120, 40)] {
+            let ok_snap = render_to_string(&mut app, w, h);
+            assert_no_banned_symbols(&ok_snap, &format!("Codex Healthy ({w}x{h})"));
+            assert!(
+                !ok_snap.contains("] ["),
+                "Codex ({w}x{h}) must never show double prefix:\n{}",
+                ok_snap
+                    .lines()
+                    .filter(|l| l.contains("] ["))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
+            if w >= 120 {
+                assert!(
+                    ok_snap.contains("✓ 曲线均衡"),
+                    "Balanced 15/15 starter deck must show green health badge:\n{ok_snap}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wave22_finished_overlay_copy_share_card_mouseless_hotkey_max_chain_and_no_double_prefix() {
+        use crate::input::{AnimSpeed, InputAction};
+
+        let mut app = App::new_with_dirs(None, None);
+        app.locale = Locale::ZhCn;
+        app.controls.anim_speed = AnimSpeed::Instant;
+        app.start_preset_match(true);
+        app.commit_mulligan();
+        app.match_max_chain = 4;
+
+        pass_with_catalog(&mut app.game, Player::P1, app.catalog).unwrap();
+        if app.game.phase != Phase::Finished {
+            pass_with_catalog(&mut app.game, Player::P2, app.catalog).unwrap();
+        }
+        assert_eq!(app.game.phase, Phase::Finished);
+        app.show_finished_overlay = true;
+        app.finished_cursor = 0;
+
+        // 1. Render all 4 buttons focused -> zero `] [` double prefix, zero banned symbols
+        for cur in 0..4 {
+            app.finished_cursor = cur;
+            let snap = render_to_string(&mut app, 120, 40);
+            assert_no_banned_symbols(&snap, &format!("Finished Overlay cursor {cur}"));
+            assert!(
+                !snap.contains("] ["),
+                "Finished ButtonBar cursor {cur} must not have double prefix:\n{snap}"
+            );
+            assert!(app.hit_map.finished_btn_share.is_some());
+        }
+
+        // 2. Pure mouseless navigation: cursor 0 -> Right x3 -> Confirm copies share card!
+        app.finished_cursor = 0;
+        app.on_action(InputAction::MoveRight);
+        app.on_action(InputAction::MoveRight);
+        app.on_action(InputAction::MoveRight);
+        assert_eq!(app.finished_cursor, 3);
+        app.on_action(InputAction::Confirm);
+
+        let card = app
+            .last_share_card
+            .as_ref()
+            .expect("Confirming Share Card button must populate last_share_card");
+        assert!(!card.trim().is_empty());
+        assert_no_banned_symbols(card, "Match Share Card Text");
+        assert!(
+            card.contains("L1") && card.contains("L2") && card.contains("L3"),
+            "Share card must contain 3-lane scores:\n{card}"
+        );
+        assert!(
+            card.contains("4"),
+            "Share card must include tracked match_max_chain (4):\n{card}"
+        );
+        assert!(app.share_card_copied_feedback);
+
+        let copied_snap = render_to_string(&mut app, 120, 40);
+        assert!(
+            copied_snap.contains("已复制至剪贴板"),
+            "Finished overlay must show clipboard copy confirmation:\n{copied_snap}"
+        );
+
+        // 3. [C] hotkey works across all 4 locales with zero banned symbols
+        for locale in Locale::ALL {
+            app.locale = locale;
+            app.last_share_card = None;
+            app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE));
+            let text = app
+                .last_share_card
+                .as_ref()
+                .expect("Hotkey [C] must generate share card");
+            assert!(!text.is_empty());
+            assert_no_banned_symbols(text, &format!("Share Card {locale:?}"));
+        }
     }
 }

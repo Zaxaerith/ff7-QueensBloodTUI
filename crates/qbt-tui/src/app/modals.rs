@@ -304,6 +304,10 @@ impl App {
                     self.controls.swap_confirm_cancel = !self.controls.swap_confirm_cancel;
                     self.storage.set_controls(self.controls.clone());
                 }
+                CONTROLS_MODAL_PASS_CONFIRM_ROW => {
+                    self.controls.pass_confirm_enabled = !self.controls.pass_confirm_enabled;
+                    self.storage.set_controls(self.controls.clone());
+                }
                 _ => {}
             },
             InputAction::MoveRight | InputAction::Confirm => match self.controls_cursor {
@@ -329,6 +333,10 @@ impl App {
                 }
                 CONTROLS_MODAL_SWAP_ROW => {
                     self.controls.swap_confirm_cancel = !self.controls.swap_confirm_cancel;
+                    self.storage.set_controls(self.controls.clone());
+                }
+                CONTROLS_MODAL_PASS_CONFIRM_ROW => {
+                    self.controls.pass_confirm_enabled = !self.controls.pass_confirm_enabled;
                     self.storage.set_controls(self.controls.clone());
                 }
                 n if (CONTROLS_MODAL_REBIND_START..CONTROLS_MODAL_ROWS).contains(&n)
@@ -361,6 +369,291 @@ impl App {
         }
     }
 
+    pub(super) fn on_pass_confirm_key(&mut self, key: KeyEvent) {
+        if let Some(action) = self.controls.resolve_overlay_key(key) {
+            self.on_pass_confirm_action(action);
+            return;
+        }
+        match key.code {
+            KeyCode::Esc | KeyCode::Backspace | KeyCode::Char('n') | KeyCode::Char('N') => {
+                self.on_pass_confirm_action(InputAction::Cancel);
+            }
+            KeyCode::Char('p') | KeyCode::Char('P') | KeyCode::Char('y') | KeyCode::Char('Y') => {
+                self.pass_confirm_cursor = 0;
+                self.on_pass_confirm_action(InputAction::Confirm);
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn on_pass_confirm_action(&mut self, action: InputAction) {
+        match action {
+            InputAction::Cancel => {
+                self.pass_confirm_open = false;
+                self.pass_confirm_cursor = 0;
+                self.status_line = tr4(
+                    self.locale,
+                    "已取消过牌 · 继续出牌",
+                    "已取消過牌 · 繼續出牌",
+                    "PASS cancelled · Continue your turn",
+                    "パスをキャンセルしました · 続けて行動してください",
+                )
+                .into();
+            }
+            InputAction::MoveLeft
+            | InputAction::MoveRight
+            | InputAction::MoveUp
+            | InputAction::MoveDown
+            | InputAction::InspectBoard => {
+                self.pass_confirm_cursor = 1 - self.pass_confirm_cursor.min(1);
+            }
+            InputAction::Confirm => {
+                let confirm_pass = self.pass_confirm_cursor == 0;
+                self.pass_confirm_open = false;
+                self.pass_confirm_cursor = 0;
+                if confirm_pass {
+                    let actor = self.active_human_player();
+                    self.execute_human_pass(actor);
+                } else {
+                    self.status_line = tr4(
+                        self.locale,
+                        "已取消过牌 · 继续出牌",
+                        "已取消過牌 · 繼續出牌",
+                        "PASS cancelled · Continue your turn",
+                        "パスをキャンセルしました · 続けて行動してください",
+                    )
+                    .into();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether the latest finished match yielded unclaimed new/unlocked cards eligible for the
+    /// Royal Booster Pack ceremony.
+    pub fn has_unclaimed_pack(&self) -> bool {
+        !self.pack_ceremony_claimed
+            && self
+                .last_match_rewards
+                .as_ref()
+                .is_some_and(|r| !r.newly_unlocked.is_empty())
+    }
+
+    /// Open the Royal Booster Pack ceremony from arbitrary unlock deltas (used by rewards & tests).
+    pub fn open_pack_opening_with_unlocks(
+        &mut self,
+        title: String,
+        unlocks: &[CardUnlockDelta],
+    ) -> bool {
+        let Some(state) = PackOpeningState::from_unlocks(title, unlocks, self.controls.anim_speed)
+        else {
+            return false;
+        };
+        self.pack_opening = Some(state);
+        self.status_line = tr4(
+            self.locale,
+            "★ 皇室卡包开启仪式 · 逐张翻牌或一键全翻！",
+            "★ 皇室卡包開啟儀式 · 逐張翻牌或一鍵全翻！",
+            "★ Royal Booster Ceremony · Flip each card or Reveal All!",
+            "★ 王室パック開封儀式 · 1枚ずつ開封または一括オープン！",
+        )
+        .into();
+        true
+    }
+
+    /// Open the Royal Booster Pack ceremony using the current match's `last_match_rewards`.
+    pub fn open_pack_opening_from_rewards(&mut self) -> bool {
+        let unlocks = self
+            .last_match_rewards
+            .as_ref()
+            .map(|r| r.newly_unlocked.clone())
+            .unwrap_or_default();
+        if unlocks.is_empty() {
+            return false;
+        }
+        let title = tr4(
+            self.locale,
+            "皇室战利品卡包",
+            "皇室戰利品卡包",
+            "Royal Spoils Booster Pack",
+            "王室戦利品ブースターパック",
+        )
+        .to_string();
+        self.open_pack_opening_with_unlocks(title, &unlocks)
+    }
+
+    pub fn close_pack_opening(&mut self) {
+        self.pack_opening = None;
+        self.pack_ceremony_claimed = true;
+        if self.finished_cursor >= 3 {
+            self.finished_cursor = 0;
+        }
+        self.status_line = tr4(
+            self.locale,
+            "★ 已收下全部战利品卡牌并入库图鉴！",
+            "★ 已收下全部戰利品卡牌並入庫圖鑑！",
+            "★ Spoils collected into your Card Codex!",
+            "★ 戦利品カードをすべて図鑑へ収録しました！",
+        )
+        .into();
+    }
+
+    pub(super) fn execute_pack_bar_button(&mut self, idx: usize) {
+        let speed = self.controls.anim_speed;
+        match idx.min(2) {
+            0 => {
+                if let Some(ref mut pack) = self.pack_opening
+                    && !pack.flip_current(speed)
+                    && pack.all_revealed()
+                {
+                    self.close_pack_opening();
+                }
+            }
+            1 => {
+                if let Some(ref mut pack) = self.pack_opening {
+                    pack.reveal_all(speed);
+                }
+            }
+            _ => {
+                let needs_reveal = self
+                    .pack_opening
+                    .as_ref()
+                    .is_some_and(|p| !p.all_revealed());
+                if needs_reveal && let Some(ref mut pack) = self.pack_opening {
+                    pack.reveal_all(speed);
+                }
+                self.close_pack_opening();
+            }
+        }
+    }
+
+    pub(super) fn on_pack_opening_key(&mut self, key: KeyEvent) {
+        if let Some(action) = self.controls.resolve_overlay_key(key) {
+            self.on_pack_opening_action(action);
+            return;
+        }
+        match key.code {
+            KeyCode::Left => self.on_pack_opening_action(InputAction::MoveLeft),
+            KeyCode::Right => self.on_pack_opening_action(InputAction::MoveRight),
+            KeyCode::Up => self.on_pack_opening_action(InputAction::MoveUp),
+            KeyCode::Down => self.on_pack_opening_action(InputAction::MoveDown),
+            KeyCode::Tab => self.on_pack_opening_action(InputAction::InspectBoard),
+            KeyCode::Char('[') => self.on_pack_opening_action(InputAction::PrevTab),
+            KeyCode::Char(']') => self.on_pack_opening_action(InputAction::NextTab),
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                self.on_pack_opening_action(InputAction::Confirm)
+            }
+            KeyCode::Esc | KeyCode::Backspace => self.on_pack_opening_action(InputAction::Cancel),
+            KeyCode::Char('a') | KeyCode::Char('A') => self.execute_pack_bar_button(1),
+            _ => {}
+        }
+    }
+
+    pub(super) fn on_pack_opening_action(&mut self, action: InputAction) {
+        let speed = self.controls.anim_speed;
+        let is_tearing = self.pack_opening.as_ref().is_some_and(|p| p.is_tearing());
+        if is_tearing {
+            if matches!(
+                action,
+                InputAction::Confirm | InputAction::SkipAnim | InputAction::Cancel
+            ) && let Some(ref mut pack) = self.pack_opening
+            {
+                pack.skip_tear();
+            }
+            return;
+        }
+
+        let focus_bar = self.pack_opening.as_ref().is_some_and(|p| p.focus_bar);
+        match action {
+            InputAction::PrevTab => {
+                if let Some(ref mut pack) = self.pack_opening {
+                    pack.prev_page();
+                    pack.focus_bar = false;
+                }
+            }
+            InputAction::NextTab => {
+                if let Some(ref mut pack) = self.pack_opening {
+                    pack.next_page();
+                    pack.focus_bar = false;
+                }
+            }
+            InputAction::InspectBoard => {
+                if let Some(ref mut pack) = self.pack_opening {
+                    pack.focus_bar = !pack.focus_bar;
+                }
+            }
+            InputAction::Cancel => {
+                let all_open = self.pack_opening.as_ref().is_some_and(|p| p.all_revealed());
+                if all_open {
+                    self.close_pack_opening();
+                } else if let Some(ref mut pack) = self.pack_opening {
+                    pack.reveal_all(speed);
+                    pack.focus_bar = true;
+                    pack.btn_cursor = 2;
+                }
+            }
+            InputAction::MoveUp => {
+                if let Some(ref mut pack) = self.pack_opening {
+                    pack.focus_bar = false;
+                }
+            }
+            InputAction::MoveDown => {
+                if let Some(ref mut pack) = self.pack_opening {
+                    pack.focus_bar = true;
+                    if pack.all_revealed() {
+                        pack.btn_cursor = 2;
+                    }
+                }
+            }
+            InputAction::MoveLeft => {
+                if focus_bar {
+                    if let Some(ref mut pack) = self.pack_opening {
+                        pack.btn_cursor = crate::widgets::button_bar::step_prev(pack.btn_cursor, 3);
+                    }
+                } else if let Some(ref mut pack) = self.pack_opening {
+                    pack.move_card_left();
+                }
+            }
+            InputAction::MoveRight => {
+                if focus_bar {
+                    if let Some(ref mut pack) = self.pack_opening {
+                        pack.btn_cursor = crate::widgets::button_bar::step_next(pack.btn_cursor, 3);
+                    }
+                } else if let Some(ref mut pack) = self.pack_opening {
+                    pack.move_card_right();
+                }
+            }
+            InputAction::Confirm => {
+                if focus_bar {
+                    let btn = self
+                        .pack_opening
+                        .as_ref()
+                        .map(|p| p.btn_cursor)
+                        .unwrap_or(2);
+                    self.execute_pack_bar_button(btn);
+                } else if let Some(ref mut pack) = self.pack_opening
+                    && !pack.flip_current(speed)
+                    && pack.all_revealed()
+                {
+                    pack.focus_bar = true;
+                    pack.btn_cursor = 2;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Trigger a 2.4s non-blocking in-match opponent reactive banter bubble (4 locales).
+    pub fn trigger_reactive_banter(&mut self, trigger: BanterTrigger) {
+        if self.is_hotseat() {
+            return;
+        }
+        let speaker = self.active_opponent_display_name();
+        let (text, aura) =
+            compose_reactive_banter(self.active_opponent_npc_id.as_deref(), trigger, self.locale);
+        self.battle_fx.trigger_banter(speaker, text, trigger, aura);
+    }
+
     pub(super) fn on_pause_menu_key(&mut self, key: KeyEvent) {
         if let Some(action) = self.controls.resolve_overlay_key(key) {
             self.on_pause_menu_action(action);
@@ -377,8 +670,113 @@ impl App {
         }
     }
 
+    pub fn pause_menu_options(&self) -> &'static [PauseMenuOption] {
+        if self.screen == ScreenMode::Tabletop
+            && self.game.phase == Phase::Playing
+            && self.hotseat_curtain.is_none()
+        {
+            &PauseMenuOption::WITH_TRACKER
+        } else {
+            &PauseMenuOption::STANDARD
+        }
+    }
+
+    pub fn open_deck_tracker(&mut self) {
+        if self.screen != ScreenMode::Tabletop
+            || self.game.phase != Phase::Playing
+            || self.hotseat_curtain.is_some()
+        {
+            return;
+        }
+        self.tabletop_multipv_open = false;
+        self.tabletop_multipv_cache = None;
+        self.deck_tracker_open = true;
+        self.deck_tracker_scroll = 0;
+        self.status_line = tr4(
+            self.locale,
+            "已打开己方剩余牌库抽屉（[↑/↓]滚动 · [D/Esc]关闭）",
+            "已開啟己方剩餘牌庫抽屜（[↑/↓]捲動 · [D/Esc]關閉）",
+            "Own Remaining Deck Tracker open ([Up/Dn] scroll · [D/Esc] close)",
+            "自分の残りデッキを表示中（[↑/↓]スクロール · [D/Esc]閉じる）",
+        )
+        .into();
+    }
+
+    pub fn toggle_deck_tracker(&mut self) {
+        if self.deck_tracker_open {
+            self.deck_tracker_open = false;
+            self.deck_tracker_scroll = 0;
+            self.status_line = tr4(
+                self.locale,
+                "已收起己方剩余牌库抽屉",
+                "已收起己方剩餘牌庫抽屜",
+                "Closed Own Deck Tracker",
+                "残りデッキ表示を閉じました",
+            )
+            .into();
+        } else {
+            self.open_deck_tracker();
+        }
+    }
+
+    pub(super) fn on_deck_tracker_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Char('d') | KeyCode::Char('D') | KeyCode::Esc | KeyCode::Backspace => {
+                self.toggle_deck_tracker();
+                return;
+            }
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('w') | KeyCode::Char('W') => {
+                self.on_deck_tracker_action(InputAction::MoveUp);
+                return;
+            }
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('s') | KeyCode::Char('S') => {
+                self.on_deck_tracker_action(InputAction::MoveDown);
+                return;
+            }
+            KeyCode::PageUp => {
+                self.deck_tracker_scroll = self.deck_tracker_scroll.saturating_sub(5);
+                return;
+            }
+            KeyCode::PageDown => {
+                let actor = self.active_human_player();
+                let len = track_own_remaining_deck(&self.game, actor, self.catalog)
+                    .entries
+                    .len();
+                self.deck_tracker_scroll =
+                    (self.deck_tracker_scroll + 5).min(len.saturating_sub(1));
+                return;
+            }
+            _ => {}
+        }
+        if let Some(action) = self.controls.resolve_overlay_key(key) {
+            self.on_deck_tracker_action(action);
+        }
+    }
+
+    pub(super) fn on_deck_tracker_action(&mut self, action: InputAction) {
+        let actor = self.active_human_player();
+        let max_scroll = track_own_remaining_deck(&self.game, actor, self.catalog)
+            .entries
+            .len()
+            .saturating_sub(1);
+        match action {
+            InputAction::Cancel | InputAction::Confirm => {
+                self.deck_tracker_open = false;
+                self.deck_tracker_scroll = 0;
+            }
+            InputAction::MoveUp => {
+                self.deck_tracker_scroll = self.deck_tracker_scroll.saturating_sub(1);
+            }
+            InputAction::MoveDown if self.deck_tracker_scroll < max_scroll => {
+                self.deck_tracker_scroll += 1;
+            }
+            _ => {}
+        }
+    }
+
     pub(super) fn on_pause_menu_action(&mut self, action: InputAction) {
-        let len = PauseMenuOption::ALL.len();
+        let opts = self.pause_menu_options();
+        let len = opts.len();
         match action {
             InputAction::Cancel => {
                 self.pause_menu_open = false;
@@ -394,10 +792,13 @@ impl App {
                 self.pause_menu_cursor = (self.pause_menu_cursor + 1) % len;
             }
             InputAction::Confirm => {
-                let opt = PauseMenuOption::ALL[self.pause_menu_cursor.min(len - 1)];
+                let opt = opts[self.pause_menu_cursor.min(len - 1)];
                 self.pause_menu_open = false;
                 match opt {
                     PauseMenuOption::Resume => {}
+                    PauseMenuOption::DeckTracker => {
+                        self.open_deck_tracker();
+                    }
                     PauseMenuOption::Restart => {
                         if self.screen == ScreenMode::Carnival {
                             self.carnival_retry();

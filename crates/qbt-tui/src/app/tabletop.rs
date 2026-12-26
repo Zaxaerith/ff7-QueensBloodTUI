@@ -190,6 +190,13 @@ impl App {
         if self.controls.anim_speed != AnimSpeed::Instant {
             self.ambient_elapsed_ms = self.ambient_elapsed_ms.wrapping_add(dt.as_millis() as u64);
         }
+        if let Some(ref mut pack) = self.pack_opening {
+            pack.tick(dt);
+        }
+        if self.screen == ScreenMode::Tour && self.tour_view == TourViewMode::WorldMap {
+            self.tick_tour_globe(dt);
+            return;
+        }
         if self.screen == ScreenMode::Tutorial {
             if let Some(ref mut play) = self.tutorial_play {
                 play.blink_elapsed_ms = play.blink_elapsed_ms.wrapping_add(dt.as_millis() as u64);
@@ -204,6 +211,7 @@ impl App {
         {
             return;
         }
+        self.battle_fx.tick(dt);
         let speed = self.controls.anim_speed;
         if let Some(cmd) = self.presenter.tick(dt, speed) {
             self.handle_presenter_command(cmd);
@@ -269,6 +277,8 @@ impl App {
                         self.play_state = PlayInputState::SelectCard;
                         self.selected_hand = None;
                         self.hand_cursor = 0;
+                        self.deck_tracker_open = false;
+                        self.deck_tracker_scroll = 0;
                         self.hotseat_curtain = Some(HotseatCurtain {
                             next_player: turn,
                             reason: HotseatCurtainReason::TurnHandoff,
@@ -462,15 +472,32 @@ impl App {
                     self.handle_presenter_command(PresenterCommand::CheckNextTurn);
                     return;
                 }
-                let played_name = self.game.hands[1]
-                    .get(m.hand_index)
-                    .map(|&id| self.card_name(id))
+                let played_card_id = self.game.hands[1].get(m.hand_index).copied();
+                let played_name = played_card_id
+                    .map(|id| self.card_name(id))
                     .unwrap_or_else(|| "Card".into());
+                let score_before = score_breakdown_with_catalog(&self.game, self.catalog);
                 let ev_start = self.game.events.len();
                 if self
                     .exec_play_move(Player::P2, m.hand_index, m.row, m.col)
                     .is_ok()
                 {
+                    let played_def = played_card_id.and_then(|id| self.catalog.get(id));
+                    let chain_n = self.battle_fx.on_play_events(
+                        &self.game.events[ev_start..],
+                        played_def,
+                        speed,
+                    );
+                    self.match_max_chain = self.match_max_chain.max(chain_n);
+                    if played_def.is_some_and(|d| {
+                        d.rarity == Rarity::Legendary
+                            || d.id == qbt_core::SHADOWBLOOD_QUEEN_CARD_ID
+                            || d.power >= 5
+                    }) {
+                        self.trigger_reactive_banter(BanterTrigger::OpponentAcePlayed);
+                    } else if self.is_clutch_turn_after_play(&score_before) {
+                        self.trigger_reactive_banter(BanterTrigger::ClutchFinalTurns);
+                    }
                     let groups = extract_event_groups(&self.game.events[ev_start..]);
                     self.status_line = match self.locale {
                         Locale::ZhCn => format!(
@@ -558,6 +585,8 @@ impl App {
         }
         self.tabletop_multipv_open = !self.tabletop_multipv_open;
         if self.tabletop_multipv_open {
+            self.deck_tracker_open = false;
+            self.deck_tracker_scroll = 0;
             self.refresh_tabletop_multipv();
             self.status_line = tr4(
                 self.locale,
@@ -609,6 +638,15 @@ impl App {
         self.active_bot_strategy = BotStrategy::Neutral;
         self.match_archived = false;
         self.pause_menu_open = false;
+        self.pass_confirm_open = false;
+        self.battle_fx.reset();
+        self.pack_opening = None;
+        self.pack_ceremony_claimed = false;
+        self.deck_tracker_open = false;
+        self.deck_tracker_scroll = 0;
+        self.match_max_chain = 0;
+        self.last_share_card = None;
+        self.share_card_copied_feedback = false;
         self.presenter.reset();
         self.game = Game::demo_showcase();
         self.active_replay = Some(Replay::v2(
@@ -732,6 +770,15 @@ impl App {
                 self.screen = ScreenMode::Tabletop;
                 self.play_state = PlayInputState::SelectCard;
                 self.pause_menu_open = false;
+                self.pass_confirm_open = false;
+                self.battle_fx.reset();
+                self.pack_opening = None;
+                self.pack_ceremony_claimed = false;
+                self.deck_tracker_open = false;
+                self.deck_tracker_scroll = 0;
+                self.match_max_chain = 0;
+                self.last_share_card = None;
+                self.share_card_copied_feedback = false;
                 self.presenter.reset();
                 self.board_row = 1;
                 self.board_col = 0;
@@ -816,6 +863,15 @@ impl App {
                 self.screen = ScreenMode::Tabletop;
                 self.play_state = PlayInputState::SelectCard;
                 self.pause_menu_open = false;
+                self.pass_confirm_open = false;
+                self.battle_fx.reset();
+                self.pack_opening = None;
+                self.pack_ceremony_claimed = false;
+                self.deck_tracker_open = false;
+                self.deck_tracker_scroll = 0;
+                self.match_max_chain = 0;
+                self.last_share_card = None;
+                self.share_card_copied_feedback = false;
                 self.presenter.reset();
                 self.board_row = 1;
                 self.board_col = 0;
@@ -907,13 +963,13 @@ impl App {
                 self.status_line = if let Some(st) = stage {
                     match self.locale {
                         Locale::ZhCn => format!(
-                            "生涯模式尚未解锁「{}」：需猎血者 Lv.{} 且击败 {} 位牌手（当前 Lv.{rank_now} · {def_now} 胜）",
+                            "生涯模式尚未解锁「{}」：需战血 Lv.{} 且击败 {} 位牌手（当前 Lv.{rank_now} · {def_now} 胜）",
                             st.name(self.locale),
                             st.min_rank,
                             st.min_defeated
                         ),
                         Locale::ZhTw => format!(
-                            "生涯模式尚未解鎖「{}」：需獵血者 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{rank_now} · {def_now} 勝）",
+                            "生涯模式尚未解鎖「{}」：需戰血 Lv.{} 且擊敗 {} 位牌手（目前 Lv.{rank_now} · {def_now} 勝）",
                             st.name(self.locale),
                             st.min_rank,
                             st.min_defeated
@@ -1010,6 +1066,15 @@ impl App {
                 self.screen = ScreenMode::Tabletop;
                 self.play_state = PlayInputState::SelectCard;
                 self.pause_menu_open = false;
+                self.pass_confirm_open = false;
+                self.battle_fx.reset();
+                self.pack_opening = None;
+                self.pack_ceremony_claimed = false;
+                self.deck_tracker_open = false;
+                self.deck_tracker_scroll = 0;
+                self.match_max_chain = 0;
+                self.last_share_card = None;
+                self.share_card_copied_feedback = false;
                 self.presenter.reset();
                 self.board_row = 1;
                 self.board_col = 0;
@@ -1027,10 +1092,10 @@ impl App {
                 self.status_line = if is_boss {
                     match self.locale {
                         Locale::ZhCn => format!(
-                            "★ 终极 Boss 战：{opp_name} [{diff_tag}]（B5 已预置 #145 血之女王）— 换牌后开战！"
+                            "★ 终极 Boss 战：{opp_name} [{diff_tag}]（B5 已预置 #145 黑红女王）— 换牌后开战！"
                         ),
                         Locale::ZhTw => format!(
-                            "★ 終極 Boss 戰：{opp_name} [{diff_tag}]（B5 已預置 #145 血之女王）— 換牌後開戰！"
+                            "★ 終極 Boss 戰：{opp_name} [{diff_tag}]（B5 已預置 #145 黑紅女王）— 換牌後開戰！"
                         ),
                         Locale::En => format!(
                             "★ Boss Battle: {opp_name} [{diff_tag}] (#145 pre-placed on B5) — Mulligan to begin!"
@@ -1167,7 +1232,7 @@ impl App {
                 if let Some(spec) = TournamentCatalog::embedded().round(*round) {
                     (
                         format!(
-                            "神罗号 R{} vs {}",
+                            "神罗丸 R{} vs {}",
                             spec.round,
                             spec.opponent_name(Locale::ZhCn)
                         ),
@@ -1179,7 +1244,7 @@ impl App {
                     )
                 } else {
                     (
-                        format!("神罗号锦标赛 R{round}"),
+                        format!("神罗丸锦标赛 R{round}"),
                         format!("Shinra-8 R{round}"),
                     )
                 }
@@ -1388,6 +1453,11 @@ impl App {
                 ));
             }
             self.last_match_rewards = Some(rewards);
+            self.pack_ceremony_claimed = false;
+            self.deck_tracker_open = false;
+            if self.has_unclaimed_pack() {
+                self.finished_cursor = 4;
+            }
 
             if let Some(replay) = self.active_replay.clone() {
                 let (title_zh, title_en) = self.current_match_titles();
@@ -1513,6 +1583,7 @@ impl App {
         }
 
         match code {
+            KeyCode::Char('d') | KeyCode::Char('D') => self.toggle_deck_tracker(),
             KeyCode::Char('x') | KeyCode::Char('X') => self.toggle_tabletop_multipv(),
             KeyCode::Char('f') | KeyCode::Char('F') if self.tabletop_multipv_open => {
                 self.toggle_multipv_search_mode();
@@ -1530,6 +1601,32 @@ impl App {
         let speed = self.controls.anim_speed;
         if let Some(cmd) = self.presenter.skip_current(speed) {
             self.handle_presenter_command(cmd);
+        }
+    }
+
+    pub(super) fn execute_human_pass(&mut self, actor: Player) {
+        if self.exec_pass_move(actor).is_ok() {
+            self.selected_hand = None;
+            self.play_state = PlayInputState::SelectCard;
+            self.status_line = if self.is_hotseat() {
+                let p_tag = if actor == Player::P1 { "P1" } else { "P2" };
+                match self.locale {
+                    Locale::ZhCn => format!("{p_tag} 选择了 PASS"),
+                    Locale::ZhTw => format!("{p_tag} 選擇了 PASS"),
+                    Locale::En => format!("{p_tag} passed"),
+                    Locale::Ja => format!("{p_tag} がパスしました"),
+                }
+            } else {
+                tr4(
+                    self.locale,
+                    "你选择了 PASS",
+                    "你選擇了 PASS",
+                    "You passed",
+                    "パスしました",
+                )
+                .into()
+            };
+            self.handle_presenter_command(PresenterCommand::CheckNextTurn);
         }
     }
 
@@ -1599,28 +1696,19 @@ impl App {
                 return;
             }
             InputAction::Pass => {
-                if self.exec_pass_move(actor).is_ok() {
-                    self.selected_hand = None;
-                    self.play_state = PlayInputState::SelectCard;
-                    self.status_line = if self.is_hotseat() {
-                        let p_tag = if actor == Player::P1 { "P1" } else { "P2" };
-                        match self.locale {
-                            Locale::ZhCn => format!("{p_tag} 选择了 PASS"),
-                            Locale::ZhTw => format!("{p_tag} 選擇了 PASS"),
-                            Locale::En => format!("{p_tag} passed"),
-                            Locale::Ja => format!("{p_tag} がパスしました"),
-                        }
-                    } else {
-                        tr4(
-                            self.locale,
-                            "你选择了 PASS",
-                            "你選擇了 PASS",
-                            "You passed",
-                            "パスしました",
-                        )
-                        .into()
-                    };
-                    self.handle_presenter_command(PresenterCommand::CheckNextTurn);
+                if self.controls.pass_confirm_enabled {
+                    self.pass_confirm_open = true;
+                    self.pass_confirm_cursor = 0;
+                    self.status_line = tr4(
+                        self.locale,
+                        "PASS 防误触确认 · 确认过牌或取消继续出牌",
+                        "PASS 防誤觸確認 · 確認過牌或取消繼續出牌",
+                        "Confirm PASS or cancel to keep playing",
+                        "パス確認 · 決定でパス、キャンセルで続行",
+                    )
+                    .into();
+                } else {
+                    self.execute_human_pass(actor);
                 }
                 return;
             }
@@ -1919,6 +2007,7 @@ impl App {
                     .history
                     .push(format!("P1 起手换牌完成（换 {swapped} 张）"));
                 self.hotseat_mulligan_player = Player::P2;
+                self.deck_tracker_open = false;
                 self.hotseat_curtain = Some(HotseatCurtain {
                     next_player: Player::P2,
                     reason: HotseatCurtainReason::OpeningMulligan,
@@ -1954,6 +2043,7 @@ impl App {
 
             if self.game.turn != Player::P2 {
                 // Turn belongs to P1 while P2 was just looking at the screen -> raise anti-peek curtain!
+                self.deck_tracker_open = false;
                 self.hotseat_curtain = Some(HotseatCurtain {
                     next_player: self.game.turn,
                     reason: HotseatCurtainReason::TurnHandoff,
@@ -2061,23 +2151,76 @@ impl App {
         }
     }
 
+    /// Format a copy-ready 4-locale Unicode match summary share card and write via OSC 52.
+    pub fn copy_match_share_card(&mut self) {
+        let breakdown = score_breakdown_with_catalog(&self.game, self.catalog);
+        let (title_zh, title_en) = self.current_match_titles();
+        let mode_title = match self.locale {
+            Locale::ZhCn | Locale::ZhTw => title_zh,
+            Locale::En | Locale::Ja => title_en,
+        };
+        let p1_name = tr4(self.locale, "P1 你", "P1 你", "P1 YOU", "P1 あなた");
+        let p2_name = if self.is_hotseat() {
+            "P2".to_string()
+        } else {
+            self.active_opponent_display_name()
+        };
+        let input = MatchShareCardInput {
+            game: &self.game,
+            breakdown: &breakdown,
+            mode_title: &mode_title,
+            p1_name,
+            p2_name: &p2_name,
+            max_chain: self.match_max_chain,
+            locale: self.locale,
+        };
+        let card_text = format_match_share_card(&input, self.catalog);
+        #[cfg(not(test))]
+        {
+            let osc = format_osc52_clipboard(&card_text);
+            let mut out = std::io::stdout();
+            let _ = out.write_all(osc.as_bytes());
+            let _ = out.flush();
+        }
+        #[cfg(test)]
+        {
+            let _ = format_osc52_clipboard(&card_text);
+        }
+        self.last_share_card = Some(card_text);
+        self.share_card_copied_feedback = true;
+        self.status_line = tr4(
+            self.locale,
+            "✓ 精美战报卡已复制至剪贴板（支持直接粘贴分享）",
+            "✓ 精美戰報卡已複製至剪貼簿（支援直接貼上分享）",
+            "✓ Match Share Card copied to clipboard (ready to paste!)",
+            "✓ 戦績シェアカードをクリップボードにコピーしました！",
+        )
+        .into();
+    }
+
     pub(super) fn execute_finished_button(&mut self, idx: usize) {
-        match idx.min(2) {
+        let has_pack = self.has_unclaimed_pack();
+        match idx.min(if has_pack { 4 } else { 3 }) {
             0 => self.rematch_current_kind(true),
             1 => self.open_replay(),
-            _ => self.exit_finished_to_parent(),
+            2 => self.exit_finished_to_parent(),
+            3 => self.copy_match_share_card(),
+            _ => {
+                self.open_pack_opening_from_rewards();
+            }
         }
     }
 
     pub(super) fn on_finished_action(&mut self, action: InputAction) {
+        let count = if self.has_unclaimed_pack() { 5 } else { 4 };
         match action {
             InputAction::MoveLeft | InputAction::MoveUp => {
                 self.finished_cursor =
-                    crate::widgets::button_bar::step_prev(self.finished_cursor, 3);
+                    crate::widgets::button_bar::step_prev(self.finished_cursor, count);
             }
             InputAction::MoveRight | InputAction::MoveDown => {
                 self.finished_cursor =
-                    crate::widgets::button_bar::step_next(self.finished_cursor, 3);
+                    crate::widgets::button_bar::step_next(self.finished_cursor, count);
             }
             InputAction::Confirm => {
                 self.execute_finished_button(self.finished_cursor);
@@ -2102,6 +2245,14 @@ impl App {
             KeyCode::Left | KeyCode::Up => self.on_finished_action(InputAction::MoveLeft),
             KeyCode::Right | KeyCode::Down => self.on_finished_action(InputAction::MoveRight),
             KeyCode::Enter | KeyCode::Char(' ') => self.on_finished_action(InputAction::Confirm),
+            KeyCode::Char('c') | KeyCode::Char('C') => {
+                self.finished_cursor = 3;
+                self.copy_match_share_card();
+            }
+            KeyCode::Char('o') | KeyCode::Char('O') if self.has_unclaimed_pack() => {
+                self.finished_cursor = 4;
+                self.open_pack_opening_from_rewards();
+            }
             KeyCode::Char('r') | KeyCode::Char('R') | KeyCode::Char('n') | KeyCode::Char('N') => {
                 self.finished_cursor = 0;
                 self.execute_finished_button(0);
@@ -2158,6 +2309,28 @@ impl App {
         }
     }
 
+    fn is_clutch_turn_after_play(&self, before: &qbt_core::ScoreBreakdown) -> bool {
+        if self.game.phase != Phase::Playing {
+            return false;
+        }
+        let empty_cells = self
+            .game
+            .board
+            .iter()
+            .flatten()
+            .filter(|t| t.card.is_none())
+            .count();
+        let total_hand = self.game.hands[0].len() + self.game.hands[1].len();
+        let near_end = empty_cells <= 2 || total_hand <= 4;
+        if !near_end {
+            return false;
+        }
+        let after = score_breakdown_with_catalog(&self.game, self.catalog);
+        let close_score = (after.scores[0] - after.scores[1]).abs() <= 4;
+        let lead_flipped = before.winner != after.winner && after.winner.is_some();
+        close_score || lead_flipped
+    }
+
     pub(super) fn try_play_selected(&mut self, row: usize, col: usize) {
         let actor = self.active_human_player();
         if self.game.phase != Phase::Playing
@@ -2177,6 +2350,26 @@ impl App {
             .into();
             return;
         };
+        let played_card_id = self.game.hands[actor.index()].get(hand_idx).copied();
+        let score_before = score_breakdown_with_catalog(&self.game, self.catalog);
+        let mut p2_aces_before: Vec<(usize, usize)> = Vec::new();
+        if actor == Player::P1 && !self.is_hotseat() {
+            for r in 0..ROWS {
+                for c in 0..COLS {
+                    if let Some(ref card) = self.game.board[r][c].card
+                        && card.owner == Player::P2
+                    {
+                        let is_legendary = self
+                            .catalog
+                            .get(card.id)
+                            .is_some_and(|d| d.rarity == Rarity::Legendary);
+                        if is_legendary || card.power >= 4 {
+                            p2_aces_before.push((r, c));
+                        }
+                    }
+                }
+            }
+        }
         let ev_start = self.game.events.len();
         match self.exec_play_move(actor, hand_idx, row, col) {
             Ok(()) => {
@@ -2185,6 +2378,29 @@ impl App {
                 let hand_len = self.game.hands[actor.index()].len();
                 if self.hand_cursor >= hand_len {
                     self.hand_cursor = hand_len.saturating_sub(1);
+                }
+                let played_def = played_card_id.and_then(|id| self.catalog.get(id));
+                let chain_n = self.battle_fx.on_play_events(
+                    &self.game.events[ev_start..],
+                    played_def,
+                    self.controls.anim_speed,
+                );
+                self.match_max_chain = self.match_max_chain.max(chain_n);
+                if actor == Player::P1 && !self.is_hotseat() {
+                    let ace_destroyed = self.game.events[ev_start..].iter().any(|ev| {
+                        ev.kind == qbt_core::EventType::CardDestroyed
+                            && ev
+                                .row
+                                .zip(ev.col)
+                                .is_some_and(|pos| p2_aces_before.contains(&pos))
+                    });
+                    if ace_destroyed {
+                        self.trigger_reactive_banter(BanterTrigger::OpponentAceDestroyed);
+                    } else if chain_n >= crate::widgets::fx::CHAIN_MIN_EVENTS {
+                        self.trigger_reactive_banter(BanterTrigger::PlayerBigChain(chain_n));
+                    } else if self.is_clutch_turn_after_play(&score_before) {
+                        self.trigger_reactive_banter(BanterTrigger::ClutchFinalTurns);
+                    }
                 }
                 let groups = extract_event_groups(&self.game.events[ev_start..]);
                 if actor == Player::P1 {

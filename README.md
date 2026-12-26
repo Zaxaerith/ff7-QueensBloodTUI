@@ -22,9 +22,16 @@
 
 QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VII Rebirth*. It runs in Windows Terminal, Linux terminals, and macOS terminals, shipping as standalone single-file portable binaries (`qbt` and `qbt-engine`) with zero external runtime dependencies.
 
-The game includes a 166-card rules engine, Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor Halfblock pixel sprites.
+The game includes a 166-card rules engine, an interactive 4-projection Gaia World Map (including a draggable 3D Globe), Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, fair own-deck tracking & synergy diagnostics, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls with live device prompts, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor pixel sprites.
 
-## What's New in v2.0.1
+## What's New in v2.2.0
+
+- **High-Res 4-Projection Gaia World Map & Interactive 3D Globe:** Explore all 9 *FF7 Rebirth* regions + Shadowblood Queen sanctuary on a `480×240` relief-shaded map rendered via crisp `2×2` Unicode Quadrants across 7 themes, featuring 4 live GIS projections (`[J]`: Mercator, Equirectangular, Robinson Atlas, and a calibrated 1:1 **3D Orthographic Gaia Globe**), mouse left-drag rotation/panning, scroll-wheel zoom (`1.0×`–`4.0×`), and direct landmark jumps to Kalm Tutorial, Shinra-8 Tournament, Costa del Sol Carnival, and Gold Saucer.
+- **Sister-Project Play Hub Polish & PASS Safety Confirm:** Redesigned Play Hub with a 3-section mode briefing, focus-responsive showcase sprites, live mouse hover feedback, unified bottom `ButtonBar`, strict sprite boundary clipping, official *FF7 Rebirth* Chinese terminology calibration (`科雷陆`, `尼福尔海姆`, `黑红女王`, `第八神罗丸`), and configurable PASS confirmation (`[K]` Settings).
+- **Tabletop Game-Juice FX, Royal Booster Pack Opening & Reactive Banter:** Added floating `+N↑`/`-N↓` power deltas, destroy dissolve particles, Legendary/Boss micro screen-shake, `CHAIN ×N!` combo badges, rolling lane/total scores, a 3-card flip **Royal Booster Pack** unlock ceremony, and non-blocking in-match opponent reaction bubbles (all respecting `AnimSpeed`).
+- **Fair Deck Tracker, Synergy Lens & Match Share Card:** Press `[D]` mid-match for unordered own-deck remaining counts & next-draw odds (never peeking at deck order or enemy cards), press `[Y]` in Deck Workshop for 5-archetype AST synergy filtering & curve health diagnostics, and press `[C]` on match settlement to copy a formatted Unicode battle report card via OSC 52.
+
+## Highlights from v2.0.1
 
 - **Dynamic Input-Device & Keybind Prompts:** Status bars and `ButtonBar` controls live-adapt across Keyboard/Mouse, Xbox, PlayStation, and Switch glyph styles plus custom `[K]` rebinds (`input/prompts.rs`), with cleaner footer formatting across all screens and Kalm Tutorial polish.
 - **Terminal Focus Isolation & Gamepad Precision:** Added DECSET 1004 focus-loss repeat clearing & unfocused drain (`on_focus_lost()` / `drain_while_unfocused()`), multi-direction D-pad roll tracking, and analog stick hysteresis (`0.45` / `0.30` deadzones) for rock-solid navigation including Windows Terminal `F11` fullscreen toggles.
@@ -128,7 +135,7 @@ python tools/public_source_check.py
 
 ## Controls
 
-Use arrows, WASD, HJKL, mouse, or a supported gamepad to navigate. `Enter` confirms, `Esc` backs out, `P` passes, `V` toggles hotseat in Free Battle, `Y` opens Daily Challenge, `U` opens Mako Draft, `N` opens Puzzle Workshop, `X` toggles Top-5 Multi-PV in practice mode (`T` in Replay), `G` opens the gallery, `K` opens control settings, and `Q` exits.
+Use arrows, WASD, HJKL, mouse (including left-drag & scroll zoom on the Gaia World Map), or a supported gamepad to navigate. `Enter` confirms, `Esc` backs out, `P` passes (with configurable confirmation), `D` toggles the fair Deck Tracker mid-match, `Y` cycles Synergy archetypes in Codex, `C` copies a Unicode Match Share Card on settlement, `V` toggles hotseat in Free Battle, `X` toggles Top-5 Multi-PV in practice mode (`T` in Replay), `G` opens the gallery, `K` opens System Settings, and `Q` exits.
 
 ## License
 

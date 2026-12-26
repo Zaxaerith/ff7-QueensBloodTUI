@@ -33,7 +33,8 @@ pub const CONTROLS_MODAL_BACKDROP_ROW: usize = 3;
 pub const CONTROLS_MODAL_ANIM_ROW: usize = 4;
 pub const CONTROLS_MODAL_PROMPT_ROW: usize = 5;
 pub const CONTROLS_MODAL_SWAP_ROW: usize = 6;
-pub const CONTROLS_MODAL_REBIND_START: usize = 7;
+pub const CONTROLS_MODAL_PASS_CONFIRM_ROW: usize = 7;
+pub const CONTROLS_MODAL_REBIND_START: usize = 8;
 pub const CONTROLS_MODAL_ROWS: usize = CONTROLS_MODAL_REBIND_START + RebindableAction::ALL.len();
 
 pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
@@ -337,6 +338,41 @@ pub fn render_controls_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     th.text_muted
                 },
             ),
+            CONTROLS_MODAL_PASS_CONFIRM_ROW => (
+                tr4(app.locale, "[对局]", "[對局]", "[GAME]", "[対戦]"),
+                tr4(
+                    app.locale,
+                    "PASS 防误触",
+                    "PASS 防誤觸",
+                    "PASS Confirmation",
+                    "PASS 誤操作防止",
+                )
+                .to_string(),
+                if app.controls.pass_confirm_enabled {
+                    tr4(
+                        app.locale,
+                        "< 二次确认 >",
+                        "< 二次確認 >",
+                        "< Confirm Modal >",
+                        "< 二段階確認 >",
+                    )
+                    .to_string()
+                } else {
+                    tr4(
+                        app.locale,
+                        "< 一键直过 >",
+                        "< 一鍵直過 >",
+                        "< Instant Pass >",
+                        "< 即時パス >",
+                    )
+                    .to_string()
+                },
+                if app.controls.pass_confirm_enabled {
+                    th.positive
+                } else {
+                    th.warning
+                },
+            ),
             n => {
                 let act = RebindableAction::ALL[n - CONTROLS_MODAL_REBIND_START];
                 let kb = app.controls.primary_key_label(act);
@@ -479,8 +515,8 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
     let h = area
         .height
         .saturating_sub(4)
-        .min(10)
-        .max(8.min(area.height));
+        .min(11)
+        .max(9.min(area.height));
     let x = area.x + area.width.saturating_sub(w) / 2;
     let y = area.y + area.height.saturating_sub(h) / 2;
     let modal = Rect::new(x, y, w, h);
@@ -528,30 +564,39 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
         Locale::En => format!("System Settings {}", glyphs.controls()),
         Locale::Ja => format!("システム設定 {}", glyphs.controls()),
     };
-    let options = [
-        (
-            PauseMenuOption::Resume,
-            tr4(
-                app.locale,
-                "继续对局",
-                "繼續對局",
-                "Resume Match",
-                "対戦を続ける",
-            ),
-        ),
-        (
-            PauseMenuOption::Restart,
-            tr4(
-                app.locale,
-                "重新开局",
-                "重新開局",
-                "Restart Match",
-                "最初からやり直す",
-            ),
-        ),
-        (PauseMenuOption::Controls, settings_lbl.as_str()),
-        (PauseMenuOption::ReturnToMenu, exit_label),
-    ];
+    let tracker_lbl = tr4(
+        app.locale,
+        "查看己方剩余牌库 [D]",
+        "查看己方剩餘牌庫 [D]",
+        "Own Deck Tracker [D]",
+        "自分の残りデッキ [D]",
+    );
+    let pause_opts = app.pause_menu_options();
+    let options: Vec<(PauseMenuOption, &str)> = pause_opts
+        .iter()
+        .map(|&opt| {
+            let lbl = match opt {
+                PauseMenuOption::Resume => tr4(
+                    app.locale,
+                    "继续对局",
+                    "繼續對局",
+                    "Resume Match",
+                    "対戦を続ける",
+                ),
+                PauseMenuOption::DeckTracker => tracker_lbl,
+                PauseMenuOption::Restart => tr4(
+                    app.locale,
+                    "重新开局",
+                    "重新開局",
+                    "Restart Match",
+                    "最初からやり直す",
+                ),
+                PauseMenuOption::Controls => settings_lbl.as_str(),
+                PauseMenuOption::ReturnToMenu => exit_label,
+            };
+            (opt, lbl)
+        })
+        .collect();
 
     for (idx, (_, lbl)) in options.iter().enumerate() {
         let row_y = inner.y + idx as u16;
