@@ -2,6 +2,18 @@
 
 All notable changes to **Queen's Blood TUI (QBT)** are documented in this file.
 
+## [3.0.0] — 2026-12-27
+
+### Added — Mako Expedition Offline Roguelike Spire & 20 FF7 Materia Relics (Wave 23–24)
+- **Isolated Offline Roguelike Spire Engine (`qbt-core::expedition`, Contract 7):**
+  - Added a completely self-contained 3-Act branching Roguelike spire mode (`Act I: Grasslands → Junon`, `Act II: Corel → Cosmo Canyon`, `Act III: Nibelheim → Shadowblood Sanctuary`) culminating in the Shadowblood Queen climax — strictly isolated outside `engine.rs` with zero impact on standard 166-card rules or golden differential tests (`4/4` zero-drift).
+  - Supports deterministic shareable run seeds (`MAKO-XXXXXXXX` via `Mulberry32`), 3 distinct starter archetypes (`Balanced Vanguard`, `Sacrifice Chain`, `Summon Aura`), guaranteed dead-end-free 5-floor directed DAG maps per Act (`Skirmish`, `Elite`, `Camp`, `Shop`, `Event`, `Boss`), 15-card live deck upgrading, 8 localized 4-language Gaia encounters, and lossless `serde` mid-run checkpoint persistence.
+  - Implemented **20 fully functional FF7 Materia Relics** (`FirstStrike`, `VanguardPawn`, `Haste`, `Fire`, `Ice`, `Lightning`, `Barrier`, `Synergy`, `SummonMaster`, `Phoenix`, `GilUp`, `LuckPlus`, `HpUp`, `Darkside`, `Poison`, `Chocobo`, `ATBBoost`, `Revival`, `BahamutShard`, `ShadowbloodSeal`) with deterministic opening, post-move, scoring, economy, and Phoenix revive hooks.
+- **Full Royal Crimson & Gold Mako Expedition TUI (`screens/expedition.rs`), Auto-Resume & Honor Medals:**
+  - Built all 7 Expedition views across 7 themes, 4 languages (`zh-CN`/`zh-TW`/`en`/`ja`), `80×24`–`160×50` terminals, and dynamic Keyboard/Mouse/Xbox/PS/Switch prompts: Starter & Seed Lobby, graphical 5-floor branching Spire Map, live 3×5 Tabletop battles with Materia Relic trigger banners & bonus score breakdown (reusing `MatchPresenter`, `widgets/fx.rs`, `[D]` Deck Tracker & PASS safety confirm), Post-Battle 3-choice Card Swap & Relic Picker, Mako Camp, Shinra Black Market Shop, Gaia Events, and Run Victory/Defeat summary with one-click seed copy.
+  - Added backward-compatible `active_expedition` auto-checkpoint resume and `expedition_stats` in `save.v1.json`, Play Hub & Title Screen resume indicators, and a dedicated **Mako Expedition Honor & 20-Relic Discovery section** with 3 exclusive medals in `screens/honor.rs`.
+  - Expanded workspace verification to **215 passing tests** (`qbt-core: 90`, `qbt-ai: 35`, `qbt-tui: 90`) with all 7 compliance, sprite QA, Clippy, and release gates green.
+
 ## [2.2.0] — 2026-12-26
 
 ### Added & Upgraded — Gaia Multi-Projection World Map, Tabletop Game Juice & Strategy Insights (Wave 20–22)

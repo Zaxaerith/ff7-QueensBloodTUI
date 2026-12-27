@@ -60,6 +60,7 @@ pub fn render_honor(frame: &mut Frame, app: &mut App, area: Rect) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(top_h),
+            Constraint::Length(2),
             Constraint::Min(14),
             Constraint::Length(1),
         ])
@@ -71,6 +72,7 @@ pub fn render_honor(frame: &mut Frame, app: &mut App, area: Rect) {
 
     render_honor_header(frame, app, root[0], compact);
 
+    super::expedition::honor(frame, app, root[1]);
     let left_w: u16 = if area.width >= 134 {
         48
     } else if area.width >= 106 {
@@ -81,7 +83,7 @@ pub fn render_honor(frame: &mut Frame, app: &mut App, area: Rect) {
     let body = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Length(left_w), Constraint::Min(44)])
-        .split(root[1]);
+        .split(root[2]);
 
     render_blood_rank_ladder(frame, app, body[0], compact);
     render_honor_right_column(frame, app, body[1], compact);
@@ -90,7 +92,7 @@ pub fn render_honor(frame: &mut Frame, app: &mut App, area: Rect) {
         render_honor_reset_confirm_modal(frame, app, area);
     }
 
-    render_status_bar(frame, app, root[2]);
+    render_status_bar(frame, app, root[3]);
 }
 
 fn render_honor_header(frame: &mut Frame, app: &App, area: Rect, compact: bool) {
@@ -377,12 +379,12 @@ fn render_blood_rank_ladder(frame: &mut Frame, app: &App, area: Rect, compact: b
 }
 
 fn render_honor_right_column(frame: &mut Frame, app: &mut App, area: Rect, compact: bool) {
-    let history_h: u16 = if compact { 5 } else { 7 };
+    let history_h: u16 = if compact { 4 } else { 7 };
     let reset_h: u16 = if compact { 4 } else { 5 };
     let v = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Min(12),
+            Constraint::Min(11),
             Constraint::Length(history_h),
             Constraint::Length(reset_h),
         ])

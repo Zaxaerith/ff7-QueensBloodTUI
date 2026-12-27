@@ -97,6 +97,47 @@ pub struct DailyRecord {
     pub cleared: bool,
 }
 
+use qbt_core::expedition::{ExpeditionSession, MateriaRelicId};
+
+// Core relic IDs have equality but no ordering. Keep the same wire representation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct CollectedRelic(pub MateriaRelicId);
+impl Ord for CollectedRelic {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        (self.0 as u8).cmp(&(other.0 as u8))
+    }
+}
+impl PartialOrd for CollectedRelic {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExpeditionStats {
+    pub runs_started: u32,
+    pub runs_cleared: u32,
+    pub best_act: usize,
+    pub best_wins: usize,
+    pub best_score: i64,
+    pub flawless_clears: u32,
+    pub discovered_relics: BTreeSet<CollectedRelic>,
+    #[serde(default)]
+    pub lost_hp: bool,
+    #[serde(default)]
+    pub new_medals: [bool; 3],
+}
+impl ExpeditionStats {
+    pub fn medals(&self) -> [bool; 3] {
+        [
+            self.runs_cleared > 0,
+            self.discovered_relics.len() >= 10,
+            self.flawless_clears > 0,
+        ]
+    }
+}
+
 /// Local aggregate stats across Mako Draft Arena runs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DraftStats {
@@ -164,6 +205,10 @@ pub struct SaveData {
     /// Aggregate local Mako Draft Arena stats.
     #[serde(default)]
     pub draft_stats: DraftStats,
+    #[serde(default)]
+    pub active_expedition: Option<ExpeditionSession>,
+    #[serde(default)]
+    pub expedition_stats: ExpeditionStats,
     /// Local Puzzle Workshop editable draft slots (up to 8 slots, backward compatible).
     #[serde(default)]
     pub workshop_drafts: Vec<WorkshopDraft>,
@@ -273,6 +318,8 @@ impl Default for SaveData {
             daily_records: BTreeMap::new(),
             active_draft: None,
             draft_stats: DraftStats::default(),
+            active_expedition: None,
+            expedition_stats: ExpeditionStats::default(),
             workshop_drafts: Vec::new(),
             tutorial_completed_lessons: [false; TUTORIAL_LESSON_COUNT],
         }

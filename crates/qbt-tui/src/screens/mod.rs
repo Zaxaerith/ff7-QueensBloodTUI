@@ -7,6 +7,7 @@ pub mod codex;
 pub mod controls_modal;
 pub mod daily;
 pub mod draft;
+pub mod expedition;
 pub mod gallery;
 pub mod gold_saucer;
 pub mod honor;

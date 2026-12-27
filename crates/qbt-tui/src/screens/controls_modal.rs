@@ -584,6 +584,7 @@ pub fn render_pause_menu_modal(frame: &mut Frame, app: &mut App, area: Rect) {
                     "対戦を続ける",
                 ),
                 PauseMenuOption::DeckTracker => tracker_lbl,
+                PauseMenuOption::ExpeditionDeck => super::expedition::deck_label(app.locale),
                 PauseMenuOption::Restart => tr4(
                     app.locale,
                     "重新开局",

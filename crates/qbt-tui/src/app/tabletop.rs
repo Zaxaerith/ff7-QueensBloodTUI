@@ -11,6 +11,9 @@ impl App {
         indices: &[usize],
     ) -> Result<(), String> {
         self.tabletop_multipv_cache = None;
+        if self.match_kind == MatchKind::Expedition {
+            return self.expedition_mulligan(indices);
+        }
         if matches!(self.match_kind, MatchKind::Tournament { .. })
             && let Some(sess) = self.tournament_session.as_mut()
         {
@@ -55,6 +58,16 @@ impl App {
         col: usize,
     ) -> Result<(), String> {
         self.tabletop_multipv_cache = None;
+        if self.match_kind == MatchKind::Expedition {
+            return self.expedition_move(
+                player,
+                Some(qbt_core::Move {
+                    hand_index,
+                    row,
+                    col,
+                }),
+            );
+        }
         if matches!(self.match_kind, MatchKind::Tournament { .. })
             && let Some(sess) = self.tournament_session.as_mut()
         {
@@ -107,6 +120,9 @@ impl App {
 
     pub(super) fn exec_pass_move(&mut self, player: Player) -> Result<(), String> {
         self.tabletop_multipv_cache = None;
+        if self.match_kind == MatchKind::Expedition {
+            return self.expedition_move(player, None);
+        }
         if matches!(self.match_kind, MatchKind::Tournament { .. })
             && let Some(sess) = self.tournament_session.as_mut()
         {
@@ -187,6 +203,10 @@ impl App {
 
     /// Frame-driven deterministic tick (~30fps in live loop, or direct `app.tick(dt)` in tests).
     pub fn tick(&mut self, dt: Duration) {
+        self.expedition.flash_ms = self
+            .expedition
+            .flash_ms
+            .saturating_sub(dt.as_millis() as u64);
         if self.controls.anim_speed != AnimSpeed::Instant {
             self.ambient_elapsed_ms = self.ambient_elapsed_ms.wrapping_add(dt.as_millis() as u64);
         }
@@ -204,6 +224,7 @@ impl App {
             return;
         }
         if self.screen != ScreenMode::Tabletop
+            || self.expedition_overlay()
             || self.pause_menu_open
             || self.controls_open
             || self.game.phase == Phase::Mulligan
@@ -373,7 +394,11 @@ impl App {
                     self.handle_presenter_command(PresenterCommand::CheckNextTurn);
                     return;
                 }
-                let view = observe_game(&self.game, Player::P2);
+                let view = if self.expedition_table() {
+                    self.run().battle_bot_view().unwrap()
+                } else {
+                    observe_game(&self.game, Player::P2)
+                };
                 let mut fell_back_from_qbi = false;
                 let (action, reason) = if self.is_qbi_match() {
                     let legal = legal_moves_with_catalog(&self.game, Player::P2, self.catalog);
@@ -1282,6 +1307,7 @@ impl App {
                 let d = format_daily_date(*date_yyyymmdd);
                 (format!("每日挑战 {d}"), format!("Daily Challenge {d}"))
             }
+            MatchKind::Expedition => ("魔晄远征".into(), "Mako Expedition".into()),
             MatchKind::MakoDraft { match_index } => (
                 format!("魔晄轮抽 第{match_index}战"),
                 format!("Mako Draft Match #{match_index}"),
@@ -1292,6 +1318,10 @@ impl App {
     pub(super) fn on_match_finished(&mut self) {
         self.show_finished_overlay = true;
         self.finished_cursor = 0;
+        if self.expedition_table() {
+            self.expedition.bar = Some(0);
+            return;
+        }
         let score = score_breakdown_with_catalog(&self.game, self.catalog);
         let p1_won = score.winner == Some(Player::P1);
         let mut extra_zh = String::new();
@@ -1487,6 +1517,7 @@ impl App {
 
     pub(super) fn rematch_current_kind(&mut self, increment_seed: bool) {
         match self.match_kind.clone() {
+            MatchKind::Expedition => self.expedition.inspect = true,
             MatchKind::DemoShowcase => self.start_demo_showcase(),
             MatchKind::Hotseat2P => self.start_hotseat_match(increment_seed),
             MatchKind::CustomDeck | MatchKind::FullPreset => {
@@ -2085,9 +2116,14 @@ impl App {
         }
 
         // Fair AI mulligan using strictly public BotView (AI's own 5 opening cards only)
-        let ai_view = observe_game(&self.game, Player::P2);
-        let ai_indices = choose_ai_mulligan_from_view(&ai_view, self.catalog);
-        let _ = self.exec_mulligan_player(Player::P2, &ai_indices);
+        let ai_swapped = if self.expedition_table() {
+            0
+        } else {
+            let ai_view = observe_game(&self.game, Player::P2);
+            let ai_indices = choose_ai_mulligan_from_view(&ai_view, self.catalog);
+            let _ = self.exec_mulligan_player(Player::P2, &ai_indices);
+            ai_indices.len()
+        };
 
         self.mulligan_marks = [false; OPENING_HAND_SIZE];
         self.mulligan_focus_buttons = false;
@@ -2100,7 +2136,7 @@ impl App {
         self.board_col = 0;
 
         let p1_swapped = chosen_indices.len();
-        let ai_swapped = ai_indices.len();
+
         self.game.history.push(format!(
             "开局换牌完成（P1 换 {p1_swapped} 张，AI 换 {ai_swapped} 张）"
         ));

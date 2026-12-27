@@ -386,7 +386,7 @@ fn render_draft_picking_phase(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn render_candidate_card(
+pub(super) fn render_candidate_card(
     frame: &mut Frame,
     app: &App,
     area: Rect,

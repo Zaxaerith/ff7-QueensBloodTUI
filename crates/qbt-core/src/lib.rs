@@ -13,6 +13,7 @@ pub mod deck_code;
 pub mod deck_insights;
 pub mod draft;
 pub mod engine;
+pub mod expedition;
 pub mod gold_saucer;
 pub mod i18n;
 pub mod puzzle;
@@ -99,6 +100,7 @@ pub use engine::{
     preview_influence, score_breakdown, score_breakdown_with_catalog, simulate_move_preview,
     simulate_move_preview_with_catalog, validate_deck,
 };
+pub use expedition::*;
 pub use gold_saucer::{
     FULL_GOLD_SAUCER_CHALLENGE_COUNT, FULL_SURVIVAL_CHALLENGE_COUNT, GOLD_SAUCER_SCHEMA_VERSION,
     GoldSaucerCatalog, GoldSaucerChallengeDef, GoldSaucerError, GoldSaucerGimmick,

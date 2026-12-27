@@ -31,7 +31,11 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
     let compact_vertical = area.height < 28;
     let compact_inspector = area.width < 116 || area.height < 34;
 
-    let top_h: u16 = if compact_vertical { 1 } else { 3 };
+    let top_h: u16 = if compact_vertical {
+        if app.expedition_table() { 2 } else { 1 }
+    } else {
+        3
+    };
     let hand_h: u16 = if area.height < 26 {
         4
     } else if area.height < 35 {
@@ -51,7 +55,11 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
         ])
         .split(area);
 
-    render_top_bar(frame, app, root[0], compact_vertical);
+    if app.expedition_table() {
+        super::expedition::hud(frame, app, root[0]);
+    } else {
+        render_top_bar(frame, app, root[0], compact_vertical);
+    }
 
     let right_w: u16 = if area.width >= 156 {
         54
@@ -121,11 +129,17 @@ pub fn render_tabletop(frame: &mut Frame, app: &mut App, area: Rect) {
         .banner(app.locale, &app.active_opponent_display_name())
     {
         render_presentation_banner(frame, app, left[0], &banner);
-    } else if app.game.phase == Phase::Finished && app.show_finished_overlay {
+    } else if app.game.phase == Phase::Finished
+        && app.show_finished_overlay
+        && !app.expedition_table()
+    {
         render_finished_overlay(frame, app, body[0], compact_vertical);
     }
 
     render_status_bar(frame, app, root[2]);
+    if app.expedition_overlay() {
+        super::expedition::render(frame, app, area);
+    }
 }
 
 /// Fair own-remaining-deck tracker drawer (`[D]` in Playing phase, also reachable via Pause Menu).
@@ -1201,6 +1215,7 @@ fn render_top_bar(frame: &mut Frame, app: &App, area: Rect, compact_vertical: bo
                 app.active_opponent_display_name()
             )
         }
+        MatchKind::Expedition => String::from("MAKO"),
         MatchKind::MakoDraft { match_index } => {
             let (w, l) = app
                 .draft_session
@@ -2097,6 +2112,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             "[R] Retry Daily",
             "[R] 再挑戦",
         ),
+        MatchKind::Expedition => super::expedition::title(app.locale),
         MatchKind::MakoDraft { .. } => {
             if rewards.as_ref().is_some_and(|r| r.draft_can_advance) {
                 tr4(
@@ -2153,6 +2169,7 @@ fn render_finished_overlay(frame: &mut Frame, app: &mut App, area: Rect, compact
             "[H] Daily",
             "[H] デイリー",
         ),
+        MatchKind::Expedition => super::expedition::title(app.locale),
         MatchKind::MakoDraft { .. } => tr4(
             app.locale,
             "[H] 轮抽大厅",

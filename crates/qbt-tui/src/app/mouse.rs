@@ -49,6 +49,13 @@ impl App {
             }
             return;
         }
+        if !self.pause_menu_open
+            && !self.pass_confirm_open
+            && !self.deck_tracker_open
+            && self.expedition_mouse(mouse, pos)
+        {
+            return;
+        }
         if self.pause_menu_open {
             match mouse.kind {
                 MouseEventKind::Moved => {
@@ -1339,6 +1346,7 @@ impl App {
                     }
                 }
             }
+            ScreenMode::Expedition => {}
             ScreenMode::Draft => {
                 if matches!(mouse.kind, MouseEventKind::Moved) {
                     for &(idx, rect) in &self.hit_map.draft_choice_cards {

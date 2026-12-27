@@ -474,6 +474,12 @@ fn hub_showcase_card_id(app: &App, item: MenuItem) -> CardId {
             .ok()
             .and_then(|s| s.shared_deck.first().copied())
             .unwrap_or(143),
+        MenuItem::Expedition => app
+            .storage
+            .data
+            .active_expedition
+            .as_ref()
+            .map_or(145, |s| super::expedition::ace(app, &s.deck)),
         MenuItem::MakoDraft => app
             .draft_session
             .as_ref()
@@ -808,6 +814,30 @@ fn render_mode_nav(
                     b,
                     format_daily_date(today),
                     if cleared { th.positive } else { th.p1 },
+                )
+            }
+            MenuItem::Expedition => {
+                let l = app.locale;
+                (
+                    tr4(
+                        l,
+                        "魔晄远征 · Roguelike 爬塔",
+                        "魔晄遠征 · Roguelike 爬塔",
+                        "Mako Expedition · Roguelike",
+                        "魔晄遠征 · ローグライク",
+                    )
+                    .into(),
+                    super::expedition::badge(app),
+                    format!(
+                        "{}{}",
+                        if app.glyphs().is_gamepad() {
+                            ""
+                        } else {
+                            "F3 · "
+                        },
+                        super::expedition::record(app)
+                    ),
+                    th.accent,
                 )
             }
             MenuItem::MakoDraft => {
@@ -1336,6 +1366,7 @@ fn render_mode_briefing(
             ),
             th.p1,
         ),
+        MenuItem::Expedition => (super::expedition::title(app.locale), th.accent),
         MenuItem::MakoDraft => (
             tr4(
                 app.locale,
@@ -1976,6 +2007,13 @@ fn render_mode_briefing(
                 )));
             }
         }
+        MenuItem::Expedition => {
+            lines.push(Line::styled(
+                super::expedition::record(app),
+                Style::default().fg(accent),
+            ));
+            lines.push(Line::from(tr4(app.locale,"三幕十五层 · 精炼牌组，收集魔晶石，挑战黑红女王。","三幕十五層 · 精煉牌組，收集魔晶石，挑戰黑紅女王。","Three acts, 15 floors. Refine your deck and collect materia to face the Shadowblood Queen.","全3幕15階。デッキを磨き、マテリアを集めて女王に挑め。")));
+        }
         MenuItem::MakoDraft => {
             lines.push(Line::from(Span::styled(
                 tr4(
@@ -2493,6 +2531,7 @@ fn render_hub_bottom_bar(frame: &mut Frame, app: &mut App, area: Rect) {
             "[Enter] Daily Challenge",
             "[Enter] デイリー挑戦へ",
         ),
+        MenuItem::Expedition => super::expedition::title(app.locale),
         MenuItem::MakoDraft => tr4(
             app.locale,
             "[Enter] 进入魔晄轮抽",

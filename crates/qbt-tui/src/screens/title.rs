@@ -619,6 +619,15 @@ fn title_item_copy(
                 "ワールドツアー・第八神羅丸大会・ゴールドソーサー・各種対戦",
             )
             .to_string();
+            let sub = if app.storage.data.active_expedition.is_some() {
+                format!(
+                    "{} · {}",
+                    super::expedition::title(app.locale),
+                    super::expedition::record(app)
+                )
+            } else {
+                sub
+            };
             (label, badge, sub)
         }
         TitleItem::DecksAndCodex => {
@@ -1181,6 +1190,9 @@ fn render_title_footer(frame: &mut Frame, app: &App, area: Rect, th: &ThemePalet
 }
 
 fn resumable_badge(app: &App) -> Option<String> {
+    if app.storage.data.active_expedition.is_some() {
+        return Some(super::expedition::badge(app));
+    }
     if app
         .tournament_session
         .as_ref()

@@ -6,6 +6,7 @@
 //! - pp/modals.rs: Controls & Presentation, Pause Menu, Unified Deck Picker, Career Reset & Draft Abandon confirmations
 //! - pp/mouse.rs: Unified mouse hit-testing and hover focus synchronization.
 
+pub mod expedition;
 mod modals;
 mod modes;
 mod mouse;
@@ -101,6 +102,7 @@ pub enum ScreenMode {
     Honor,
     Daily,
     Draft,
+    Expedition,
     Workshop,
     Tutorial,
 }
@@ -180,6 +182,7 @@ impl HubCategory {
                 MenuItem::FreeBattle,
                 MenuItem::DailyChallenge,
                 MenuItem::MakoDraft,
+                MenuItem::Expedition,
             ],
             HubCategory::Workshop => &[MenuItem::PuzzleWorkshop, MenuItem::ReplayHistory],
         }
@@ -281,6 +284,7 @@ pub enum ControlsCaptureMode {
 pub enum PauseMenuOption {
     Resume,
     DeckTracker,
+    ExpeditionDeck,
     Restart,
     Controls,
     ReturnToMenu,
@@ -414,6 +418,7 @@ pub enum MatchKind {
         date_yyyymmdd: u32,
         use_shared_deck: bool,
     },
+    Expedition,
     MakoDraft {
         match_index: usize,
     },
@@ -540,12 +545,13 @@ pub enum MenuItem {
     Controls,
     DailyChallenge,
     MakoDraft,
+    Expedition,
     PuzzleWorkshop,
     KalmTutorial,
 }
 
 impl MenuItem {
-    pub const ALL: [MenuItem; 14] = [
+    pub const ALL: [MenuItem; 15] = [
         MenuItem::WorldTour,
         MenuItem::Tournament,
         MenuItem::GoldSaucer,
@@ -560,6 +566,7 @@ impl MenuItem {
         MenuItem::MakoDraft,
         MenuItem::PuzzleWorkshop,
         MenuItem::KalmTutorial,
+        MenuItem::Expedition,
     ];
 }
 
@@ -1059,6 +1066,7 @@ pub struct App {
     pub daily_btn_cursor: usize,
 
     // Mako Draft Arena (15-round 3-choice + 5W/2L gauntlet) state
+    pub expedition: expedition::ExpeditionUi,
     pub draft_session: Option<DraftSession>,
     pub draft_choice_cursor: usize,
     pub draft_focus_bar: bool,
@@ -1397,6 +1405,7 @@ impl App {
             daily_use_shared_deck: true,
             daily_focus_bar: false,
             daily_btn_cursor: 0,
+            expedition: Default::default(),
             draft_session,
             draft_choice_cursor: 0,
             draft_focus_bar: false,
@@ -2229,6 +2238,12 @@ impl App {
             ScreenMode::Daily => generate_daily_challenge(self.daily_selected_date)
                 .ok()
                 .and_then(|spec| spec.shared_deck.first().copied()),
+            ScreenMode::Expedition => self
+                .storage
+                .data
+                .active_expedition
+                .as_ref()
+                .map(|s| s.deck[0]),
             ScreenMode::Draft => self.draft_session.as_ref().and_then(|s| {
                 s.current_choices()
                     .get(self.draft_choice_cursor)
@@ -2438,6 +2453,10 @@ impl App {
             self.on_draft_abandon_confirm_action(action);
             return;
         }
+        if self.expedition_overlay() {
+            self.expedition_action(action);
+            return;
+        }
         if action == InputAction::OpenControls {
             self.open_controls_modal();
             return;
@@ -2466,6 +2485,7 @@ impl App {
             ScreenMode::Gallery => self.on_gallery_action(action),
             ScreenMode::Honor => self.on_honor_action(action),
             ScreenMode::Daily => self.on_daily_action(action),
+            ScreenMode::Expedition => self.expedition_action(action),
             ScreenMode::Draft => self.on_draft_action(action),
             ScreenMode::Workshop => match action {
                 InputAction::MoveUp => self.on_workshop_key(KeyCode::Up),
@@ -2503,6 +2523,10 @@ impl App {
             return;
         }
 
+        if self.screen == ScreenMode::Expedition && self.expedition.seed_input.is_some() {
+            self.expedition_text(key);
+            return;
+        }
         // 2. Text input modals route directly before global hotkeys
         if self.screen == ScreenMode::Codex && self.codex_input_mode != CodexInputMode::Normal {
             self.on_codex_text_input_key(key.code);
@@ -2558,6 +2582,9 @@ impl App {
             return;
         }
 
+        if self.expedition_key(key) {
+            return;
+        }
         // 4b. Tabletop Playing `[D]` toggles Fair Own-Deck Tracker before default WASD `d` = MoveRight
         //     (still respects explicit user custom rebinds via `resolve_custom_rebound_key`).
         if self.screen == ScreenMode::Tabletop
@@ -2718,6 +2745,7 @@ impl App {
             ScreenMode::GoldSaucer => self.on_gold_saucer_key(key.code),
             ScreenMode::Honor => self.on_honor_key(key),
             ScreenMode::Daily => self.on_daily_key(key.code),
+            ScreenMode::Expedition => {}
             ScreenMode::Draft => self.on_draft_key(key.code),
             ScreenMode::Workshop => self.on_workshop_key(key.code),
             ScreenMode::Tutorial => self.on_tutorial_key(key.code),

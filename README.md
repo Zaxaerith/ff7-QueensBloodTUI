@@ -16,15 +16,21 @@
   <img alt="macOS ARM64" src="https://img.shields.io/badge/macOS-ARM64-555555?style=flat-square&amp;logo=apple">
 </p>
 <p align="center"><a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/releases/latest"><strong>Download</strong></a> · <a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/releases">Release notes</a> · <a href="https://github.com/Zaxaerith/ff7-QueensBloodTUI/issues">Report an issue</a></p>
-<p align="center">166 cards · World Tour &amp; career · Deck building · AI replay analysis · Controller support</p>
+<p align="center">166 cards · 4-Projection Gaia Map · Mako Expedition Roguelike · Deck building · AI analysis · Controller support</p>
 
 ---
 
 QBT is a native Rust terminal game based on Queen's Blood from *Final Fantasy VII Rebirth*. It runs in Windows Terminal, Linux terminals, and macOS terminals, shipping as standalone single-file portable binaries (`qbt` and `qbt-engine`) with zero external runtime dependencies.
 
-The game includes a 166-card rules engine, an interactive 4-projection Gaia World Map (including a draggable 3D Globe), Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, fair own-deck tracking & synergy diagnostics, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls with live device prompts, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor pixel sprites.
+The game includes a 166-card rules engine, an interactive 4-projection Gaia World Map (including a draggable 3D Globe), the **Mako Expedition** 3-Act offline Roguelike spire with 20 FF7 Materia Relics, Career and Free Play modes, Kalm 5-Lesson Official Tutorial, World Tour (33 challengers + Shadowblood Queen), Shinra-8 Tournament (5+1), Gold Saucer challenges & Survival gauntlets (6+3), 22 official Card Carnival puzzles, an interactive Puzzle Workshop, offline Daily Challenges, Mako Draft Arena, fair own-deck tracking & synergy diagnostics, Top-5 Multi-PV & IS-MCTS analysis, a standalone `qbt-engine` CLI / QBI tool, deck building, replay analysis, four officially calibrated interface languages (`zh-CN` / `zh-TW` / `en` / `ja`), seven terminal themes (defaulting to Royal Crimson & Gold `queens-blood`), multi-protocol gamepad/mouse/keyboard controls with live device prompts, and 166 built-in `.px v2` (`32×32` detail / `16×16` board) TrueColor pixel sprites.
 
-## What's New in v2.2.0
+## What's New in v3.0.0
+
+- **Mako Expedition — Offline 3-Act Roguelike Spire (`qbt-core::expedition` + `screens/expedition.rs`):** Choose from 3 starter archetypes and embark across 3 branching 5-floor Acts (Grasslands → Corel/Cosmo → Nibelheim/Shadowblood Sanctuary) with shareable deterministic `MAKO-XXXXXXXX` seeds, Skirmish/Elite/Boss battles, Mako Camps, Shinra Black Market Shops, and 8 4-language Gaia random encounters — strictly isolated so standard 166-card rules remain 100% untouched.
+- **20 Functional FF7 Materia Relics:** Collect and stack 20 iconic Materia Relics (`First Strike`, `Fire`, `Ice`, `Lightning`, `Haste`, `Summon Master`, `Phoenix`, `Bahamut Shard`, `Shadowblood Seal`, and more) featuring live in-battle trigger banners, end-of-match relic bonus breakdowns, and Phoenix death-defying revival.
+- **Auto-Checkpoint Resume & Expedition Honor Wall:** Every step auto-saves to `save.v1.json` (100% backward compatible with v2.x saves) for seamless resume from the Title Screen or Play Hub, paired with a 20-relic discovery tracker and 3 exclusive Expedition medals in the Honor Hall.
+
+## Highlights from v2.2.0
 
 - **High-Res 4-Projection Gaia World Map & Interactive 3D Globe:** Explore all 9 *FF7 Rebirth* regions + Shadowblood Queen sanctuary on a `480×240` relief-shaded map rendered via crisp `2×2` Unicode Quadrants across 7 themes, featuring 4 live GIS projections (`[J]`: Mercator, Equirectangular, Robinson Atlas, and a calibrated 1:1 **3D Orthographic Gaia Globe**), mouse left-drag rotation/panning, scroll-wheel zoom (`1.0×`–`4.0×`), and direct landmark jumps to Kalm Tutorial, Shinra-8 Tournament, Costa del Sol Carnival, and Gold Saucer.
 - **Sister-Project Play Hub Polish & PASS Safety Confirm:** Redesigned Play Hub with a 3-section mode briefing, focus-responsive showcase sprites, live mouse hover feedback, unified bottom `ButtonBar`, strict sprite boundary clipping, official *FF7 Rebirth* Chinese terminology calibration (`科雷陆`, `尼福尔海姆`, `黑红女王`, `第八神罗丸`), and configurable PASS confirmation (`[K]` Settings).

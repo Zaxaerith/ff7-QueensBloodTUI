@@ -671,6 +671,14 @@ impl App {
     }
 
     pub fn pause_menu_options(&self) -> &'static [PauseMenuOption] {
+        if self.expedition_table() {
+            use PauseMenuOption::*;
+            return if self.game.phase == Phase::Playing {
+                &[Resume, DeckTracker, ExpeditionDeck, Controls, ReturnToMenu]
+            } else {
+                &[Resume, ExpeditionDeck, Controls, ReturnToMenu]
+            };
+        }
         if self.screen == ScreenMode::Tabletop
             && self.game.phase == Phase::Playing
             && self.hotseat_curtain.is_none()
@@ -796,6 +804,7 @@ impl App {
                 self.pause_menu_open = false;
                 match opt {
                     PauseMenuOption::Resume => {}
+                    PauseMenuOption::ExpeditionDeck => self.expedition.inspect = true,
                     PauseMenuOption::DeckTracker => {
                         self.open_deck_tracker();
                     }

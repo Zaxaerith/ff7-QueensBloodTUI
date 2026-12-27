@@ -203,6 +203,7 @@ impl App {
             MenuItem::Controls => self.open_controls_modal(),
             MenuItem::DailyChallenge => self.open_daily(),
             MenuItem::MakoDraft => self.open_draft(),
+            MenuItem::Expedition => self.open_expedition(),
             MenuItem::PuzzleWorkshop => self.open_workshop(),
             MenuItem::KalmTutorial => self.open_tutorial(),
         }
@@ -3695,6 +3696,7 @@ impl App {
             KeyCode::Char('y') | KeyCode::Char('Y') => {
                 self.open_daily();
             }
+            KeyCode::F(3) => self.open_expedition(),
             KeyCode::Char('u') | KeyCode::Char('U') => {
                 self.open_draft();
             }

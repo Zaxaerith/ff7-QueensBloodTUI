@@ -94,6 +94,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         ScreenMode::GoldSaucer => render_gold_saucer(frame, app, area),
         ScreenMode::Honor => render_honor(frame, app, area),
         ScreenMode::Daily => render_daily(frame, app, area),
+        ScreenMode::Expedition => crate::screens::expedition::render(frame, app, area),
         ScreenMode::Draft => render_draft(frame, app, area),
         ScreenMode::Workshop => render_workshop(frame, app, area),
         ScreenMode::Tutorial => render_tutorial(frame, app, area),
@@ -1214,6 +1215,7 @@ pub fn render_status_bar(frame: &mut Frame, app: &App, area: Rect) {
                 }
             }
         }
+        ScreenMode::Expedition => String::new(),
         ScreenMode::Draft => {
             if gp {
                 match loc {
@@ -5982,7 +5984,7 @@ mod tests {
         // 3. Cycle all 3 Play Hub categories via Right / RB / LB and check clean item counts & zero legacy clutter
         let expected_tabs = [
             (HubCategory::Story, 5usize),
-            (HubCategory::Arcade, 3usize),
+            (HubCategory::Arcade, 4usize),
             (HubCategory::Workshop, 2usize),
         ];
         for (idx, (cat, expected_len)) in expected_tabs.iter().enumerate() {
@@ -6783,6 +6785,208 @@ mod tests {
         app.screen = ScreenMode::Title;
         app.open_controls_modal();
         check_screen(&mut app, "SystemSettingsModal", false);
+    }
+
+    #[test]
+    fn expedition_legacy_save_preserves_existing_data() {
+        let mut data = crate::storage::SaveData::default();
+        data.draft_stats.best_score = 123;
+        data.defeated_challengers.insert("nene".to_owned());
+        let mut old = serde_json::to_value(&data).unwrap();
+        let obj = old.as_object_mut().unwrap();
+        obj.remove("active_expedition");
+        obj.remove("expedition_stats");
+        assert_eq!(
+            serde_json::from_value::<crate::storage::SaveData>(old).unwrap(),
+            data
+        );
+    }
+
+    #[test]
+    fn expedition_all_phases_themes_locales_and_geometry() {
+        use crate::{input::InputAction::*, theme::ThemeId};
+        use qbt_core::expedition::*;
+        fn check(a: &mut App) {
+            for l in Locale::ALL {
+                a.locale = l;
+                for theme in ThemeId::ALL {
+                    a.theme = theme;
+                    for (w, h) in [(80, 24), (100, 30), (120, 40), (160, 50)] {
+                        let snap = render_to_string(a, w, h);
+                        assert_no_banned_symbols(&snap, "expedition");
+                        if a.expedition_table() {
+                            assert_uniform_board(a, w, h);
+                        } else {
+                            assert!(!snap.contains("] ["), "{snap}");
+                        }
+                    }
+                }
+            }
+        }
+        let mut a = App::new();
+        a.open_expedition();
+        check(&mut a);
+        a.expedition.seed = 43;
+        a.on_action(Confirm);
+        check(&mut a);
+        let base = a.run().clone();
+        a.on_action(Confirm);
+        assert!(a.expedition.flash_ms > 0);
+        check(&mut a);
+        a.on_action(Confirm);
+        check(&mut a);
+        for kind in [
+            ExpeditionNodeKind::Camp,
+            ExpeditionNodeKind::Shop,
+            ExpeditionNodeKind::Event,
+            ExpeditionNodeKind::Elite,
+        ] {
+            let mut s = base.clone();
+            s.acts[0].nodes[0].kind = kind;
+            s.enter_node(0, a.catalog).unwrap();
+            a.storage.data.active_expedition = Some(s);
+            a.open_expedition();
+            check(&mut a);
+        }
+        let s = a.storage.data.active_expedition.as_mut().unwrap();
+        s.relics.push(MateriaRelicId::ATBBoost);
+        s.complete_mulligan(&[], a.catalog).unwrap();
+        s.apply_player_move(None, a.catalog).unwrap();
+        s.apply_opponent_move(None, a.catalog).unwrap();
+        a.open_expedition();
+        check(&mut a);
+        a.on_action(Confirm);
+        check(&mut a);
+        a.on_action(Confirm);
+        assert_eq!(a.expedition.slot, Some(0));
+        check(&mut a);
+        for k in [Cancel, InspectBoard, MoveRight, Confirm] {
+            a.on_action(k)
+        }
+        assert_eq!(a.expedition_page(), crate::app::expedition::Page::Relics);
+        check(&mut a);
+        a.on_action(Confirm);
+        check(&mut a);
+        a.on_action(MoveRight);
+        a.on_action(Confirm);
+        check(&mut a);
+        for phase in [ExpeditionPhase::Victory, ExpeditionPhase::Defeated] {
+            a.storage.data.active_expedition.as_mut().unwrap().phase = phase;
+            a.open_expedition();
+            check(&mut a);
+        }
+    }
+    #[test]
+    fn expedition_pad_checkpoint_and_medals() {
+        use crate::{
+            input::{GamepadPromptStyle, InputAction::*},
+            storage::SaveStore,
+        };
+        use qbt_core::expedition::*;
+        let path = std::env::temp_dir().join(format!(
+            "qbt-expedition-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut a = App::new();
+        a.storage = SaveStore::load(Some(path.clone()));
+        a.open_menu();
+        for action in [MoveRight, MoveDown, MoveDown, MoveDown, Confirm] {
+            a.on_action(action);
+        }
+        assert_eq!(a.screen, ScreenMode::Expedition);
+        for style in [
+            GamepadPromptStyle::Xbox,
+            GamepadPromptStyle::PlayStation,
+            GamepadPromptStyle::Switch,
+        ] {
+            a.sync_gamepad_status(style, Some("pad".into()));
+            a.on_action(InspectBoard);
+            let snap = render_to_string(&mut a, 120, 40);
+            assert!(
+                snap.contains(a.glyphs().confirm())
+                    && !snap.contains("[Enter]")
+                    && !snap.contains("] ["),
+                "{snap}"
+            );
+            a.on_action(InspectBoard);
+        }
+        for action in [MoveRight, Confirm, MoveRight, Confirm, Confirm] {
+            a.on_action(action);
+        }
+        assert!(a.expedition_table());
+        assert_eq!(a.run().starter, ExpeditionStarterId::SacrificeChain);
+        let saved = a.run().clone();
+        assert_eq!(saved.current_node_id, Some(1));
+        a.on_action(Cancel);
+        a.on_action(MoveUp);
+        a.on_action(Confirm);
+        assert_eq!(a.screen, ScreenMode::Menu);
+        let mut b = App::new();
+        b.storage = SaveStore::load(Some(path.clone()));
+        b.open_expedition();
+        assert_eq!(&saved, b.run());
+        assert_eq!(Some(&b.game), saved.game());
+        for kind in [
+            ExpeditionNodeKind::Camp,
+            ExpeditionNodeKind::Shop,
+            ExpeditionNodeKind::Event,
+        ] {
+            let mut s =
+                ExpeditionSession::start(41, ExpeditionStarterId::BalancedVanguard).unwrap();
+            s.acts[0].nodes[0].kind = kind;
+            s.gil = 200;
+            b.storage.data.active_expedition = Some(s);
+            b.open_expedition();
+            b.on_action(Confirm);
+            match kind {
+                ExpeditionNodeKind::Camp => {
+                    b.on_action(MoveRight);
+                    b.on_action(MoveRight);
+                }
+                ExpeditionNodeKind::Shop => {
+                    b.on_action(InspectBoard);
+                }
+                _ => b.on_action(MoveRight),
+            }
+            b.on_action(Confirm);
+            assert_eq!(b.run().phase, ExpeditionPhase::ChooseNode);
+            assert_eq!(
+                SaveStore::load(Some(path.clone()))
+                    .data
+                    .active_expedition
+                    .as_ref(),
+                Some(b.run())
+            );
+        }
+        let s = b.storage.data.active_expedition.as_mut().unwrap();
+        s.act_index = 2;
+        s.current_node_id = Some(s.acts[2].nodes.last().unwrap().id);
+        s.phase = ExpeditionPhase::BattleReward;
+        s.pending_reward = Some(BattleReward {
+            cards: vec![],
+            relics: vec![],
+        });
+        s.relics = MateriaRelicId::ALL[..10].to_vec();
+        b.open_expedition();
+        b.on_action(Confirm);
+        assert_eq!(b.run().phase, ExpeditionPhase::Victory);
+        assert_eq!(b.storage.data.expedition_stats.medals(), [true; 3]);
+        b.on_action(MoveRight);
+        b.on_action(Confirm);
+        assert!(b.expedition.notice.contains("MAKO-"));
+        b.on_action(MoveRight);
+        b.on_action(Confirm);
+        assert_eq!(b.screen, ScreenMode::Menu);
+        b.locale = Locale::ZhCn;
+        b.open_honor();
+        let snap = render_to_string(&mut b, 80, 24);
+        for name in ["魔晄征服者", "魔晶石收藏家", "无伤远征王"] {
+            assert!(snap.contains(name), "{snap}");
+        }
+        fs::remove_dir_all(path).unwrap();
     }
 
     fn render_to_string(app: &mut App, w: u16, h: u16) -> String {
