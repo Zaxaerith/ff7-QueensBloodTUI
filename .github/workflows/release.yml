@@ -6,9 +6,14 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to publish (for example v3.0.0)
+        required: false
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,84 +29,277 @@ jobs:
           python-version: "3.12"
       - name: Public source & GPLv3 compliance check
         run: python tools/public_source_check.py
-      - name: Pixel sprite QA (166 cards)
+      - name: Pixel sprite QA
         run: python tools/sprite_qa.py --check
+      - name: Sample QBI bot self-test
+        run: python tools/sample_qbi_bot.py --self-test
 
-  build-release:
+  package:
     name: Package (${{ matrix.target_name }})
     needs: gates
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             target_name: windows-x86_64
-            bin_name: qbt.exe
-            engine_bin_name: qbt-engine.exe
+            exe_suffix: ".exe"
+            build_target: ""
+            archive_ext: zip
+          - os: windows-11-arm
+            target_name: windows-aarch64
+            exe_suffix: ".exe"
+            build_target: ""
             archive_ext: zip
           - os: ubuntu-latest
             target_name: linux-x86_64
-            bin_name: qbt
-            engine_bin_name: qbt-engine
+            exe_suffix: ""
+            build_target: ""
             archive_ext: tar.gz
-          - os: macos-latest
+          - os: ubuntu-24.04-arm
+            target_name: linux-aarch64
+            exe_suffix: ""
+            build_target: ""
+            archive_ext: tar.gz
+          - os: macos-15-intel
+            target_name: macos-x86_64
+            exe_suffix: ""
+            build_target: ""
+            archive_ext: tar.gz
+          - os: macos-15-intel
             target_name: macos-aarch64
-            bin_name: qbt
-            engine_bin_name: qbt-engine
+            exe_suffix: ""
+            build_target: aarch64-apple-darwin
             archive_ext: tar.gz
-    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install Linux gamepad system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libudev-dev
+
       - uses: dtolnay/rust-toolchain@stable
+        if: matrix.build_target == ''
+        with:
+          components: rustfmt, clippy
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.build_target != ''
+        with:
+          components: rustfmt, clippy
+          targets: ${{ matrix.build_target }}
+
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target_name }}
+
       - name: Run full workspace tests
-        run: cargo test --workspace
-      - name: Build standalone release binary
-        run: cargo build --release -p qbt-tui
+        run: cargo test --workspace --locked
+
+      - name: Build native release binaries
+        if: matrix.build_target == ''
+        run: cargo build --release --locked -p qbt-tui
+
+      - name: Smoke test native release binaries
+        if: matrix.build_target == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          game="target/release/qbt${{ matrix.exe_suffix }}"
+          engine="target/release/qbt-engine${{ matrix.exe_suffix }}"
+          "$game" --version
+          "$engine" --version
+
+      - name: Cross-compile macOS ARM64 release binaries
+        if: matrix.build_target != ''
+        run: cargo build --release --locked --target "${{ matrix.build_target }}" -p qbt-tui
+
+      - name: Verify macOS ARM64 architecture
+        if: matrix.build_target == 'aarch64-apple-darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          game="target/${{ matrix.build_target }}/release/qbt"
+          engine="target/${{ matrix.build_target }}/release/qbt-engine"
+          lipo -info "$game" "$engine"
+          lipo -info "$game" | grep -q "arm64"
+          lipo -info "$engine" | grep -q "arm64"
+
       - name: Package archive (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $stage = "dist/qbt-${{ matrix.target_name }}"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "target/release/${{ matrix.bin_name }}" "$stage/"
-          Copy-Item "target/release/${{ matrix.engine_bin_name }}" "$stage/"
-          Copy-Item "LICENSE" "$stage/"
-          Copy-Item "README.md" "$stage/"
-          if (Test-Path "CHANGELOG.md") { Copy-Item "CHANGELOG.md" "$stage/" }
+          $binDir = if ('${{ matrix.build_target }}') { "target/${{ matrix.build_target }}/release" } else { "target/release" }
+          Copy-Item "$binDir/qbt${{ matrix.exe_suffix }}" "$stage/"
+          Copy-Item "$binDir/qbt-engine${{ matrix.exe_suffix }}" "$stage/"
+          Copy-Item "LICENSE", "README.md", "CHANGELOG.md" "$stage/"
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/qbt-${{ matrix.target_name }}.zip" -Force
+
       - name: Package archive (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
+          set -euo pipefail
+          if [ -n "${{ matrix.build_target }}" ]; then
+            bin_dir="target/${{ matrix.build_target }}/release"
+          else
+            bin_dir="target/release"
+          fi
           stage="dist/qbt-${{ matrix.target_name }}"
           mkdir -p "$stage"
-          cp "target/release/${{ matrix.bin_name }}" "$stage/"
-          cp "target/release/${{ matrix.engine_bin_name }}" "$stage/"
-          cp LICENSE README.md "$stage/"
-          [ -f CHANGELOG.md ] && cp CHANGELOG.md "$stage/" || true
+          cp "$bin_dir/qbt${{ matrix.exe_suffix }}" "$bin_dir/qbt-engine${{ matrix.exe_suffix }}" LICENSE README.md CHANGELOG.md "$stage/"
           tar -czf "dist/qbt-${{ matrix.target_name }}.tar.gz" -C dist "qbt-${{ matrix.target_name }}"
+
+      - name: Generate SHA-256 checksum
+        env:
+          ARCHIVE: dist/qbt-${{ matrix.target_name }}.${{ matrix.archive_ext }}
+        shell: bash
+        run: |
+          python -c "import hashlib, os, pathlib; p=pathlib.Path(os.environ['ARCHIVE']); h=hashlib.sha256(p.read_bytes()).hexdigest(); p.with_name(p.name + '.sha256').write_text(f'{h}  {p.name}\n', encoding='ascii')"
+
       - uses: actions/upload-artifact@v4
         with:
           name: qbt-${{ matrix.target_name }}
-          path: dist/qbt-${{ matrix.target_name }}.${{ matrix.archive_ext }}
+          path: |
+            dist/qbt-${{ matrix.target_name }}.${{ matrix.archive_ext }}
+            dist/qbt-${{ matrix.target_name }}.${{ matrix.archive_ext }}.sha256
+          if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-release
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    needs: package
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Verify release tag and all 12 assets
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import hashlib
+          import pathlib
+          import subprocess
+          import tomllib
+
+          tag = os.environ["RELEASE_TAG"]
+          if not tag.startswith("v"):
+              raise SystemExit(f"Release tag must begin with 'v': {tag}")
+          with open("Cargo.toml", "rb") as manifest:
+              version = tomllib.load(manifest)["workspace"]["package"]["version"]
+          if tag[1:] != version:
+              raise SystemExit(f"Tag {tag} does not match workspace version {version}")
+          subprocess.run(
+              ["git", "ls-remote", "--exit-code", "origin", f"refs/tags/{tag}"],
+              check=True,
+              capture_output=True,
+              text=True,
+          )
+          extensions = {
+              "windows-x86_64": "zip",
+              "windows-aarch64": "zip",
+              "linux-x86_64": "tar.gz",
+              "linux-aarch64": "tar.gz",
+              "macos-x86_64": "tar.gz",
+              "macos-aarch64": "tar.gz",
+          }
+          expected = set()
+          for target, extension in extensions.items():
+              archive_name = f"qbt-{target}.{extension}"
+              expected.update({archive_name, f"{archive_name}.sha256"})
+          asset_dir = pathlib.Path("release-assets")
+          actual = {path.name for path in asset_dir.iterdir() if path.is_file()}
+          if actual != expected:
+              raise SystemExit(f"Release asset mismatch; missing={expected - actual}, extra={actual - expected}")
+          for target, extension in extensions.items():
+              archive = asset_dir / f"qbt-{target}.{extension}"
+              checksum = asset_dir / f"{archive.name}.sha256"
+              digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+              if checksum.read_text(encoding="ascii").strip() != f"{digest}  {archive.name}":
+                  raise SystemExit(f"Invalid SHA-256 checksum for {archive.name}")
+          PY
+
+      - name: Generate release notes from CHANGELOG.md
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+          version = tag[1:] if tag.startswith("v") else tag
+          repository = os.environ["RELEASE_REPOSITORY"]
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          headings = list(re.finditer(r"(?m)^## \[([^\]]+)\]\s+[—-]\s*(.+)$", changelog))
+          current = next(
+              (index for index, match in enumerate(headings) if match.group(1) == version),
+              None,
+          )
+          if current is None:
+              raise SystemExit(f"CHANGELOG.md has no exact version section for {tag}")
+          heading = headings[current]
+          end = headings[current + 1].start() if current + 1 < len(headings) else len(changelog)
+          entries = changelog[heading.end():end].strip()
+          if not entries:
+              raise SystemExit(f"CHANGELOG.md version section for {tag} is empty")
+
+          platforms = [
+              ("Windows x86_64", "windows-x86_64", "zip"),
+              ("Windows ARM64", "windows-aarch64", "zip"),
+              ("Linux x86_64", "linux-x86_64", "tar.gz"),
+              ("Linux ARM64", "linux-aarch64", "tar.gz"),
+              ("macOS Intel", "macos-x86_64", "tar.gz"),
+              ("macOS Apple Silicon", "macos-aarch64", "tar.gz"),
+          ]
+          download_root = f"https://github.com/{repository}/releases/download/{tag}"
+          rows = []
+          for label, target, extension in platforms:
+              filename = f"qbt-{target}.{extension}"
+              archive_url = f"{download_root}/{filename}"
+              checksum_url = f"{archive_url}.sha256"
+              rows.append(
+                  f"| {label} | [`{filename}`]({archive_url}) | [SHA-256]({checksum_url}) |"
+              )
+          notes = (
+              f"# Queen's Blood TUI {tag}\n\n"
+              f"{entries}\n\n"
+              "## Downloads\n\n"
+              "| Platform | Archive | Checksum |\n"
+              "| --- | --- | --- |\n"
+              + "\n".join(rows)
+              + "\n"
+          )
+          Path("release-notes.md").write_text(notes, encoding="utf-8")
+          PY
+
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          body_path: release-notes.md
           files: release-assets/*
+          fail_on_unmatched_files: true

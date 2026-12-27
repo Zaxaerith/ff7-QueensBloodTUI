@@ -5,47 +5,110 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  asset-and-license-gates:
-    name: Compliance & Sprite QA
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Public source & GPLv3 compliance check
-        run: python tools/public_source_check.py
-      - name: Pixel sprite QA (166 cards)
-        run: python tools/sprite_qa.py --check
-
   check-and-test:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - name: windows-x86_64
+            os: windows-latest
+            build_target: ""
+            exe_suffix: ".exe"
+          - name: windows-aarch64
+            os: windows-11-arm
+            build_target: ""
+            exe_suffix: ".exe"
+          - name: linux-x86_64
+            os: ubuntu-latest
+            build_target: ""
+            exe_suffix: ""
+          - name: linux-aarch64
+            os: ubuntu-24.04-arm
+            build_target: ""
+            exe_suffix: ""
+          - name: macos-x86_64
+            os: macos-15-intel
+            build_target: ""
+            exe_suffix: ""
+          - name: macos-aarch64
+            os: macos-15-intel
+            build_target: aarch64-apple-darwin
+            exe_suffix: ""
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Install Linux gamepad system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libudev-dev
+
       - uses: dtolnay/rust-toolchain@stable
+        if: matrix.build_target == ''
         with:
           components: rustfmt, clippy
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.build_target != ''
+        with:
+          components: rustfmt, clippy
+          targets: ${{ matrix.build_target }}
+
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
+      - name: Validate public source and sprites
+        run: |
+          python tools/public_source_check.py
+          python tools/sprite_qa.py --check
+
       - name: Check formatting
         run: cargo fmt --all -- --check
+
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
       - name: Test workspace
-        run: cargo test --workspace
-      - name: Release build (standalone binary)
-        run: cargo build --release -p qbt-tui
+        run: cargo test --workspace --locked
+
+      - name: Build release binaries
+        if: matrix.build_target == ''
+        run: cargo build --release --locked -p qbt-tui
+
+      - name: Smoke test native release binaries
+        if: matrix.build_target == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          game="target/release/qbt${{ matrix.exe_suffix }}"
+          engine="target/release/qbt-engine${{ matrix.exe_suffix }}"
+          "$game" --version
+          "$engine" --version
+
+      - name: Cross-compile macOS ARM64 release binaries
+        if: matrix.build_target != ''
+        run: cargo build --release --locked --target "${{ matrix.build_target }}" -p qbt-tui
+
+      - name: Verify macOS ARM64 architecture
+        if: matrix.build_target == 'aarch64-apple-darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          game="target/${{ matrix.build_target }}/release/qbt"
+          engine="target/${{ matrix.build_target }}/release/qbt-engine"
+          lipo -info "$game" "$engine"
+          lipo -info "$game" | grep -q "arm64"
+          lipo -info "$engine" | grep -q "arm64"
